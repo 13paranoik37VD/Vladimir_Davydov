@@ -74,6 +74,9 @@ const appVersion=VERSION;
    status.textContent='Чтение папки Projects…';
    try{
     let res=await workspace('projectList'),rows=res.projects||[],ids=new Set(rows.map(x=>x.id));
+    if(readySave0216&&hasProject300(project)&&projectID300(project)&&!ids.has(projectID300(project))){
+     try{await saveDisk(snapshotDisk(),true);ids.add(projectID300(project))}catch(e){warnWorkspace(e)}
+    }
     let library=[];if(db){try{library=await dbGet300('v300:index')||[]}catch{}}
     if(!Array.isArray(library))library=[];
     library.sort((a,b)=>b.time-a.time);

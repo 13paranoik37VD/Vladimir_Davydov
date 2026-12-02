@@ -230,7 +230,6 @@ def workspace_entries(projects):
         m=MANAGED_RE.fullmatch(p.name)
         if not m: continue
         stat=p.stat()
-        if stat.st_size>PROJECT_MAX: continue
         rows.append({'id':m[2],'name':m[1],'filename':p.name,'time':int(stat.st_mtime*1000),'bytes':stat.st_size})
     rows.sort(key=lambda r:r['time'],reverse=True)
     return rows
@@ -261,6 +260,7 @@ def workspace_op(d):
             if len(prior)>1:raise ValueError('Multiple files for this project; resolve in Finder')
             if prior and d.get('ifAbsent') is True:
                 return dict(result,status='EXISTING',path=str(projects/prior[0]['filename']))
+            if prior and prior[0]['bytes']>PROJECT_MAX: raise ValueError('Existing project exceeds size limit; preserve it in Finder')
             data=workspace_json(p,PROJECT_MAX)
             desired=projects/(workspace_title(p['name'])+'--'+pid+'.d3pb')
             current=projects/prior[0]['filename'] if prior else desired

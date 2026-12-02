@@ -30,7 +30,7 @@ def validate(d):
             return [x,y,w,h]
         def mask(v):
             if v=='': return v
-            if not re.fullmatch(r'objects/dxtexture/d3pb_[a-f0-9]{64}\.png(?:\.apx)?',v): raise ValueError('Unexpected mask path')
+            if not re.fullmatch(r'objects/dxtexture/d3pb_[a-f0-9]{64}(?:\.png(?:\.apx)?|\.apx)',v): raise ValueError('Unexpected mask path')
             return v
         q['canvas']=size(d['canvas']);q['full']=size(d['full']);q['mask']=mask(d.get('mask',''))
         if not isinstance(d['regions'],list) or not 1<=len(d['regions'])<=256: raise ValueError('Region count')

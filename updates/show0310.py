@@ -1,5 +1,5 @@
 import json, math, re, base64, ntpath, threading
-SHOW_VERSION='0.4.0'
+SHOW_VERSION='0.4.1'
 SHOW_UPDATE_LOCK=threading.Lock()
 from d3pb_show037 import REMOTE as OLD, valid_text, integer, number, name, show037
 # Fixed, typed remote operations only. No user-supplied code.
@@ -53,6 +53,7 @@ def validate(d):
     else: raise ValueError('Invalid operation')
     return q
 def show0310(d,target,solo,execute):
+    if d.get('op') in ('workspaceInfo','workspaceOpen','projectList','projectSave','projectRead','reportSave'): return workspace_op(d)
     if d.get('op') in ('updateCheck','updateInstall'): return local_show_update(d)
     if d.get('op')=='version': return {'show0310':True,'status':'OK','bridgeVersion':SHOW_VERSION}
     if d.get('op')=='probe': return show037(d,target,solo,execute)
@@ -176,3 +177,121 @@ def local_show_update(d):
             raise
         finally:shutil.rmtree(staging,ignore_errors=True)
         return {'show0310':True,'status':'RESTART_REQUIRED','current':latest,'backups':[str(app_backup),str(old_editor)]}
+
+
+# Local workspace storage. Only fixed folders under Documents; no remote file paths.
+import pathlib, datetime, tempfile, os, hashlib, subprocess
+WORKSPACE_LOCK=threading.RLock()
+PROJECT_MAX=150*1024*1024
+REPORT_MAX=16*1024*1024
+PROJECT_ID_RE=re.compile(r'[A-Za-z0-9_-]{1,120}')
+MANAGED_RE=re.compile(r'^(.*?)--([A-Za-z0-9_-]{1,120})\.d3pb$')
+
+def workspace_paths():
+    root=pathlib.Path.home()/'Documents'/'D3 Project Builder'
+    projects=root/'Projects'; reports=root/'Reports'
+    for folder in (projects,reports):
+        folder.mkdir(parents=True,exist_ok=True)
+        if folder.is_symlink() or folder.resolve().parent!=root.resolve():
+            raise ValueError('Unsafe workspace folder')
+    return root,projects,reports
+
+def workspace_title(name):
+    name=re.sub(r'[\x00-\x1f\x7f\\/:*?"<>|]+','_',str(name or 'Untitled')).strip(' .')
+    name=name.replace('--','_')
+    name=name.encode('utf-8')[:80].decode('utf-8','ignore').strip(' .')
+    return name or 'Untitled'
+
+def workspace_id(value):
+    if not isinstance(value,str) or not PROJECT_ID_RE.fullmatch(value):
+        raise ValueError('Invalid project ID')
+    return value
+
+def workspace_write(path,data):
+    if path.is_symlink(): raise ValueError('Unsafe file')
+    with tempfile.NamedTemporaryFile(dir=path.parent,prefix='.d3pb-',delete=False) as f:
+        temp=pathlib.Path(f.name)
+        f.write(data);f.flush();os.fsync(f.fileno())
+    try: os.replace(temp,path)
+    finally:
+        if temp.exists(): temp.unlink()
+
+def workspace_project(value):
+    if not isinstance(value,dict) or value.get('format')!=1 or not isinstance(value.get('objects'),list) or len(value['objects'])>1500:
+        raise ValueError('Invalid .d3pb project')
+    workspace_id(value.get('projectId300'))
+    if not isinstance(value.get('name'),str): raise ValueError('Invalid project name')
+    return value
+
+def workspace_entries(projects):
+    rows=[]
+    for p in projects.iterdir():
+        if p.is_symlink() or not p.is_file(): continue
+        m=MANAGED_RE.fullmatch(p.name)
+        if not m: continue
+        stat=p.stat()
+        if stat.st_size>PROJECT_MAX: continue
+        rows.append({'id':m[2],'name':m[1],'filename':p.name,'time':int(stat.st_mtime*1000),'bytes':stat.st_size})
+    rows.sort(key=lambda r:r['time'],reverse=True)
+    return rows
+
+def workspace_json(value,limit):
+    data=json.dumps(value,ensure_ascii=False,allow_nan=False,separators=(',',':')).encode('utf-8')
+    if len(data)>limit: raise ValueError('Workspace file exceeds size limit')
+    return data
+
+def workspace_op(d):
+    op=d.get('op')
+    with WORKSPACE_LOCK:
+        root,projects,reports=workspace_paths()
+        result={'show0310':True,'status':'OK'}
+        if op=='workspaceInfo':
+            return dict(result,root=str(root),projects=str(projects),reports=str(reports))
+        if op=='workspaceOpen':
+            folder={'projects':projects,'reports':reports,'root':root}.get(d.get('folder'))
+            if folder is None: raise ValueError('Unknown workspace folder')
+            subprocess.run(['/usr/bin/open',str(folder)],check=True)
+            return dict(result,path=str(folder))
+        if op=='projectList':
+            return dict(result,projects=workspace_entries(projects))
+        if op=='projectSave':
+            p=workspace_project(d.get('project'))
+            pid=workspace_id(p['projectId300'])
+            prior=[r for r in workspace_entries(projects) if r['id']==pid]
+            if len(prior)>1:raise ValueError('Multiple files for this project; resolve in Finder')
+            if prior and d.get('ifAbsent') is True:
+                return dict(result,status='EXISTING',path=str(projects/prior[0]['filename']))
+            data=workspace_json(p,PROJECT_MAX)
+            desired=projects/(workspace_title(p['name'])+'--'+pid+'.d3pb')
+            current=projects/prior[0]['filename'] if prior else desired
+            if desired.is_symlink() or current.is_symlink(): raise ValueError('Unsafe project file')
+            if current!=desired and desired.exists(): raise ValueError('Project filename conflict')
+            # Atomic replace of the existing file; a rename never creates two copies.
+            workspace_write(current,data)
+            if current!=desired: os.replace(current,desired)
+            return dict(result,status='SAVED',path=str(desired),bytes=len(data))
+        if op=='projectRead':
+            pid=workspace_id(d.get('id'))
+            matches=[r for r in workspace_entries(projects) if r['id']==pid]
+            if len(matches)!=1: raise ValueError('Project not uniquely found')
+            p=projects/matches[0]['filename']
+            if p.is_symlink() or p.stat().st_size>PROJECT_MAX: raise ValueError('Unsafe project file')
+            value=workspace_project(json.loads(p.read_bytes()))
+            if value['projectId300']!=pid: raise ValueError('Project ID differs from filename')
+            return dict(result,project=value,path=str(p))
+        if op=='reportSave':
+            pid=workspace_id(d.get('projectId'))
+            project_name=workspace_title(d.get('projectName'))
+            kind=workspace_title(d.get('kind') or 'Report')
+            if kind.lower().endswith('.json'): kind=kind[:-5]
+            # Timestamped reports are kept independently, organized by project.
+            stamp=datetime.datetime.now().strftime('%Y-%m-%d_%H-%M-%S_%f')
+            digest=hashlib.sha256(pid.encode()).hexdigest()[:10]
+            folder=reports/(project_name+'--'+digest)
+            folder.mkdir(exist_ok=True)
+            if folder.is_symlink() or folder.resolve().parent!=reports.resolve(): raise ValueError('Unsafe report folder')
+            path=folder/(stamp+'_'+kind+'.json')
+            data=workspace_json(d.get('report'),REPORT_MAX)
+            workspace_write(path,data)
+            return dict(result,status='SAVED',path=str(path),bytes=len(data))
+        raise ValueError('Unknown workspace operation')

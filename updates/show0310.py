@@ -1,5 +1,5 @@
 import json, math, re, base64, ntpath, threading
-SHOW_VERSION='0.3.12'
+SHOW_VERSION='0.4.0'
 SHOW_UPDATE_LOCK=threading.Lock()
 from d3pb_show037 import REMOTE as OLD, valid_text, integer, number, name, show037
 # Fixed, typed remote operations only. No user-supplied code.
@@ -68,9 +68,25 @@ def show0310(d,target,solo,execute):
         return {'show0310':True,'status':'DESIGNER_ERROR','operation':q['op'],'httpStatus':e.code,'serverResponse':detail,'diagnosticVersion':SHOW_VERSION,'target':q.get('name',''),'canvas':q.get('canvas',[]),'regions':q.get('regions',[])}
 
 
+
+def normalize_ui_version(html, version):
+    if not re.fullmatch(r'\d+\.\d+\.\d+',version): raise ValueError('Invalid app version')
+    # Only known display strings and the single project/editor release constant.
+    html,n=re.subn(r"(const VERSION\s*=\s*['\"])\d+\.\d+\.\d+(?:\.\d+)?(['\"])",lambda m:m[1]+version+m[2],html,count=1)
+    if n!=1: raise ValueError('Editor version constant missing')
+    html=re.sub(r'(D3 Project Builder [•·] |D3 PROJECT BUILDER · |D3 Project Builder |<small>|Show Integration |Stage / Mesh · |Sync / Audit |Mapping )0\.(?:2|3|4)\.\d+(?:\.\d+)?',lambda m:m[1]+version,html)
+    html=re.sub(r'(Bridge |моста |маршруте |Show )0\.(?:2|3|4)\.\d+(?:\.\d+)?',lambda m:m[1]+version,html)
+    html=html.replace(version+' · PREVIEW',version).replace(version+' · TEST BUILD',version)
+    html=re.sub(r'D3PB_Show_(?:037|031[012]|0\.\d+\.\d+)_report\.json','D3PB_Show_'+version+'_report.json',html)
+    html=re.sub(r'D3PB_Sync_(?:038|0\.\d+\.\d+)_report\.json','D3PB_Sync_'+version+'_report.json',html)
+    html=re.sub(r'D3PB_(?:r34_mesh|Stage_0\.\d+\.\d+)_report\.json','D3PB_Stage_'+version+'_report.json',html)
+    # Disable legacy startup check (it could offer an obsolete HTML-only package).
+    html=html.replace("if(info.feed){try{let r=await api('update/check');","if(false&&info.feed){try{let r=await api('update/check');")
+    return html
+
 # Update only this integration module + its marked HTML block. No arbitrary URLs.
 def local_show_update(d):
-    import pathlib, subprocess, hashlib, ast, datetime, shutil, tempfile, os, threading
+    import pathlib, subprocess, hashlib, ast, datetime, shutil, tempfile, os, threading, plistlib
     with SHOW_UPDATE_LOCK:
         action=d.get('op')
         current=SHOW_VERSION
@@ -79,7 +95,7 @@ def local_show_update(d):
             b=subprocess.check_output(['/usr/bin/curl','-q','--fail','--silent','--show-error','--location','--proto','=https','--proto-redir','=https','--max-time','25','--max-filesize','524288',url])
             if len(b)>524288:raise ValueError('Update file too large')
             return b
-        manifest=get(root+'main/updates/show_manifest.json')
+        manifest=get(root+'main/updates/app_manifest.json')
         m=json.loads(manifest)
         ref=m['ref']; latest=m['version']
         if not re.fullmatch('[a-f0-9]{40}',ref) or not re.fullmatch(r'\d+\.\d+\.\d+',latest):raise ValueError('Invalid update manifest')
@@ -90,6 +106,7 @@ def local_show_update(d):
         if action=='updateCheck' or not available:return result
         if d.get('expected')!=digest:raise ValueError('Release changed; check again')
         module=pathlib.Path(__file__).resolve()
+        if 'AppTranslocation' in str(module): raise ValueError('Move the app to Applications with Finder and reopen')
         editor=pathlib.Path.home()/'Library'/'Application Support'/'D3 Project Builder'/'D3_Project_Builder.html'
         code=get(root+ref+'/updates/show0310.py')
         js=get(root+ref+'/updates/show0310.js')
@@ -107,10 +124,22 @@ def local_show_update(d):
         if '</script' in js.lower() or begin in js or end in js or 'D3PB_SHOW_0310' not in js:raise ValueError('Invalid editor integration')
         old=editor.read_text(encoding='utf-8')
         if old.count(begin)!=1 or old.count(end)!=1 or old.index(begin)>=old.index(end):raise ValueError('Integration block missing')
-        new=old[:old.index(begin)]+begin+js.rstrip()+'\n'+end+old[old.index(end)+len(end):]
+        new=normalize_ui_version(old[:old.index(begin)]+begin+js.rstrip()+'\n'+end+old[old.index(end)+len(end):],latest)
         if editor.read_text(encoding='utf-8')!=old:raise ValueError('Editor changed; retry')
         stamp=datetime.datetime.now().strftime('%Y%m%d_%H%M%S_%f')
-        backups={p:p.with_name(p.name+'.before_show_update_'+stamp) for p in (module,editor)}
+        # Keep Finder version, bridge and seed consistent with the new integration version.
+        bundle=module.parents[2]
+        plist=bundle/'Contents'/'Info.plist'
+        seed=module.with_name('D3_Project_Builder.html')
+        bridge=module.with_name('bridge.py')
+        pl=plistlib.loads(plist.read_bytes())
+        pl['CFBundleShortVersionString']=latest;pl['CFBundleVersion']=latest
+        bsrc=bridge.read_text(encoding='utf-8')
+        bsrc,n=re.subn(r"(?m)^(VERSION\s*=\s*['\"])\d+\.\d+\.\d+(?:\.\d+)?(['\"])",lambda m:m[1]+latest+m[2],bsrc,count=1)
+        if n!=1:raise ValueError('Bridge version constant missing')
+        compile(bsrc,str(bridge),'exec')
+        changes={module:code.encode('utf-8'),editor:new.encode('utf-8'),seed:new.encode('utf-8'),bridge:bsrc.encode('utf-8'),plist:plistlib.dumps(pl)}
+        backups={p:p.with_name(p.name+'.before_show_update_'+stamp) for p in changes}
         for p,b in backups.items():shutil.copy2(p,b)
         def atomic(p,data):
             mode=p.stat().st_mode&0o777
@@ -121,8 +150,8 @@ def local_show_update(d):
                 if tmp.exists():tmp.unlink()
         written=[]
         try:
-            for p,data in ((module,code),(editor,new)):
-                atomic(p,data.encode('utf-8'));written.append(p)
+            for p,data in changes.items():
+                atomic(p,data);written.append(p)
         except BaseException:
             for p in reversed(written):atomic(p,backups[p].read_bytes())
             raise

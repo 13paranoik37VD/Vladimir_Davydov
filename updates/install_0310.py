@@ -2,7 +2,7 @@
 """Install 0.3.10 pilot on top of 0.3.7/0.3.8. Retains Mapping 0.3.9."""
 import pathlib, re, os, sys, shutil, tempfile, subprocess, datetime, ast
 HOME=pathlib.Path.home()
-BASE='https://raw.githubusercontent.com/13paranoik37VD/Vladimir_Davydov/01ceacfab74848cf0c48e9986b4cbb0ec7503452/updates/'
+BASE='https://raw.githubusercontent.com/13paranoik37VD/Vladimir_Davydov/2a471f8b81c08ba4c3fbb0d9f76f87c2c8710586/updates/'
 BEGIN='// D3PB_SHOW_0310_BEGIN\n'
 END='// D3PB_SHOW_0310_END\n'
 def get(name):
@@ -75,7 +75,7 @@ def install():
             if p in backups:atomic(p,backups[p].read_bytes())
             elif p.exists():p.unlink()
         raise
-    print('Installed Mapping / Timeline 0.3.10.1 diagnostic hotfix. Core and Stage retained.')
+    print('Installed Mapping / Timeline 0.3.10.2 FeedRect hotfix. Core and Stage retained.')
     print('Open:',bridge.parents[2])
     print('Backups:',*backups.values(),sep='\n')
 if __name__=='__main__':

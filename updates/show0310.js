@@ -4,6 +4,125 @@
 'use strict';
 let busy=false;
 const appVersion=VERSION;
+
+ // Local folders use the authenticated Mac Bridge, never Designer on Windows.
+ const workspace=async(op,fields={})=>{
+  const info=await fetch('/bridge/info',{cache:'no-store'}).then(r=>r.json());
+  const r=await fetch('/bridge/show/0310',{method:'POST',headers:{'X-D3PB-Token':info.token,'Content-Type':'application/json'},body:JSON.stringify({op,...fields})});
+  const v=await r.json();if(!r.ok||v.error)throw Error(v.error||r.status);
+  if(!v.show0310||!['OK','SAVED','EXISTING'].includes(v.status))throw Error('Local workspace unavailable: '+JSON.stringify(v));
+  return v
+ };
+ const originalDownload=download;
+ let folderWarning='',diskQueue=Promise.resolve(),homeGeneration=0;
+ const localDesktop=location.protocol==='http:'&&location.hostname==='127.0.0.1';
+ function warnWorkspace(e){folderWarning=e.message||String(e);say('Папка D3: '+folderWarning+' · локальная библиотека сохранена, если доступна','warn')}
+ function saveDisk(p,ifAbsent=false){
+  if(!localDesktop)return Promise.reject(Error('Запусти приложение .app'));
+  const task=diskQueue.catch(()=>{}).then(()=>workspace('projectSave',{project:p,ifAbsent}));
+  diskQueue=task;return task.then(v=>{folderWarning='';return v})
+ }
+ function snapshotDisk(p=project){const q=snapshot0214(p);q.version=appVersion;q.savedAt0216=Date.now();return q}
+ async function saveReportDisk(kind,report,p=project){
+  const pid=projectID300(p);if(!pid)throw Error('Project ID missing');
+  return workspace('reportSave',{projectId:pid,projectName:p.name,kind,report})
+ }
+ function showFolder(folder){return workspace('workspaceOpen',{folder}).catch(e=>{warnWorkspace(e);alert('Не удалось открыть папку: '+e.message)})}
+ // Route the existing Stage / Mesh, Sync and Show report downloads to Reports.
+ // Keep unrelated exports (OBJ, CSV, technical packages) unchanged.
+ download=function(name,data,mime){
+  if(localDesktop&&typeof name==='string'&&/report.*\.json$/i.test(name)&&typeof data==='string'){
+   let report;try{report=JSON.parse(data)}catch{return originalDownload(name,data,mime)}
+   const p={projectId300:projectID300(project),name:project.name};
+   return saveReportDisk(name,report,p).then(v=>say('Отчёт сохранён: '+v.path,'good')).catch(e=>{warnWorkspace(e);originalDownload(name,data,mime)})
+  }
+  return originalDownload(name,data,mime)
+ };
+ if(localDesktop){
+  const oldArchive=archive300;
+  archive300=async function(p){const entry=await oldArchive(p);if(hasProject300(p)){try{await saveDisk(p)}catch(e){warnWorkspace(e)}}return entry};
+  const oldAuto=autoSave;
+  autoSave=async function(){
+   // When IndexedDB is unavailable, the original recovery mechanism still works.
+   // Also maintain the named file on disk without writing on every idle tick.
+   const copy=!db&&readySave0216&&dirty&&!pointer?.object&&!rotatePick&&hasProject300(project)?snapshotDisk():null;
+   const rev=revision;await oldAuto();
+   if(copy&&rev===revision){try{await saveDisk(copy)}catch(e){warnWorkspace(e)}}
+  };
+  const oldSaveCurrent=saveCurrent300;
+  saveCurrent300=async function(){
+   if(db)return oldSaveCurrent();
+   if(savePromise0216)await savePromise0216;
+   if(hasProject300(project)&&readySave0216)await saveDisk(snapshotDisk())
+  };
+  saveProject=async function(){
+   const p=snapshotDisk();try{
+    if(savePromise0216)await savePromise0216;
+    const r=await saveDisk(p);
+    say('Проект сохранён: '+r.path,'good');
+    await autoSave()
+   }catch(e){warnWorkspace(e);originalDownload(p.name+'.d3pb',JSON.stringify(p,null,2),'application/json');await autoSave()}
+  };
+  $('#save').onclick=()=>saveProject();
+  const oldOpenHome=openHome300;
+  openHome300=async function(startup=false){
+   const generation=++homeGeneration;
+   await oldOpenHome(startup);
+   if(!home300?.open||homeBusy300||generation!==homeGeneration)return;
+   const list=home300.querySelector('.projectsList300'),status=home300.querySelector('.homeStatus300');
+   const originalCards=Array.from(list.children);
+   status.textContent='Чтение папки Projects…';
+   try{
+    let res=await workspace('projectList'),rows=res.projects||[],ids=new Set(rows.map(x=>x.id));
+    let library=[];if(db){try{library=await dbGet300('v300:index')||[]}catch{}}
+    if(!Array.isArray(library))library=[];
+    library.sort((a,b)=>b.time-a.time);
+    // Migrate only missing files, never replace a file with an older library copy.
+    const missing=library.filter(x=>!ids.has(x.id));
+    let failed=[];
+    for(const row of missing){
+     if(!home300.open||generation!==homeGeneration)return;
+     status.textContent='Копирование в Projects: '+row.name;
+     try{const p=await readArchive300(row.id);await saveDisk(p,true)}catch(e){failed.push(row.id);warnWorkspace(e)}
+    }
+    res=await workspace('projectList');rows=res.projects||[];ids=new Set(rows.map(x=>x.id));
+    if(!home300.open||generation!==homeGeneration)return;
+    list.replaceChildren();
+    for(const row of rows){
+     const item=document.createElement('button');item.type='button';item.className='projectCard300';
+     const title=document.createElement('b'),sub=document.createElement('span'),date=document.createElement('small');
+     title.textContent=row.name;sub.textContent='Projects · '+(row.bytes/1048576).toFixed(1)+' MB';date.textContent=new Date(row.time).toLocaleString();
+     item.append(title,sub,date);
+     item.onclick=()=>homeAction300(async()=>{
+      if(row.id===projectID300(project)){home300.close();return}
+      const saved=await workspace('projectRead',{id:row.id});const p=loadProject(JSON.stringify(saved.project));await activate300(p)
+     });
+     list.append(item)
+    }
+    // Preserve access to every library entry whose migration failed.
+    for(const row of library.filter(x=>!ids.has(x.id))){
+     const item=document.createElement('button');item.type='button';item.className='projectCard300';item.textContent=row.name+' · локальная библиотека';
+     item.onclick=()=>homeAction300(async()=>{if(row.id===projectID300(project)){home300.close();return}await activate300(await readArchive300(row.id))});list.append(item)
+    }
+    status.textContent='Projects: '+rows.length+(failed.length?' · не скопировано: '+failed.length:'')+' · Документы / D3 Project Builder';
+   }catch(e){
+    if(home300?.open&&generation===homeGeneration){list.replaceChildren(...originalCards);status.textContent='Папка Projects недоступна: '+e.message+' · используется прежняя библиотека'}
+   }
+  };
+  const actions=home300?.querySelector('.homeActions300');
+  if(actions){
+   for(const [name,folder] of [['Open Projects folder','projects'],['Open Reports folder','reports']]){
+    const b=document.createElement('button');b.type='button';b.textContent=name;b.onclick=()=>showFolder(folder);actions.append(b)
+   }
+   const save=home300.querySelector('#saveHome300');
+   if(save){save.textContent='Save project to Projects';save.onclick=()=>homeAction300(async()=>{const r=await saveDisk(snapshotDisk());if(db)await oldArchive(snapshotDisk());home300.querySelector('.homeStatus300').textContent='Сохранено: '+r.path})}
+   const exported=home300.querySelector('#exportHome300');if(exported){exported.textContent='Save separate copy…';exported.onclick=()=>originalDownload(project.name+'.d3pb',JSON.stringify(snapshotDisk(),null,2),'application/json')}
+  }
+  const projectsButton=$$('.global-tools button').find(b=>b.textContent.trim()==='Projects');
+  if(projectsButton)projectsButton.onclick=()=>openHome300();
+  const filesButton=document.createElement('button');filesButton.type='button';filesButton.textContent='Files';filesButton.title='Projects / Reports';filesButton.onclick=()=>showFolder('root');$('.global-tools')?.append(filesButton);
+ }
+
 const mainBuild=$$('.global-tools button').find(b=>b.textContent.trim()==='Build in Disguise');const advancedBuild=mainBuild?.onclick;
 function open0310(prefill={}){
  let ep={host:'',port:80};try{Object.assign(ep,JSON.parse(localStorage.getItem('d3pb-endpoint')||'{}'))}catch{}
@@ -11,14 +130,14 @@ function open0310(prefill={}){
  const screens=project.objects.filter(o=>o.visible&&o.type!=='projector'&&mediaTarget(o));
  let root='';try{root=localStorage.getItem('d3pb-mesh-root:'+ep.host)||''}catch{}
  if(prefill.host){ep.host=prefill.host;ep.port=prefill.port||80;root=prefill.root||root}let log=[],remote=null;const mediaCache=new Map(),uploadCache=new Map();
- modal('Disguise r34.3 · Build All · '+appVersion,'<p>Единый перенос в открытый Solo-проект: Stage → Mapping / PNG masks → Media → Timeline. Существующая геометрия не перезаписывается; физические Feeds не изменяются.</p><div class="formgrid"><div><label>IPv4</label><input id="host310" value="'+safe(ep.host)+'"></div><div><label>API port</label><input id="port310" type="number" value="'+safe(ep.port)+'"></div></div><label>Папка текущего проекта Windows</label><input id="root310" style="width:100%" value="'+safe(root)+'"><div class="row"><button id="probe310">Refresh / Diagnostics</button><button id="report310">Save report</button><button id="update311">GitHub Updates</button><button id="advanced312">Advanced / Stage only</button></div><p id="status310">Подключение проверяется перед переносом</p><p id="progress310" style="color:#76cba3"></p><div class="section"><button id="all312" class="primary" style="width:100%;font-size:15px;padding:12px">Build All in Disguise</button><p class="note">Все видимые объекты, назначенные Mapping / маски и выбранный Timeline в текущий Track. При необходимости повторный запуск продолжает перенос.</p></div><label>ScreenRect units</label><select id="units310"><option value="pixels" selected>Pixels (recommended)</option><option value="normalized">Normalized UV (diagnostic)</option></select><div class="section"><h3>Content Mapping / PNG masks</h3><select id="screen310">'+screens.map(o=>'<option value="'+safe(o.id)+'">'+safe(o.name)+'</option>').join('')+'</select><button id="map310">Transfer selected Mapping + mask</button><button id="maps310">Transfer all assigned Mappings</button></div><div class="section"><h3>Timeline</h3><select id="tl310">'+ts.map(t=>'<option value="'+safe(t.id)+'">'+safe(t.name)+'</option>').join('')+'</select><label><input id="existing310" type="checkbox" checked> Update matching existing clips</label><button id="timeline310" class="primary">Build Mapping + Media + Timeline</button><p class="note">Один Timeline в текущий Track. Повторный запуск использует совпадающие Mapping; новые раскладки получают _v02, _v03. При включённом Update обновляются только медиа и Mapping совпадающих простых клипов. Файлы до 64 MB; если Designer не зарегистрировал медиа, переоткрой тот же проект. Warp и сложные эффекты отмечаются в отчёте.</p></div><pre id="result310" style="white-space:pre-wrap;overflow:auto;max-height:34vh;background:#101114;padding:10px"></pre>',null,'Закрыть');
+ modal('Disguise r34.3 · Build All · '+appVersion,'<p>Единый перенос в открытый Solo-проект: Stage → Mapping / PNG masks → Media → Timeline. Существующая геометрия не перезаписывается; физические Feeds не изменяются.</p><div class="formgrid"><div><label>IPv4</label><input id="host310" value="'+safe(ep.host)+'"></div><div><label>API port</label><input id="port310" type="number" value="'+safe(ep.port)+'"></div></div><label>Папка текущего проекта Windows</label><input id="root310" style="width:100%" value="'+safe(root)+'"><div class="row"><button id="probe310">Refresh / Diagnostics</button><button id="report310">Save report</button><button id="reportsFolder041">Open Reports</button><button id="update311">GitHub Updates</button><button id="advanced312">Advanced / Stage only</button></div><p id="status310">Подключение проверяется перед переносом</p><p id="progress310" style="color:#76cba3"></p><div class="section"><button id="all312" class="primary" style="width:100%;font-size:15px;padding:12px">Build All in Disguise</button><p class="note">Все видимые объекты, назначенные Mapping / маски и выбранный Timeline в текущий Track. При необходимости повторный запуск продолжает перенос.</p></div><label>ScreenRect units</label><select id="units310"><option value="pixels" selected>Pixels (recommended)</option><option value="normalized">Normalized UV (diagnostic)</option></select><div class="section"><h3>Content Mapping / PNG masks</h3><select id="screen310">'+screens.map(o=>'<option value="'+safe(o.id)+'">'+safe(o.name)+'</option>').join('')+'</select><button id="map310">Transfer selected Mapping + mask</button><button id="maps310">Transfer all assigned Mappings</button></div><div class="section"><h3>Timeline</h3><select id="tl310">'+ts.map(t=>'<option value="'+safe(t.id)+'">'+safe(t.name)+'</option>').join('')+'</select><label><input id="existing310" type="checkbox" checked> Update matching existing clips</label><button id="timeline310" class="primary">Build Mapping + Media + Timeline</button><p class="note">Один Timeline в текущий Track. Повторный запуск использует совпадающие Mapping; новые раскладки получают _v02, _v03. При включённом Update обновляются только медиа и Mapping совпадающих простых клипов. Файлы до 64 MB; если Designer не зарегистрировал медиа, переоткрой тот же проект. Warp и сложные эффекты отмечаются в отчёте.</p></div><pre id="result310" style="white-space:pre-wrap;overflow:auto;max-height:34vh;background:#101114;padding:10px"></pre>',null,'Закрыть');
  const out=v=>{log.push(v);const el=$('#result310');if(el){el.textContent=JSON.stringify(log,null,2);el.scrollTop=el.scrollHeight}if($('#progress310'))$('#progress310').textContent=(v.status||'')+' '+(v.layer||v.mapping||v.message||'')};
  const params=()=>({host:$('#host310').value.trim(),port:Number($('#port310').value),root:$('#root310').value.trim()});
  function unwrap(v){for(let i=0;i<8;i++){if(typeof v==='string'){try{v=JSON.parse(v);continue}catch{return v}}if(!v||typeof v!=='object'||v.show0310||v.show037)return v;v=v.value??v.returnValue??v.result??v; }return v}
  async function send(p,q){const info=await fetch('/bridge/info',{cache:'no-store'}).then(r=>r.json());const r=await fetch('/bridge/show/0310',{method:'POST',headers:{'X-D3PB-Token':info.token,'Content-Type':'application/json'},body:JSON.stringify({host:p.host,port:p.port,root:p.root,...q})});const v=await r.json();if(!r.ok||v.error)throw Error(v.error||r.status);const a=unwrap(v);if(!a?.show0310&&!a?.show037)throw Error('Bridge reply: '+JSON.stringify(a));return a}
  async function probe(p){const v=await send(p,{op:'probe'});if(v.status!=='OK'||!v.identity?.[0])throw Error('Invalid Designer identity');remote={p,v};$('#status310').textContent=v.identity.join(' / ')+' · '+v.stage.length+' объектов';return v}
  async function ready(p){const version=await send(p,{op:'version'});if(version.bridgeVersion!==appVersion)throw Error('Bridge '+String(version.bridgeVersion||'?')+' / UI '+appVersion+' — полностью перезапусти приложение из Applications');const v=await probe(p);if(!$('#result310'))throw Error('Cancelled');try{localStorage.setItem('d3pb-endpoint',JSON.stringify({host:p.host,port:p.port}));localStorage.setItem('d3pb-mesh-root:'+p.host,p.root)}catch{}mediaCache.clear();uploadCache.clear();return v}
- function guard(fn){return async()=>{if(busy||restartRequired)return;busy=true;const buttons=['#all312','#map310','#maps310','#timeline310','#probe310','#update311','#advanced312'].map(id=>$(id)).filter(Boolean);for(const b of buttons)b.disabled=true;try{await fn()}catch(e){out({status:'ERROR',message:e.message||String(e)})}finally{busy=false;for(const b of buttons)if(b.isConnected&&!restartRequired)b.disabled=false}}}let restartRequired=false;
+ function guard(fn){return async()=>{if(busy||restartRequired)return;busy=true;const from=log.length,reportProject={projectId300:projectID300(project),name:project.name};const buttons=['#all312','#map310','#maps310','#timeline310','#probe310','#update311','#advanced312'].map(id=>$(id)).filter(Boolean);for(const b of buttons)b.disabled=true;try{await fn()}catch(e){out({status:'ERROR',message:e.message||String(e)})}finally{if(localDesktop&&log.length>from&&!restartRequired){try{const saved=await saveReportDisk('Build_'+appVersion,{version:appVersion,entries:log.slice(from)},reportProject);if($('#progress310'))$('#progress310').title='Отчёт: '+saved.path}catch(e){warnWorkspace(e);if($('#progress310'))$('#progress310').title='Не удалось сохранить отчёт: '+e.message}}busy=false;for(const b of buttons)if(b.isConnected&&!restartRequired)b.disabled=false}}}let restartRequired=false;
  const key=n=>String(n||'').replace(/\\/g,'/').split('/').pop().replace(/\.apx$/i,'').toLowerCase();
  async function blobFor(a){if(typeof a.data!=='string'||!a.data.startsWith('data:'))throw Error('Media data unavailable: '+a.name);return await fetch(a.data).then(r=>r.blob())}
  async function upload(p,v,blob,folder,ext){if(!blob.size||blob.size>64*1024*1024)throw Error('Asset exceeds 64 MB pilot limit');if(!crypto.subtle)throw Error('Local secure context required');const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join('');const cacheKey=folder+':'+hash;if(uploadCache.has(cacheKey))return uploadCache.get(cacheKey);let a;for(let off=0;off<blob.size;off+=192*1024){if(!$('#result310'))throw Error('Cancelled');let bytes=new Uint8Array(await blob.slice(off,off+192*1024).arrayBuffer()),s='';for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode(...bytes.subarray(i,i+8192));a=await send(p,{op:'asset',identity:v.identity,folder,ext,sha:hash,total:blob.size,offset:off,data:btoa(s)});if(['READY','WAIT_REOPEN'].includes(a.status))break;if(a.status!=='PART')throw Error('Asset upload: '+JSON.stringify(a))}if(a.status==='WAIT_REOPEN'){const first=new Uint8Array(await blob.slice(0,192*1024).arrayBuffer());let str='';for(let i=0;i<first.length;i+=8192)str+=String.fromCharCode(...first.subarray(i,i+8192));for(let i=0;i<4&&a.status==='WAIT_REOPEN';i++){if(!$('#result310'))throw Error('Cancelled');$('#progress310').textContent='Ожидаем регистрацию ресурса Designer…';await new Promise(r=>setTimeout(r,1500));a=await send(p,{op:'asset',identity:v.identity,folder,ext,sha:hash,total:blob.size,offset:0,data:btoa(str)})}}out({operation:'asset',folder,bytes:blob.size,...a});if(a.status!=='READY')throw Error('Файл передан. Designer ещё не зарегистрировал его. Переоткрой тот же проект и повтори Build.');uploadCache.set(cacheKey,a.resource);return a.resource}
@@ -50,6 +169,7 @@ function open0310(prefill={}){
  function localTarget(v,o){const matches=v.stage.filter(x=>x.kind!=='projector'&&key(x.name)===key(o.name));if(matches.length!==1)throw Error('Missing or ambiguous Stage target '+o.name);if(!matches[0].resolution||matches[0].resolution.some((x,i)=>Math.abs(x-resolution(o)[i])>.001))throw Error('Screen resolution differs '+o.name)}
  $('#advanced312').disabled=!advancedBuild;$('#advanced312').onclick=()=>{if(busy||restartRequired||!advancedBuild)return;$('#modal').close();advancedBuild.call(mainBuild)};
  $('#probe310').onclick=guard(async()=>out(await probe(params())));
+ $('#reportsFolder041').onclick=()=>showFolder('reports');
  $('#report310').onclick=()=>download('D3PB_Show_'+appVersion+'_report.json',JSON.stringify({version:appVersion,entries:log},null,2),'application/json');
  $('#update311').onclick=guard(async()=>{const p=params(),check=await send(p,{op:'updateCheck'});out(check);if(!check.available){alert('Актуальная версия '+check.current);return}if(!confirm('Установить '+check.latest+' из GitHub? После установки закрой и запусти приложение.'))return;await autoSave();const result=await send(p,{op:'updateInstall',expected:check.sha256});out(result);if(result.status==='RESTART_REQUIRED'){restartRequired=true;alert('Обновлено до '+result.current+'. Закрой приложение через Cmd+Q и запусти заново.');$('#map310').disabled=$('#maps310').disabled=$('#timeline310').disabled=true}});
  $('#map310').onclick=guard(async()=>{const p=params(),v=await ready(p),o=screens.find(x=>x.id===$('#screen310').value);if(!o)throw Error('Select screen');localTarget(v,o);const a=mediaAsset(o.contentMap?.[0]?.assetId||o.mediaId)||(o.type==='mask'?{id:'mask',name:o.name,w:resolution(o)[0],h:resolution(o)[1]}:null);if(!a)throw Error('Assign media first');const q=plan(o,a,o.mediaFit||'native');if(!confirm('Перенести Mapping / маски '+o.name+' в Solo-проект '+v.identity[0]+'?'))return;out(await send(p,{op:'mapping2',identity:v.identity,...await masks(p,v,o,q)}))});

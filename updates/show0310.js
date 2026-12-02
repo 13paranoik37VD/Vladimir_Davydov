@@ -4,7 +4,7 @@
 'use strict';
 let busy=false;
 const appVersion=VERSION;
-const mainBuild=$('.global-tools button').find(b=>b.textContent.trim()==='Build in Disguise');const advancedBuild=mainBuild?.onclick;
+const mainBuild=$$('.global-tools button').find(b=>b.textContent.trim()==='Build in Disguise');const advancedBuild=mainBuild?.onclick;
 function open0310(prefill={}){
  let ep={host:'',port:80};try{Object.assign(ep,JSON.parse(localStorage.getItem('d3pb-endpoint')||'{}'))}catch{}
  const ts=showData().timelines||[];
@@ -153,7 +153,7 @@ observer.observe($('#modalBody'),{childList:true,subtree:true});
 if(mainBuild&&advancedBuild)mainBuild.onclick=()=>open0310();
 document.title='D3 Project Builder '+appVersion;
 const versionLabel=$('header .brand small');if(versionLabel)versionLabel.textContent=appVersion;
-const legacyUpdates=$('.global-tools button').filter(b=>/^(Legacy Updates|GitHub Updates|Updates(?:\s*•.*)?)$/i.test(b.textContent.trim()));
+const legacyUpdates=$$('.global-tools button').filter(b=>/^(Legacy Updates|GitHub Updates|Updates(?:\s*•.*)?)$/i.test(b.textContent.trim()));
 const updateButton=legacyUpdates.find(b=>b.textContent.trim()==='GitHub Updates')||legacyUpdates[0]||document.createElement('button');
 for(const b of legacyUpdates)if(b!==updateButton)b.remove();
 updateButton.type='button';updateButton.textContent='GitHub Updates';updateButton.title='D3 Project Builder '+appVersion;updateButton.onclick=()=>{open0310();$('#update311')?.click()};if(!updateButton.isConnected)$('.global-tools')?.append(updateButton);

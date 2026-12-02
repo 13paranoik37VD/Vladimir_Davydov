@@ -3,20 +3,20 @@
 (function showIntegration0310(){
 'use strict';
 let busy=false;
-function open0310(){
+function open0310(prefill={}){
  let ep={host:'',port:80};try{Object.assign(ep,JSON.parse(localStorage.getItem('d3pb-endpoint')||'{}'))}catch{}
  const ts=showData().timelines||[];
  const screens=project.objects.filter(o=>o.visible&&o.type!=='projector'&&mediaTarget(o));
  let root='';try{root=localStorage.getItem('d3pb-mesh-root:'+ep.host)||''}catch{}
- let log=[],remote=null;const mediaCache=new Map(),uploadCache=new Map();
- modal('Disguise r34.3 · Mapping / Timeline 0.3.11','<p>Только тестовый Solo-проект. Перенос редактируемых Feed Mappings и базовых клипов. Stage и физические Feeds не изменяются.</p><div class="formgrid"><div><label>IPv4</label><input id="host310" value="'+safe(ep.host)+'"></div><div><label>API port</label><input id="port310" type="number" value="'+safe(ep.port)+'"></div></div><label>Папка текущего проекта Windows</label><input id="root310" style="width:100%" value="'+safe(root)+'"><div class="row"><button id="probe310">Refresh / Diagnostics</button><button id="report310">Save report</button><button id="update311">GitHub Updates</button></div><p id="status310">Подключение проверяется перед переносом</p><p id="progress310" style="color:#76cba3"></p><label>ScreenRect units</label><select id="units310"><option value="pixels" selected>Pixels (recommended)</option><option value="normalized">Normalized UV (diagnostic)</option></select><div class="section"><h3>Content Mapping / PNG masks</h3><select id="screen310">'+screens.map(o=>'<option value="'+safe(o.id)+'">'+safe(o.name)+'</option>').join('')+'</select><button id="map310">Transfer selected Mapping + mask</button><button id="maps310">Transfer all assigned Mappings</button></div><div class="section"><h3>Timeline</h3><select id="tl310">'+ts.map(t=>'<option value="'+safe(t.id)+'">'+safe(t.name)+'</option>').join('')+'</select><label><input id="existing310" type="checkbox"> Update matching existing clips</label><button id="timeline310" class="primary">Build Mapping + Media + Timeline</button><p class="note">Один Timeline в текущий Track. Повторный запуск использует совпадающие Mapping; новые раскладки получают _v02, _v03. При включённом Update обновляются только медиа и Mapping совпадающих простых клипов. Файлы до 64 MB; если Designer не зарегистрировал медиа, переоткрой тот же проект. Warp и сложные эффекты отмечаются в отчёте.</p></div><pre id="result310" style="white-space:pre-wrap;overflow:auto;max-height:34vh;background:#101114;padding:10px"></pre>',null,'Закрыть');
+ if(prefill.host){ep.host=prefill.host;ep.port=prefill.port||80;root=prefill.root||root}let log=[],remote=null;const mediaCache=new Map(),uploadCache=new Map();
+ modal('Disguise r34.3 · Mapping / Timeline 0.3.12','<p>Единый перенос в открытый Solo-проект: Stage → Mapping / PNG masks → Media → Timeline. Существующая геометрия не перезаписывается; физические Feeds не изменяются.</p><div class="formgrid"><div><label>IPv4</label><input id="host310" value="'+safe(ep.host)+'"></div><div><label>API port</label><input id="port310" type="number" value="'+safe(ep.port)+'"></div></div><label>Папка текущего проекта Windows</label><input id="root310" style="width:100%" value="'+safe(root)+'"><div class="row"><button id="probe310">Refresh / Diagnostics</button><button id="report310">Save report</button><button id="update311">GitHub Updates</button></div><p id="status310">Подключение проверяется перед переносом</p><p id="progress310" style="color:#76cba3"></p><div class="section"><button id="all312" class="primary" style="width:100%;font-size:15px;padding:12px">Build All in Disguise</button><p class="note">Все видимые объекты, назначенные Mapping / маски и выбранный Timeline в текущий Track. При необходимости повторный запуск продолжает перенос.</p></div><label>ScreenRect units</label><select id="units310"><option value="pixels" selected>Pixels (recommended)</option><option value="normalized">Normalized UV (diagnostic)</option></select><div class="section"><h3>Content Mapping / PNG masks</h3><select id="screen310">'+screens.map(o=>'<option value="'+safe(o.id)+'">'+safe(o.name)+'</option>').join('')+'</select><button id="map310">Transfer selected Mapping + mask</button><button id="maps310">Transfer all assigned Mappings</button></div><div class="section"><h3>Timeline</h3><select id="tl310">'+ts.map(t=>'<option value="'+safe(t.id)+'">'+safe(t.name)+'</option>').join('')+'</select><label><input id="existing310" type="checkbox"> Update matching existing clips</label><button id="timeline310" class="primary">Build Mapping + Media + Timeline</button><p class="note">Один Timeline в текущий Track. Повторный запуск использует совпадающие Mapping; новые раскладки получают _v02, _v03. При включённом Update обновляются только медиа и Mapping совпадающих простых клипов. Файлы до 64 MB; если Designer не зарегистрировал медиа, переоткрой тот же проект. Warp и сложные эффекты отмечаются в отчёте.</p></div><pre id="result310" style="white-space:pre-wrap;overflow:auto;max-height:34vh;background:#101114;padding:10px"></pre>',null,'Закрыть');
  const out=v=>{log.push(v);const el=$('#result310');if(el){el.textContent=JSON.stringify(log,null,2);el.scrollTop=el.scrollHeight}if($('#progress310'))$('#progress310').textContent=(v.status||'')+' '+(v.layer||v.mapping||v.message||'')};
  const params=()=>({host:$('#host310').value.trim(),port:Number($('#port310').value),root:$('#root310').value.trim()});
  function unwrap(v){for(let i=0;i<8;i++){if(typeof v==='string'){try{v=JSON.parse(v);continue}catch{return v}}if(!v||typeof v!=='object'||v.show0310||v.show037)return v;v=v.value??v.returnValue??v.result??v; }return v}
  async function send(p,q){const info=await fetch('/bridge/info',{cache:'no-store'}).then(r=>r.json());const r=await fetch('/bridge/show/0310',{method:'POST',headers:{'X-D3PB-Token':info.token,'Content-Type':'application/json'},body:JSON.stringify({host:p.host,port:p.port,root:p.root,...q})});const v=await r.json();if(!r.ok||v.error)throw Error(v.error||r.status);const a=unwrap(v);if(!a?.show0310&&!a?.show037)throw Error('Bridge reply: '+JSON.stringify(a));return a}
  async function probe(p){const v=await send(p,{op:'probe'});if(v.status!=='OK'||!v.identity?.[0])throw Error('Invalid Designer identity');remote={p,v};$('#status310').textContent=v.identity.join(' / ')+' · '+v.stage.length+' объектов';return v}
- async function ready(p){const v=await probe(p);if(!$('#result310'))throw Error('Cancelled');try{localStorage.setItem('d3pb-endpoint',JSON.stringify({host:p.host,port:p.port}));localStorage.setItem('d3pb-mesh-root:'+p.host,p.root)}catch{}mediaCache.clear();uploadCache.clear();return v}
- function guard(fn){return async()=>{if(busy)return;busy=true;try{await fn()}catch(e){out({status:'ERROR',message:e.message||String(e)})}finally{busy=false}}}
+ async function ready(p){const version=await send(p,{op:'version'});if(version.bridgeVersion!=='0.3.12')throw Error('Bridge '+String(version.bridgeVersion||'?')+' / UI 0.3.12 — полностью перезапусти приложение из Applications');const v=await probe(p);if(!$('#result310'))throw Error('Cancelled');try{localStorage.setItem('d3pb-endpoint',JSON.stringify({host:p.host,port:p.port}));localStorage.setItem('d3pb-mesh-root:'+p.host,p.root)}catch{}mediaCache.clear();uploadCache.clear();return v}
+ function guard(fn){return async()=>{if(busy||restartRequired)return;busy=true;const buttons=['#all312','#map310','#maps310','#timeline310','#probe310','#update311'].map(id=>$(id)).filter(Boolean);for(const b of buttons)b.disabled=true;try{await fn()}catch(e){out({status:'ERROR',message:e.message||String(e)})}finally{busy=false;for(const b of buttons)if(b.isConnected&&!restartRequired)b.disabled=false}}}let restartRequired=false;
  const key=n=>String(n||'').replace(/\\/g,'/').split('/').pop().replace(/\.apx$/i,'').toLowerCase();
  async function blobFor(a){if(typeof a.data!=='string'||!a.data.startsWith('data:'))throw Error('Media data unavailable: '+a.name);return await fetch(a.data).then(r=>r.blob())}
  async function upload(p,v,blob,folder,ext){if(!blob.size||blob.size>64*1024*1024)throw Error('Asset exceeds 64 MB pilot limit');if(!crypto.subtle)throw Error('Local secure context required');const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join('');const cacheKey=folder+':'+hash;if(uploadCache.has(cacheKey))return uploadCache.get(cacheKey);let a;for(let off=0;off<blob.size;off+=192*1024){if(!$('#result310'))throw Error('Cancelled');let bytes=new Uint8Array(await blob.slice(off,off+192*1024).arrayBuffer()),s='';for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode(...bytes.subarray(i,i+8192));a=await send(p,{op:'asset',identity:v.identity,folder,ext,sha:hash,total:blob.size,offset:off,data:btoa(s)});if(['READY','WAIT_REOPEN'].includes(a.status))break;if(a.status!=='PART')throw Error('Asset upload: '+JSON.stringify(a))}if(a.status==='WAIT_REOPEN'){const first=new Uint8Array(await blob.slice(0,192*1024).arrayBuffer());let str='';for(let i=0;i<first.length;i+=8192)str+=String.fromCharCode(...first.subarray(i,i+8192));for(let i=0;i<4&&a.status==='WAIT_REOPEN';i++){if(!$('#result310'))throw Error('Cancelled');$('#progress310').textContent='Ожидаем регистрацию ресурса Designer…';await new Promise(r=>setTimeout(r,1500));a=await send(p,{op:'asset',identity:v.identity,folder,ext,sha:hash,total:blob.size,offset:0,data:btoa(str)})}}out({operation:'asset',folder,bytes:blob.size,...a});if(a.status!=='READY')throw Error('Файл передан. Designer ещё не зарегистрировал его. Переоткрой тот же проект и повтори Build.');uploadCache.set(cacheKey,a.resource);return a.resource}
@@ -47,15 +47,104 @@ function open0310(){
  }
  function localTarget(v,o){const matches=v.stage.filter(x=>x.kind!=='projector'&&key(x.name)===key(o.name));if(matches.length!==1)throw Error('Missing or ambiguous Stage target '+o.name);if(!matches[0].resolution||matches[0].resolution.some((x,i)=>Math.abs(x-resolution(o)[i])>.001))throw Error('Screen resolution differs '+o.name)}
  $('#probe310').onclick=guard(async()=>out(await probe(params())));
- $('#report310').onclick=()=>download('D3PB_Show_0311_report.json',JSON.stringify(log,null,2),'application/json');
- $('#update311').onclick=guard(async()=>{const p=params(),check=await send(p,{op:'updateCheck'});out(check);if(!check.available){alert('Актуальная версия '+check.current);return}if(!confirm('Установить '+check.latest+' из GitHub? После установки закрой и запусти приложение.'))return;await autoSave();const result=await send(p,{op:'updateInstall',expected:check.sha256});out(result);if(result.status==='RESTART_REQUIRED'){alert('Обновлено до '+result.current+'. Закрой приложение через Cmd+Q и запусти заново.');$('#map310').disabled=$('#maps310').disabled=$('#timeline310').disabled=true}});
+ $('#report310').onclick=()=>download('D3PB_Show_0312_report.json',JSON.stringify(log,null,2),'application/json');
+ $('#update311').onclick=guard(async()=>{const p=params(),check=await send(p,{op:'updateCheck'});out(check);if(!check.available){alert('Актуальная версия '+check.current);return}if(!confirm('Установить '+check.latest+' из GitHub? После установки закрой и запусти приложение.'))return;await autoSave();const result=await send(p,{op:'updateInstall',expected:check.sha256});out(result);if(result.status==='RESTART_REQUIRED'){restartRequired=true;alert('Обновлено до '+result.current+'. Закрой приложение через Cmd+Q и запусти заново.');$('#map310').disabled=$('#maps310').disabled=$('#timeline310').disabled=true}});
  $('#map310').onclick=guard(async()=>{const p=params(),v=await ready(p),o=screens.find(x=>x.id===$('#screen310').value);if(!o)throw Error('Select screen');localTarget(v,o);const a=mediaAsset(o.contentMap?.[0]?.assetId||o.mediaId)||(o.type==='mask'?{id:'mask',name:o.name,w:resolution(o)[0],h:resolution(o)[1]}:null);if(!a)throw Error('Assign media first');const q=plan(o,a,o.mediaFit||'native');if(!confirm('Перенести Mapping / маски '+o.name+' в Solo-проект '+v.identity[0]+'?'))return;out(await send(p,{op:'mapping2',identity:v.identity,...await masks(p,v,o,q)}))});
  $('#maps310').onclick=guard(async()=>{const p=params(),v=await ready(p);if(!confirm('Перенести назначенные Mapping и маски в Solo-проект '+v.identity[0]+'?'))return;for(const o of screens){if(!$('#result310'))return;try{const a=mediaAsset(o.contentMap?.[0]?.assetId||o.mediaId)||(o.type==='mask'?{id:'mask',name:o.name,w:resolution(o)[0],h:resolution(o)[1]}:null);if(!a)continue;localTarget(v,o);const q=plan(o,a,o.mediaFit||'native');const result=await send(p,{op:'mapping2',identity:v.identity,...await masks(p,v,o,q)});out(result);if(result.status==='DESIGNER_ERROR')return}catch(e){out({status:'SKIPPED',screen:o.name,reason:e.message})}}});
- $('#timeline310').onclick=guard(async()=>{const startLog=log.length,p=params(),v=await ready(p),tl=ts.find(t=>t.id===$('#tl310').value);if(!tl||!v.timeline?.uid)throw Error('Select Timeline and active Track');if(!confirm('Перенести '+tl.clips.length+' клипов в '+v.timeline.path+'? Без запуска playback.'))return;const jobs=[],names=new Set();for(const c of tl.clips||[]){for(const id of c.targets||[]){try{const o=screens.find(x=>x.id===id),a=mediaAsset(c.assetId);if(!o||!a)throw Error('Missing target/media');if(c.inPoint||c.opacity!==1||c.blend!=='source-over')throw Error('Advanced clip settings not implemented');localTarget(v,o);const n=c.targets.length>1?c.name+' · '+o.name:c.name;if(names.has(n.toLowerCase()))throw Error('Duplicate layer name');names.add(n.toLowerCase());jobs.push({o,a,c,n,q:plan(o,a,c.fit||'stretch')})}catch(e){out({status:'SKIPPED',clip:c.name,target:id,reason:e.message})}}}
+ async function buildTimeline(p,v,tl){const startLog=log.length;if(!tl||!v.timeline?.uid)throw Error('Select Timeline and active Track');const jobs=[],names=new Set();for(const c of tl.clips||[]){for(const id of c.targets||[]){try{const o=screens.find(x=>x.id===id),a=mediaAsset(c.assetId);if(!o||!a)throw Error('Missing target/media');if(c.inPoint||c.opacity!==1||c.blend!=='source-over')throw Error('Advanced clip settings not implemented');localTarget(v,o);const n=c.targets.length>1?c.name+' · '+o.name:c.name;if(names.has(n.toLowerCase()))throw Error('Duplicate layer name');names.add(n.toLowerCase());jobs.push({o,a,c,n,q:plan(o,a,c.fit||'stretch')})}catch(e){out({status:'SKIPPED',clip:c.name,target:id,reason:e.message})}}}
   if(!jobs.length){out({status:'EMPTY'});return}const updateExisting=$('#existing310').checked,prepared=[];for(const j of jobs){if(!$('#result310'))return;try{$('#progress310').textContent='Подготовка '+j.n;const mp=await media(p,v,j.a),q=await masks(p,v,j.o,j.q);prepared.push({...j,mp,q})}catch(e){out({status:'ERROR',clip:j.n,message:e.message})}}if(prepared.length!==jobs.length){out({status:'MEDIA_NOT_READY',message:'Ресурсы подготовлены частично. Timeline не изменён. Повтори Build после регистрации файлов.'});return}for(const j of prepared){if(!$('#result310'))return;$('#progress310').textContent='Перенос '+j.n;const result=await send(p,{op:'timeline2',identity:v.identity,...j.q,trackUid:v.timeline.uid,mediaPath:j.mp,layerName:j.n,updateExisting,start:j.c.start,duration:j.c.duration});out(result);if(result.status==='DESIGNER_ERROR')return}const batch=log.slice(startLog);out({status:'BATCH_FINISHED',created:batch.filter(x=>x.layer&&x.status==='CREATED').length,updated:batch.filter(x=>x.status==='UPDATED').length,reused:batch.filter(x=>x.layer&&x.status==='EXISTING').length,issues:batch.filter(x=>['SKIPPED','NAME_EXISTS','TIMING_CONFLICT','LAYER_CONFLICT','ERROR','DESIGNER_ERROR'].includes(x.status)).length})
+ }
+
+ function stagePlan312(){
+  const raw=project.objects.filter(o=>o.visible),names=new Set(),meshes=[],native=[],unsupported=[];
+  if(!project.projectId300)throw Error('Сначала сохрани проект');
+  const complex=o=>['ring','curve','mask'].includes(o.type)||o.type==='model'&&o.mapped;
+  const kind=o=>complex(o)||o.type==='led'?'led':o.type==='surface'?'surface':o.type==='projector'?'projector':null;
+  const target=raw.find(o=>o.id===project.target),targetKind=target&&kind(target);
+  const fields=['id','name','type','cols','rows','cabW','cabH','pxW','pxH','arc','width','height','geometry','maskRects','mapped','hasUV','vertices','uvs','faces','scale','pos','rot'];
+  for(const o of raw){const n=key(o.name);if(!n||names.has(n))throw Error('Повторяющееся имя Stage: '+o.name);names.add(n);const k=kind(o);
+   if(!k){unsupported.push({name:o.name,type:o.type});continue}
+   const expected=resolution(o).slice();
+   if(complex(o)){meshes.push({name:o.name,kind:k,expected,body:Object.fromEntries(fields.filter(x=>o[x]!==undefined).map(x=>[x,clone(o[x])]))});continue}
+   const q={id:o.id,name:o.name,kind:k,pos:o.pos.slice(),rot:o.rot.slice(),resolution:expected};
+   if(k==='projector'){q.aim=o.aim.slice();q.throw=o.throw;q.shift=[o.shiftX||0,o.shiftY||0];q.roll=o.roll||0;if(['led','surface'].includes(targetKind)){q.target=target.id;q.targetKind=targetKind;q.targetName=target.name}}
+   else q.size=dimensions(o).map(v=>v*o.scale);
+   native.push({name:o.name,kind:k,expected,body:q});
+  }
+  native.sort((a,b)=>Number(a.kind==='projector')-Number(b.kind==='projector'));
+  return {objects:[...meshes.map(x=>({...x,mesh:true})),...native],unsupported,projectId:project.projectId300}
+ }
+ function sameIdentity(a,b){return JSON.stringify(a)===JSON.stringify(b)}
+ function assertOpen(){if(!$('#result310')||!$('#modal').open)throw Error('Перенос остановлен пользователем')}
+ async function legacy(p,route,body){
+  const info=await fetch('/bridge/info',{cache:'no-store'}).then(r=>r.json());
+  const r=await fetch('/bridge/'+route,{method:'POST',headers:{'X-D3PB-Token':info.token,'Content-Type':'application/json'},body:JSON.stringify({host:p.host,port:p.port,...body})});
+  const v=await r.json();if(!r.ok||v.error)throw Error(v.error||r.status);
+  let a=v;for(let i=0;i<8;i++){if(typeof a==='string'){try{a=JSON.parse(a);continue}catch{return a}}if(!a||typeof a!=='object'||a.mesh036||a.readback||typeof a.status==='string')return a;const b=a.value??a.returnValue??a.result;if(b===undefined||b===a)return a;a=b}return a
+ }
+ function stageMatch(v,j){
+  const matches=v.stage.filter(o=>key(o.name)===key(j.name));
+  if(matches.length>1)throw Error('Неоднозначный объект Stage '+j.name);
+  if(!matches.length)return false;
+  const o=matches[0];if(o.kind!==j.kind||!Array.isArray(o.resolution)||o.resolution.length!==j.expected.length||o.resolution.some((x,i)=>Math.abs(x-j.expected[i])>.001))throw Error('Существующий Stage отличается: '+j.name+'; не перезаписан');
+  return true
+ }
+ async function checkedProbe(p,identity){assertOpen();const fresh=await probe(p);if(!sameIdentity(fresh.identity,identity))throw Error('Активный проект Designer изменился; перенос остановлен');return fresh}
+ async function buildStage(p,v,plan){
+  const identity=v.identity.slice(),pending=[];
+  for(const j of plan.objects)stageMatch(v,j);
+  for(const j of plan.objects){
+   assertOpen();if(stageMatch(v,j)){out({operation:'stage',status:'EXISTING',name:j.name,kind:j.kind});continue}
+   if(j.kind==='projector'&&pending.length){out({operation:'stage',status:'DEFERRED',name:j.name,message:'Сначала зарегистрируй OBJ'});continue}
+   $('#progress310').textContent='Stage: '+j.name;
+   const check=await send(p,{op:'verifyRoot',identity});if(check.status!=='ROOT_OK')throw Error('Не подтверждена папка проекта Windows');
+   const result=j.mesh?await legacy(p,'mesh/build036',{windowsProjectRoot:p.root,object:j.body}):await legacy(p,'scene/build',{projectId:plan.projectId,object:j.body});
+   if(j.mesh&&result?.mesh036&&result.status==='WAIT_REOPEN'){pending.push(j.name);out({operation:'stage',status:'WAIT_REOPEN',name:j.name,result});continue}
+   if(j.mesh&&(!result?.mesh036||!['CREATED','SKIP_EXISTING'].includes(result.status))){out({operation:'stage',status:'STAGE_ERROR',name:j.name,result});throw Error('Stage / Mesh не завершён: '+j.name)}
+   v=await checkedProbe(p,identity);
+   if(!stageMatch(v,j)){out({operation:'stage',status:'STAGE_ERROR',name:j.name,result});throw Error('Объект не подтверждён в Stage: '+j.name)}
+   out({operation:'stage',status:'CREATED',name:j.name,kind:j.kind,result});
+  }
+  if(pending.length){out({status:'WAIT_REOPEN',operation:'stage',objects:pending,message:'OBJ отправлены. Переоткрой тот же проект Designer и повтори Build All. Уже созданные объекты сохраняются.'});return null}
+  return checkedProbe(p,identity);
+ }
+ async function buildMappings(p,v){
+  const jobs=[];
+  for(const o of screens){assertOpen();
+   const a=mediaAsset(o.contentMap?.[0]?.assetId||o.mediaId)||(o.type==='mask'?{id:'mask',name:o.name,w:resolution(o)[0],h:resolution(o)[1]}:null);
+   if(!a){if(o.contentMap?.length||o.mediaId)jobs.push({o,error:'Отсутствует назначенный файл'});continue}
+   try{localTarget(v,o);jobs.push({o,a,q:plan(o,a,o.mediaFit||'native')})}catch(e){jobs.push({o,error:e.message})}
+  }
+  let issues=0;
+  for(const j of jobs){assertOpen();if(j.error){issues++;out({operation:'mapping',status:'SKIPPED',screen:j.o.name,reason:j.error});continue}
+   try{$('#progress310').textContent='Mapping: '+j.o.name;const result=await send(p,{op:'mapping2',identity:v.identity,...await masks(p,v,j.o,j.q)});out({operation:'mapping',screen:j.o.name,...result});if(!['CREATED','EXISTING'].includes(result.status))issues++}
+   catch(e){issues++;out({operation:'mapping',status:'ERROR',screen:j.o.name,message:e.message})}
+  }
+  return issues;
+ }
+ $('#all312').onclick=guard(async()=>{
+  const from=log.length,p=params(),tl=ts.find(t=>t.id===$('#tl310').value),stage=stagePlan312();
+  if(!p.root)throw Error('Укажи папку открытого проекта на Windows');
+  if(stage.unsupported.length){out({status:'PREFLIGHT_ERROR',message:'Неподдерживаемые объекты Stage',objects:stage.unsupported});return}
+  let v=await ready(p);const identity=v.identity.slice();
+  const root=await send(p,{op:'verifyRoot',identity});if(root.status!=='ROOT_OK'){out(root);throw Error('Папка текущего проекта не подтверждена')}
+  if(!confirm('Build All → Solo-проект '+v.identity[0]+'\n'+stage.objects.length+' объектов Stage; '+screens.length+' экранов; '+(tl?.clips?.length||0)+' клипов в '+(v.timeline?.path||'без Track')+'.\nНе изменяет физические Feeds. Продолжить?'))return;
+  out({status:'BUILD_STARTED',identity,root:root.root,objects:stage.objects.length,timeline:tl?.name||null});
+  v=await buildStage(p,v,stage);if(!v)return;
+  const issues=await buildMappings(p,v);
+  v=await checkedProbe(p,identity);
+  if(tl?.clips?.length){await buildTimeline(p,v,tl)}
+  const entries=log.slice(from),fail=entries.some(x=>['SKIPPED','ERROR','DESIGNER_ERROR','STAGE_ERROR','MEDIA_NOT_READY','TIMING_CONFLICT','LAYER_CONFLICT','NAME_EXISTS','WAIT_REOPEN','DEFERRED','EMPTY'].includes(x.status)||x.issues>0);
+  out({status:fail||issues?'BUILD_PARTIAL':'BUILD_FINISHED',stage:entries.filter(x=>x.operation==='stage'&&['CREATED','EXISTING'].includes(x.status)).length,mappings:entries.filter(x=>x.operation==='mapping'&&['CREATED','EXISTING'].includes(x.status)).length,clips:entries.filter(x=>x.layer&&['CREATED','UPDATED','EXISTING'].includes(x.status)).length,message:fail||issues?'Есть незавершённые операции; см. Save report':'Перенос завершён; проверь изображение и Timeline в Designer'});
  });
+
+ $('#timeline310').onclick=guard(async()=>{const p=params(),v=await ready(p),tl=ts.find(t=>t.id===$('#tl310').value);if(!tl||!v.timeline?.uid)throw Error('Select Timeline and active Track');if(confirm('Перенести '+tl.clips.length+' клипов в '+v.timeline.path+'? Без запуска playback.'))await buildTimeline(p,v,tl)});
 }
 // Put the new entry next to the old Timeline button, not at the hidden end of the global toolbar.
-const observer=new MutationObserver(()=>{const old=$('#timeline037');if(old&&!$('#open310')){const b=document.createElement('button');b.id='open310';b.className='primary';b.textContent='Mapping / Timeline 0.3.11';b.onclick=()=>{$('#modal').close();open0310()};old.after(b)}});
+const observer=new MutationObserver(()=>{
+ const old=$('#timeline037');if(old&&!$('#open310')){const b=document.createElement('button');b.id='open310';b.className='primary';b.textContent='Build All / Mapping / Timeline 0.3.12';b.onclick=()=>{$('#modal').close();open0310()};old.after(b)}
+ const stage=$('#meshBuild034');if(stage&&!$('#openAll312')){const b=document.createElement('button');b.id='openAll312';b.className='primary';b.textContent='Build All in Disguise';b.onclick=()=>{const p={host:$('#d3Host')?.value.trim(),port:Number($('#d3Port')?.value),root:$('#meshRoot036')?.value.trim()};$('#modal').close();open0310(p)};stage.before(b);stage.textContent='Stage / Mesh only';stage.classList.remove('primary')}
+ const menu=$('#showOpen037');if(menu&&!$('#openMenu312')){const b=document.createElement('button');b.id='openMenu312';b.className='primary';b.textContent='Build All in Disguise';b.onclick=()=>{const p={host:$('#d3Host')?.value.trim(),port:Number($('#d3Port')?.value),root:$('#meshRoot036')?.value.trim()};$('#modal').close();open0310(p)};menu.before(b)}
+});
 observer.observe($('#modalBody'),{childList:true,subtree:true});
 })();

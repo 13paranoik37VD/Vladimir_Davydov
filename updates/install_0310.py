@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """Install 0.3.10 pilot on top of 0.3.7/0.3.8. Retains Mapping 0.3.9."""
-import pathlib, re, os, sys, shutil, tempfile, subprocess, datetime, ast
+import pathlib, re, os, sys, shutil, tempfile, subprocess, datetime, ast, hashlib
 HOME=pathlib.Path.home()
-BASE='https://raw.githubusercontent.com/13paranoik37VD/Vladimir_Davydov/2a471f8b81c08ba4c3fbb0d9f76f87c2c8710586/updates/'
+BASE='https://raw.githubusercontent.com/13paranoik37VD/Vladimir_Davydov/8238a4e513ef4aa10fce0185a41cd0037ebcfab9/updates/'
 BEGIN='// D3PB_SHOW_0310_BEGIN\n'
 END='// D3PB_SHOW_0310_END\n'
 def get(name):
     b=subprocess.check_output(['/usr/bin/curl','-q','--fail','--silent','--show-error','--location','--proto','=https','--proto-redir','=https','--max-time','30','--max-filesize','524288',BASE+name])
     if len(b)>524288:raise ValueError('File too large')
+    hashes={'show0310.py':'d2858320de57bc4d29e522181c498b879f8bd7ebe5ad61106c8eae4ba57452d6','show0310.js':'fd51736b91b6f55046b528f9c00f052c61a50c5e790edc979987e37ec38187d0'}
+    if hashlib.sha256(b).hexdigest()!=hashes[name]:raise ValueError('Release checksum mismatch')
     return b.decode('utf-8')
 def patch_bridge(s):
     if '/bridge/show/0310' in s:
@@ -75,7 +77,7 @@ def install():
             if p in backups:atomic(p,backups[p].read_bytes())
             elif p.exists():p.unlink()
         raise
-    print('Installed Mapping / Timeline 0.3.10.2 FeedRect hotfix. Core and Stage retained.')
+    print('Installed Mapping / Timeline 0.3.11. GitHub integration updates enabled. Core and Stage retained.')
     print('Open:',bridge.parents[2])
     print('Backups:',*backups.values(),sep='\n')
 if __name__=='__main__':

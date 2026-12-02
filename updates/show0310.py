@@ -74,8 +74,8 @@ def normalize_ui_version(html, version):
     # Only known display strings and the single project/editor release constant.
     html,n=re.subn(r"(const VERSION\s*=\s*['\"])\d+\.\d+\.\d+(?:\.\d+)?(['\"])",lambda m:m[1]+version+m[2],html,count=1)
     if n!=1: raise ValueError('Editor version constant missing')
-    html=re.sub(r'(D3 Project Builder [•·] |D3 PROJECT BUILDER · |D3 Project Builder |<small>|Show Integration |Stage / Mesh · |Sync / Audit |Mapping )0\.(?:2|3|4)\.\d+(?:\.\d+)?',lambda m:m[1]+version,html)
-    html=re.sub(r'(Bridge |моста |маршруте |Show )0\.(?:2|3|4)\.\d+(?:\.\d+)?',lambda m:m[1]+version,html)
+    html=re.sub(r'(D3 Project Builder [•·] |D3 PROJECT BUILDER · |D3 Project Builder |<small>|Show Integration |Stage / Mesh · |Sync / Audit |Mapping )0\.\d+\.\d+(?:\.\d+)?',lambda m:m[1]+version,html)
+    html=re.sub(r'(Bridge |моста |маршруте |Show )0\.\d+\.\d+(?:\.\d+)?',lambda m:m[1]+version,html)
     html=html.replace(version+' · PREVIEW',version).replace(version+' · TEST BUILD',version)
     html=re.sub(r'D3PB_Show_(?:037|031[012]|0\.\d+\.\d+)_report\.json','D3PB_Show_'+version+'_report.json',html)
     html=re.sub(r'D3PB_Sync_(?:038|0\.\d+\.\d+)_report\.json','D3PB_Sync_'+version+'_report.json',html)
@@ -86,7 +86,7 @@ def normalize_ui_version(html, version):
 
 # Update only this integration module + its marked HTML block. No arbitrary URLs.
 def local_show_update(d):
-    import pathlib, subprocess, hashlib, ast, datetime, shutil, tempfile, os, threading, plistlib
+    import pathlib, subprocess, hashlib, ast, datetime, shutil, tempfile, os, threading, plistlib, sys
     with SHOW_UPDATE_LOCK:
         action=d.get('op')
         current=SHOW_VERSION
@@ -139,20 +139,40 @@ def local_show_update(d):
         if n!=1:raise ValueError('Bridge version constant missing')
         compile(bsrc,str(bridge),'exec')
         changes={module:code.encode('utf-8'),editor:new.encode('utf-8'),seed:new.encode('utf-8'),bridge:bsrc.encode('utf-8'),plist:plistlib.dumps(pl)}
-        backups={p:p.with_name(p.name+'.before_show_update_'+stamp) for p in changes}
-        for p,b in backups.items():shutil.copy2(p,b)
+        # The app is locally signed. Stage and sign a complete replacement bundle
+        # before swapping the directory, otherwise macOS can keep using stale code.
+        if sys.platform!='darwin': raise ValueError('This app updater is for macOS')
+        support=editor.parent/'Install backups'/stamp
+        support.mkdir(parents=True,exist_ok=False)
+        old_editor=support/'D3_Project_Builder.html'
+        shutil.copy2(editor,old_editor)
+        staging=pathlib.Path(tempfile.mkdtemp(prefix='.d3pb-stage-',dir=bundle.parent))
+        staged=staging/bundle.name
+        app_backup=bundle.with_name(bundle.name+'.backup-'+stamp)
+        swapped=False;edited=False
         def atomic(p,data):
-            mode=p.stat().st_mode&0o777
+            mode=p.stat().st_mode&0o777 if p.exists() else 0o644
             with tempfile.NamedTemporaryFile(dir=p.parent,delete=False) as t:
                 tmp=pathlib.Path(t.name);t.write(data);t.flush();os.fsync(t.fileno())
             try:os.chmod(tmp,mode);os.replace(tmp,p)
             finally:
                 if tmp.exists():tmp.unlink()
-        written=[]
         try:
+            subprocess.run(['/usr/bin/ditto',str(bundle),str(staged)],check=True)
+            changes[module.with_name('app_manifest.json')]=manifest
             for p,data in changes.items():
-                atomic(p,data);written.append(p)
+                if p!=editor:atomic(staged/p.relative_to(bundle),data)
+            subprocess.run(['/usr/bin/codesign','--force','--sign','-','--preserve-metadata=identifier,entitlements',str(staged)],check=True)
+            subprocess.run(['/usr/bin/codesign','--verify','--strict',str(staged)],check=True)
+            if editor.read_text(encoding='utf-8')!=old:raise ValueError('Editor changed; retry')
+            os.replace(bundle,app_backup)
+            try:os.replace(staged,bundle);swapped=True
+            except BaseException:os.replace(app_backup,bundle);raise
+            atomic(editor,new.encode('utf-8'));edited=True
         except BaseException:
-            for p in reversed(written):atomic(p,backups[p].read_bytes())
+            if edited:atomic(editor,old_editor.read_bytes())
+            if swapped:
+                os.replace(bundle,staging/'failed.app');os.replace(app_backup,bundle)
             raise
-        return {'show0310':True,'status':'RESTART_REQUIRED','current':latest,'backups':[str(p) for p in backups.values()]}
+        finally:shutil.rmtree(staging,ignore_errors=True)
+        return {'show0310':True,'status':'RESTART_REQUIRED','current':latest,'backups':[str(app_backup),str(old_editor)]}

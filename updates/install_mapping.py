@@ -14,7 +14,7 @@ import threading
 HOME = pathlib.Path.home()
 EDITOR = HOME / "Library" / "Application Support" / "D3 Project Builder" / "D3_Project_Builder.html"
 REPO = "https://raw.githubusercontent.com/13paranoik37VD/Vladimir_Davydov/"
-FIRST = "3fcf92afb3753cca70e6db83c79807e8f7e2a00e"
+FIRST = "e0e2371e35c688f0d51240e78232b75d561939e1"
 FILE = "/updates/editor_extension.js"
 BEGIN = "// D3PB_GITHUB_EXTENSION_BEGIN\n"
 END = "// D3PB_GITHUB_EXTENSION_END\n"

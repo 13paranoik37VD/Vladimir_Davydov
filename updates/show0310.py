@@ -59,6 +59,7 @@ def show0310(d,target,solo,execute):
     if op=='version': return {'show0310':True,'status':'OK','bridgeVersion':SHOW_VERSION}
     if op=='smartDiscover': return smart_discover()
     if op=='smartConnect': return smart_connect(d,target,solo)
+    if op=='smartMesh': return smart_mesh(d,target,solo,execute)
     from urllib.error import HTTPError, URLError
     q={}
     phase='validate'
@@ -374,6 +375,8 @@ def smart_discover():
             reply=smart_dns_sd(['-G','v4',hostname],2)
             result=[]
             for row in reply.splitlines():
+                if ' Add ' not in row:continue
+                if len(result)>=4:break
                 for ip in re.findall(r'(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])',row):
                     try:
                         host=smart_ip(ip)
@@ -452,9 +455,35 @@ def smart_connect(d,target,solo):
     if root is None:return result
     result['root']=root['root']
     def unicode_check():
-        # Older Stage/Mesh route still needs verification on a Unicode filesystem.
-        if not result['root'].isascii():raise ValueError('Unicode path detected. Mapping root uses Unicode now; full legacy Mesh/Stage transfer is not yet validated. Use ASCII test path.')
+        # Folder resolution used the Unicode-aware helper; actual writes are verified separately.
+        if not result['root'].isascii():return 'Unicode verified for root; mesh/media transfer experimental'
         return 'ASCII path'
     step('unicode','Path compatibility',unicode_check)
     result['ready']=all(x['ok'] for x in checks)
     return result
+
+def smart_mesh(d,target,solo,execute):
+    # Reuse tested geometry builder; adapt only its Windows path types.
+    from d3pb_mesh036 import obj_file, REMOTE036
+    base=target(d);solo(base)
+    identity=d.get('identity')
+    if not isinstance(identity,list) or len(identity)!=3:raise ValueError('Refresh first')
+    identity=[valid_text(x) for x in identity]
+    root=valid_text(d.get('root'),2048)
+    if not re.match(r'^[A-Za-z]:[\\/]',root) or not ntpath.isabs(root):raise ValueError('Full Windows project path required')
+    obj,meta=obj_file(d['object'])
+    if len(obj)>750000:raise ValueError('Mesh too large for pilot (750 KB OBJ). No transfer.')
+    info=smart_http(base,'/api/session/status/project').get('result',{})
+    reported=info.get('projectPath') or ''
+    if not isinstance(reported,str) or len(reported)>2048:raise ValueError('Invalid reported project path')
+    meta.update(obj=obj,windowsProjectRoot=root,apiProjectPath=reported,expectedIdentity=identity)
+    helper=SMART_ROOT.split('import os, d3',1)[0]
+    script=REMOTE036
+    old="base = str(d3.paths.appProjectDirectory)"
+    if old not in script:raise ValueError('Unsupported installed mesh module')
+    script=script.replace(old,helper+"base = fs_text(d3.paths.appProjectDirectory)",1)
+    script=script.replace("reported = q.get('apiProjectPath', '')","reported = fs_text(q.get('apiProjectPath', ''))",1)
+    script=script.replace("active_name = str(getattr(state, 'projectName', '') or '')","active_name = fs_text(getattr(state, 'projectName', '') or '')\nif [active_name,fs_text(state.stage.path),str(state.stage.uid)]!=q['expectedIdentity']:raise ValueError('Active project or Stage changed')",1)
+    script=script.replace("requested = q['windowsProjectRoot']","requested = fs_text(q['windowsProjectRoot'])",1)
+    if "expectedIdentity" not in script:raise ValueError('Mesh identity check missing')
+    return execute(base,script.replace('PAYLOAD034',repr(json.dumps(meta,ensure_ascii=True,allow_nan=False)),1))

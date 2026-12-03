@@ -470,7 +470,7 @@ updateButton.type='button';updateButton.textContent='GitHub Updates';updateButto
   function closeButton(d){
    if(d.querySelector(':scope > .d3pbCloseBar050'))return;
    const bar=document.createElement('div'),b=document.createElement('button');bar.className='d3pbCloseBar050';b.type='button';b.className='d3pbClose050';b.textContent='×';b.title='Закрыть';b.setAttribute('aria-label','Закрыть окно');
-   b.onclick=()=>{if(d.id==='modal'&&busy){say('Операция ещё выполняется; окно закрывается после текущего запроса.','warn');return}if(d===home300&&homeBusy300)return;if(d.open)d.close()};
+   b.onclick=()=>{if(d.id==='modal'&&busy){say('Операция ещё выполняется. Закрой окно после завершения запроса.','warn');return}if(d===home300&&homeBusy300)return;if(d.open)d.close()};
    bar.append(b);d.prepend(bar)
   }
   $$('dialog').forEach(closeButton);
@@ -530,7 +530,11 @@ updateButton.type='button';updateButton.textContent='GitHub Updates';updateButto
     const title=b.textContent.trim();
     if(!title)continue;
     const id='menu-'+gi+'-'+bi;
-    actions.set(id,()=>b.click());entries.push({id,title})
+    // Native menu dispatch is not a trusted HTML user gesture. Open the existing picker UI first.
+    if(label==='File'&&/^Open project/.test(title))actions.set(id,()=>openHome300());
+    else if(label==='Create'&&/PNG screen|3D model/.test(title))actions.set(id,()=>modal(title,'<p>Выбери файл с диска.</p>',()=>{b.click()},'Choose file…'));
+    else actions.set(id,()=>b.click());
+    entries.push({id,title})
    }
    if(label==='Camera'){
     const id='camera-saved';

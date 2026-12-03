@@ -1,5 +1,5 @@
 import json, math, re, base64, ntpath, threading
-SHOW_VERSION='0.5.3'
+SHOW_VERSION='0.5.4'
 SHOW_UPDATE_LOCK=threading.Lock()
 from d3pb_show037 import REMOTE as OLD, valid_text, integer, number, name, show037
 # Fixed, typed remote operations only. No user-supplied code.
@@ -520,6 +520,119 @@ def smart_connect(d,target,solo):
     result['ready']=all(x['ok'] for x in checks)
     return result
 
+
+def corrected_obj054(obj):
+    """Compensate Designer OBJ local Z reflection, keeping UV per vertex."""
+    points=[]; lines=[]
+    for row in obj.splitlines():
+        if row.startswith('v '):
+            x,y,z=map(float,row.split()[1:])
+            if not all(math.isfinite(a) for a in (x,y,z)):raise ValueError('Nonfinite OBJ vertex')
+            points.append((x,y,z))
+    if not points:raise ValueError('Empty OBJ')
+    extent=[[fn(p[i] for p in points) for i in range(3)] for fn in (min,max)]
+    # Planar zero-Z meshes already worked; preserve their original winding.
+    reflected=any(abs(p[2])>1e-9 for p in points)
+    if not reflected:return obj,extent,False
+    for row in obj.splitlines():
+        if row.startswith('v '):
+            x,y,z=map(float,row.split()[1:])
+            row='v %.9f %.9f %.9f'%(x,y,-z if z else 0.0)
+        elif row.startswith('f '):
+            a=row.split()
+            if len(a)!=4:raise ValueError('Expected triangulated OBJ')
+            row=' '.join((a[0],a[1],a[3],a[2]))
+        lines.append(row)
+    return '\n'.join(lines)+'\n',extent,True
+
+# Retain the original screen UID, original OBJ file, and all Mapping/Track links.
+MESH_REPAIR054 = r"""
+import hashlib
+def v3(v):return [float(v.x),float(v.y),float(v.z)]
+def bounds(m):return [v3(v) for v in m.extent]
+def near(a,b):return len(a)==len(b) and all(abs(x-y)<=max(.0001,abs(y)*.000001) for x,y in zip(a,b))
+def extent_ok(m):
+    actual=bounds(m)
+    return len(actual)==2 and all(near(a,b) for a,b in zip(actual,q['extent']))
+def answer(status,**kw):
+    d={'mesh036':True,'mesh054':True,'status':status,'name':name,'expectedExtent':q['extent']}
+    d.update(kw);return d
+def filehash(p):
+    with open(p,'rb') as f:return hashlib.sha256(f.read(750001)).hexdigest()
+count=stage_count()
+existing=[s for s in resourceManager.allResources(LedScreen) if key(s)==keyname]
+stage_s=[s for s in state.stage.ledScreens if key(s)==keyname]
+if count>1 or len(existing)>1:return answer('DUPLICATE_EXISTING')
+if bool(count)!=bool(existing):return answer('EXISTING_NOT_IN_STAGE')
+s=stage_s[0] if count else None
+if s is not None and str(s.uid)!=str(existing[0].uid):return answer('RESOURCE_CONFLICT')
+meshname=q['meshName']
+oldpath=os.path.join(folder,name+'.obj')
+newpath=os.path.join(folder,meshname+'.obj')
+old=None
+if s is not None:
+    old=s.mesh
+    if old is None:return answer('MESH_CONFLICT',message='Existing screen has no mesh')
+    if key(old)==meshname.lower():
+        if not os.path.isfile(newpath) or filehash(newpath)!=q['newHash'] or not extent_ok(old):
+            return answer('MESH_CONFLICT',message='Existing corrected mesh differs',actualExtent=bounds(old))
+        return answer('SKIP_EXISTING',actualExtent=bounds(old),screen=str(s.path),uid=str(s.uid))
+    if not q['reflected']:
+        if key(old)==keyname and os.path.isfile(oldpath) and filehash(oldpath)==q['oldHash'] and extent_ok(old):
+            return answer('SKIP_EXISTING',actualExtent=bounds(old),screen=str(s.path),uid=str(s.uid))
+        return answer('MESH_CONFLICT',message='Existing planar mesh differs; preserved')
+    if not q['repairExisting']:return answer('MESH_REPAIR_REQUIRED',message='Enable repair of existing OBJ')
+    if key(old)!=keyname or not os.path.isfile(oldpath) or filehash(oldpath)!=q['oldHash']:
+        return answer('MESH_CONFLICT',message='Original OBJ does not exactly match this project; preserved')
+    if any(int(getattr(old,k,0)) for k in ('flip_U','flip_V','swap_U_V')):
+        return answer('MESH_CONFLICT',message='Existing mesh has custom UV flips; preserved')
+    if not near(v3(s.scale),[1,1,1]) or not near([float(s.resolution.x),float(s.resolution.y)],q['resolution']):
+        return answer('MESH_CONFLICT',message='Existing scale or resolution differs; preserved')
+    old_expected=[q['extent'][0][:2]+[-q['extent'][1][2]],q['extent'][1][:2]+[-q['extent'][0][2]]]
+    if not all(near(a,b) for a,b in zip(bounds(old),old_expected)):
+        return answer('MESH_CONFLICT',message='Old mesh does not match expected reflected bounds; preserved',actualExtent=bounds(old))
+data=q['obj'].encode('ascii')
+if os.path.exists(newpath):
+    if filehash(newpath)!=q['newHash']:return answer('MESH_CONFLICT',message='Corrected OBJ name occupied; no overwrite')
+else:
+    fd=os.open(newpath,os.O_WRONLY|os.O_CREAT|os.O_EXCL|getattr(os,'O_BINARY',0))
+    with os.fdopen(fd,'wb') as f:f.write(data)
+meshes=[m for m in resourceManager.allResources(MeshFromObj) if key(m)==meshname.lower()]
+if len(meshes)!=1:return answer('WAIT_REOPEN' if not meshes else 'AMBIGUOUS_MESH',path=newpath)
+m=meshes[0]
+if not extent_ok(m):return answer('MESH_EXTENT_MISMATCH',actualExtent=bounds(m),message='No assignment: Designer geometry differs')
+# Read imported vertex/UV samples for diagnostics. Extent is the mandatory gate.
+samples=[]
+try:
+    for v in list(m.verts)[:8]:
+        samples.append(v3(v.pos)+[float(v.texCoord.x),float(v.texCoord.y)])
+except Exception:pass
+if s is not None:
+    before=str(s.uid);oldmesh=str(old.path)
+    try:
+        markDirty(s);s.mesh=m
+        if str(s.mesh.path)!=str(m.path) or str(s.uid)!=before or not extent_ok(s.mesh):
+            raise ValueError('Corrected mesh readback failed')
+        s.saveOnDelete()
+    except Exception as e:
+        try:
+            s.mesh=old;s.saveOnDelete()
+            if str(s.mesh.path)!=oldmesh:raise ValueError('Old mesh not restored')
+        except Exception as er:return answer('MESH_ROLLBACK_FAILED',message=str(e),rollback=str(er))
+        return answer('MESH_RESTORED',message=str(e))
+    return answer('UPDATED',screen=str(s.path),uid=before,previousMesh=oldmesh,mesh=str(m.path),actualExtent=bounds(m),vertexSamples=samples)
+p='objects/ledscreen/'+name+'.apx'
+if resourceManager.exists(p):return answer('RESOURCE_CONFLICT')
+s=resourceManager.loadOrCreate(p,LedScreen)
+s.mesh=m;s.scale=Vec(1,1,1);s.offset=Vec(*q['pos']);s.rotation=Vec(*q['rot']);s.resolution=Vec2(*q['resolution'])
+if str(s.mesh.path)!=str(m.path) or not extent_ok(s.mesh):return answer('MESH_CONFLICT',message='New resource mesh not confirmed')
+if not near(v3(s.offset),q['pos']) or not near(v3(s.rotation),q['rot']):return answer('MESH_CONFLICT',message='New screen pose readback mismatch')
+markDirty(state.stage)
+if stage_count()==0:state.stage.ledScreens.append(s)
+s.saveOnDelete();state.stage.saveOnDelete()
+return answer('CREATED' if stage_count()==1 else 'STAGE_COUNT_ERROR',screen=str(s.path),uid=str(s.uid),mesh=str(m.path),actualExtent=bounds(m),vertexSamples=samples)
+"""
+
 def smart_mesh(d,target,solo,execute):
     # Reuse tested geometry builder; adapt only its Windows path types.
     from d3pb_mesh036 import obj_file, REMOTE036
@@ -529,14 +642,20 @@ def smart_mesh(d,target,solo,execute):
     identity=[valid_text(x) for x in identity]
     root=valid_text(d.get('root'),2048)
     if not re.match(r'^[A-Za-z]:[\\/]',root) or not ntpath.isabs(root):raise ValueError('Full Windows project path required')
-    obj,meta=obj_file(d['object'])
+    import hashlib
+    original,meta=obj_file(d['object'])
+    obj,extent,reflected=corrected_obj054(original)
+    digest=hashlib.sha256(obj.encode('ascii')).hexdigest()
+    meshname=meta['name'][:43]+'_z054_'+digest[:16] if reflected else meta['name']
+    meta.update(meshName=meshname,extent=extent,reflected=reflected,oldHash=hashlib.sha256(original.encode('ascii')).hexdigest(),newHash=digest,repairExisting=d.get('repairExisting') is True)
     if len(obj)>750000:raise ValueError('Mesh too large for pilot (750 KB OBJ). No transfer.')
     info=smart_http(base,'/api/session/status/project').get('result',{})
     reported=info.get('projectPath') or ''
     if not isinstance(reported,str) or len(reported)>2048:raise ValueError('Invalid reported project path')
     meta.update(obj=obj,windowsProjectRoot=root,apiProjectPath=reported,expectedIdentity=identity)
     helper=SMART_ROOT.split('import os, d3',1)[0]
-    script=REMOTE036
+    if "count = stage_count()" not in REMOTE036:raise ValueError('Unsupported installed mesh module')
+    script=REMOTE036.split("count = stage_count()",1)[0]+MESH_REPAIR054
     old="base = str(d3.paths.appProjectDirectory)"
     if old not in script:raise ValueError('Unsupported installed mesh module')
     script=script.replace(old,helper+"base = fs_text(d3.paths.appProjectDirectory)",1)

@@ -200,11 +200,25 @@ function open0310(prefill={}){
  async function upload(p,v,blob,folder,ext){if(!blob.size||blob.size>64*1024*1024)throw Error('Asset exceeds 64 MB pilot limit');if(!crypto.subtle)throw Error('Local secure context required');const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join('');const cacheKey=folder+':'+hash;if(uploadCache.has(cacheKey))return uploadCache.get(cacheKey);let a;for(let off=0;off<blob.size;off+=192*1024){if(!$('#result310')||!$('#modal').open)throw Error('Cancelled');let bytes=new Uint8Array(await blob.slice(off,off+192*1024).arrayBuffer()),s='';for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode(...bytes.subarray(i,i+8192));a=await send(p,{op:'asset',identity:v.identity,folder,ext,sha:hash,total:blob.size,offset:off,data:btoa(s)});if(['READY','WAIT_REOPEN'].includes(a.status))break;if(a.status!=='PART')throw Error('Asset upload: '+JSON.stringify(a))}if(a.status==='WAIT_REOPEN'){const first=new Uint8Array(await blob.slice(0,192*1024).arrayBuffer());let str='';for(let i=0;i<first.length;i+=8192)str+=String.fromCharCode(...first.subarray(i,i+8192));for(let i=0;i<4&&a.status==='WAIT_REOPEN';i++){if(!$('#result310')||!$('#modal').open)throw Error('Cancelled');$('#progress310').textContent='Ожидаем регистрацию ресурса Designer…';await new Promise(r=>setTimeout(r,1500));a=await send(p,{op:'asset',identity:v.identity,folder,ext,sha:hash,total:blob.size,offset:0,data:btoa(str)})}}out({operation:'asset',folder,bytes:blob.size,...a});if(a.status!=='READY')throw Error('Файл передан. Designer ещё не зарегистрировал его. Переоткрой тот же проект и повтори Build.');uploadCache.set(cacheKey,a.resource);return a.resource}
  async function media(p,v,a){if(mediaCache.has(a.id))return mediaCache.get(a.id);const matches=(v.timeline?.media||[]).filter(m=>key(m.name)===key(a.name)||key(m.path)===key(a.name));if(matches.length===1){mediaCache.set(a.id,matches[0].path);return matches[0].path}if(matches.length>1)throw Error('Неоднозначное медиа '+a.name);const blob=await blobFor(a),ext=({'image/png':'.png','image/jpeg':'.jpg','video/mp4':'.mp4','video/quicktime':'.mov','video/webm':'.webm'})[blob.type];if(!ext)throw Error('Unsupported media format: '+blob.type);const result=await upload(p,v,blob,'VideoFile',ext);mediaCache.set(a.id,result);return result}
  async function maskBlob(o,r){
-  const im=await imageData(o.image),w=r?r.dst[2]:im.naturalWidth,h=r?r.dst[3]:im.naturalHeight;
-  if(w>16384||h>16384||w*h>32e6)throw Error('Mask too large');
-  const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d',{willReadFrequently:true});g.fillStyle='black';g.fillRect(0,0,w,h);
-  // PNG mask is normalized white + alpha by the editor. Composite over black for a luminance multiplier.
-  if(r){const [W,H]=resolution(o),[x,y,rw,rh]=r.dst;g.drawImage(im,x*im.naturalWidth/W,y*im.naturalHeight/H,rw*im.naturalWidth/W,rh*im.naturalHeight/H,0,0,w,h)}else g.drawImage(im,0,0,w,h);
+  const [W,H]=resolution(o),[x,y,w,h]=r?r.dst:[0,0,W,H];
+  if(w>32768||h>32768||w*h>32e6)throw Error('Mask too large');
+  const c=mediaCanvas(w,h),g=c.getContext('2d',{willReadFrequently:true});
+  if(!g)throw Error('Mask canvas unavailable');
+  const crop=(ctx,im)=>ctx.drawImage(im,x*im.naturalWidth/W,y*im.naturalHeight/H,w*im.naturalWidth/W,h*im.naturalHeight/H,0,0,w,h);
+  // Geometry uses white/alpha; assigned opacity mask uses its own alpha/white/black interpretation.
+  g.fillStyle='#fff';g.fillRect(0,0,w,h);
+  if(o.type==='mask'){g.globalCompositeOperation='destination-in';crop(g,await imageData(o.image));g.globalCompositeOperation='source-over'}
+  if(o.opacityMask022){
+   const a=mediaAsset(o.opacityMask022.id);if(!a)throw Error('Assigned opacity mask missing');
+   const im=await imageData(a.data),m=mediaCanvas(w,h),mg=m.getContext('2d',{willReadFrequently:true});crop(mg,im);
+   const mode=o.opacityMask022.mode;if(mode!=='alpha'){
+    const pixels=mg.getImageData(0,0,w,h),d=pixels.data;
+    for(let i=0;i<d.length;i+=4){const l=(.2126*d[i]+.7152*d[i+1]+.0722*d[i+2])/255;d[i+3]*=mode==='black'?1-l:l}
+    mg.putImageData(pixels,0,0)
+   }
+   g.globalCompositeOperation='destination-in';g.drawImage(m,0,0);g.globalCompositeOperation='source-over';m.width=m.height=1
+  }
+  g.globalCompositeOperation='destination-over';g.fillStyle='#000';g.fillRect(0,0,w,h);g.globalCompositeOperation='source-over';
   return new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(Error('Mask encode failed')),'image/png'))
  }
  function plan(o,a,fit='stretch'){
@@ -218,7 +232,7 @@ function open0310(prefill={}){
   else throw Error('Unsupported fit '+fit);
   return {name:o.name,canvas,full,units:$('#units310').value,regions,mask:''}
  }
- async function masks(p,v,o,q){if(o.type!=='mask')return q;
+ async function masks(p,v,o,q){if(o.type!=='mask'&&!o.opacityMask022)return q;
   // FeedRect masks are sampled per target region; no masking unrelated screens.
   for(const r of q.regions){r.mask=await upload(p,v,await maskBlob(o,r),'DxTexture','.png')}
   return q
@@ -230,8 +244,8 @@ function open0310(prefill={}){
  $('#reportsFolder041').onclick=()=>showFolder('reports');
  $('#report310').onclick=()=>download('D3PB_Show_'+appVersion+'_report.json',JSON.stringify({version:appVersion,entries:log},null,2),'application/json');
  $('#update311').onclick=guard(async()=>{const p=params(),check=await send(p,{op:'updateCheck'});out(check);if(!check.available){$('#progress310').textContent='Актуальная версия '+check.current;return}if(!confirm('Установить '+check.latest+' из GitHub? После установки закрой и запусти приложение.'))return;await autoSave();const result=await send(p,{op:'updateInstall',expected:check.sha256});out(result);if(result.status==='RESTART_REQUIRED'){restartRequired=true;$('#progress310').textContent='Обновлено до '+result.current+' · Закрой приложение Cmd+Q и запусти заново.';$('#map310').disabled=$('#maps310').disabled=$('#timeline310').disabled=true}});
- $('#map310').onclick=guard(async()=>{const p=params(),v=await ready(p),o=screens.find(x=>x.id===$('#screen310').value);if(!o)throw Error('Select screen');localTarget(v,o);const a=mediaAsset(o.contentMap?.[0]?.assetId||o.mediaId)||(o.type==='mask'?{id:'mask',name:o.name,w:resolution(o)[0],h:resolution(o)[1]}:null);if(!a)throw Error('Assign media first');const q=plan(o,a,o.mediaFit||'native');if(!confirm('Перенести Mapping / маски '+o.name+' в Solo-проект '+v.identity[0]+'?'))return;out(await send(p,{op:'mapping2',identity:v.identity,...await masks(p,v,o,q)}))});
- $('#maps310').onclick=guard(async()=>{const p=params(),v=await ready(p);if(!confirm('Перенести назначенные Mapping и маски в Solo-проект '+v.identity[0]+'?'))return;for(const o of screens){if(!$('#result310')||!$('#modal').open)throw Error('Cancelled');try{const a=mediaAsset(o.contentMap?.[0]?.assetId||o.mediaId)||(o.type==='mask'?{id:'mask',name:o.name,w:resolution(o)[0],h:resolution(o)[1]}:null);if(!a)continue;localTarget(v,o);const q=plan(o,a,o.mediaFit||'native');const result=await send(p,{op:'mapping2',identity:v.identity,...await masks(p,v,o,q)});out(result);if(result.status==='DESIGNER_ERROR')return}catch(e){out({status:'SKIPPED',screen:o.name,reason:e.message})}}});
+ $('#map310').onclick=guard(async()=>{const p=params(),v=await ready(p),o=screens.find(x=>x.id===$('#screen310').value);if(!o)throw Error('Select screen');localTarget(v,o);const a=mediaAsset(o.contentMap?.[0]?.assetId||o.mediaId)||(o.type==='mask'||o.opacityMask022?{id:'mask',name:o.name,w:resolution(o)[0],h:resolution(o)[1]}:null);if(!a)throw Error('Assign media first');const q=plan(o,a,o.mediaFit||'native');if(!confirm('Перенести Mapping / маски '+o.name+' в Solo-проект '+v.identity[0]+'?'))return;out(await send(p,{op:'mapping2',identity:v.identity,...await masks(p,v,o,q)}))});
+ $('#maps310').onclick=guard(async()=>{const p=params(),v=await ready(p);if(!confirm('Перенести назначенные Mapping и маски в Solo-проект '+v.identity[0]+'?'))return;for(const o of screens){if(!$('#result310')||!$('#modal').open)throw Error('Cancelled');try{const a=mediaAsset(o.contentMap?.[0]?.assetId||o.mediaId)||(o.type==='mask'||o.opacityMask022?{id:'mask',name:o.name,w:resolution(o)[0],h:resolution(o)[1]}:null);if(!a)continue;localTarget(v,o);const q=plan(o,a,o.mediaFit||'native');const result=await send(p,{op:'mapping2',identity:v.identity,...await masks(p,v,o,q)});out(result);if(result.status==='DESIGNER_ERROR')return}catch(e){out({status:'SKIPPED',screen:o.name,reason:e.message})}}});
  async function buildTimeline(p,v,tl,targetTrack=null){const startLog=log.length;if(!tl||!(targetTrack?.uid||v.timeline?.uid))throw Error('Select Timeline and Track');const jobs=[],names=new Set();for(const c of tl.clips||[]){for(const id of c.targets||[]){try{const o=screens.find(x=>x.id===id),a=mediaAsset(c.assetId);if(!o||!a)throw Error('Missing target/media');if(c.inPoint||c.opacity!==1||c.blend!=='source-over')throw Error('Advanced clip settings not implemented');localTarget(v,o);const n=c.targets.length>1?c.name+' · '+o.name:c.name;if(names.has(n.toLowerCase()))throw Error('Duplicate layer name');names.add(n.toLowerCase());jobs.push({o,a,c,n,q:plan(o,a,c.fit||'stretch')})}catch(e){out({status:'SKIPPED',clip:c.name,target:id,reason:e.message})}}}
   if(!jobs.length){out({status:'EMPTY'});return}const updateExisting=$('#existing310').checked,prepared=[];for(const j of jobs){if(!$('#result310')||!$('#modal').open)throw Error('Cancelled');try{$('#progress310').textContent='Подготовка '+j.n;const mp=await media(p,v,j.a),q=await masks(p,v,j.o,j.q);prepared.push({...j,mp,q})}catch(e){out({status:'ERROR',clip:j.n,message:e.message})}}if(prepared.length!==jobs.length){out({status:'MEDIA_NOT_READY',message:'Ресурсы подготовлены частично. Timeline не изменён. Повтори Build после регистрации файлов.'});return}for(const j of prepared){if(!$('#result310')||!$('#modal').open)throw Error('Перенос остановлен пользователем');$('#progress310').textContent='Перенос '+j.n;const result=await send(p,{op:'timeline2',identity:v.identity,...j.q,trackUid:targetTrack?.uid||v.timeline.uid,trackPath:targetTrack?.path||'',mediaPath:j.mp,layerName:j.n,updateExisting,start:j.c.start,duration:j.c.duration});out(result);if(result.status==='DESIGNER_ERROR')return}const batch=log.slice(startLog);out({status:'BATCH_FINISHED',created:batch.filter(x=>x.layer&&x.status==='CREATED').length,updated:batch.filter(x=>x.status==='UPDATED').length,reused:batch.filter(x=>x.layer&&x.status==='EXISTING').length,issues:batch.filter(x=>['SKIPPED','NAME_EXISTS','TIMING_CONFLICT','LAYER_CONFLICT','ERROR','DESIGNER_ERROR'].includes(x.status)).length})
  }
@@ -292,7 +306,7 @@ function open0310(prefill={}){
  async function buildMappings(p,v){
   const jobs=[];
   for(const o of screens){assertOpen();
-   const a=mediaAsset(o.contentMap?.[0]?.assetId||o.mediaId)||(o.type==='mask'?{id:'mask',name:o.name,w:resolution(o)[0],h:resolution(o)[1]}:null);
+   const a=mediaAsset(o.contentMap?.[0]?.assetId||o.mediaId)||(o.type==='mask'||o.opacityMask022?{id:'mask',name:o.name,w:resolution(o)[0],h:resolution(o)[1]}:null);
    if(!a){if(o.contentMap?.length||o.mediaId)jobs.push({o,error:'Отсутствует назначенный файл'});continue}
    try{localTarget(v,o);jobs.push({o,a,q:plan(o,a,o.mediaFit||'native')})}catch(e){jobs.push({o,error:e.message})}
   }
@@ -513,6 +527,194 @@ updateButton.type='button';updateButton.textContent='GitHub Updates';updateButto
   addMenu('Disguise',[['Build / Sync',()=>{if(!busy)open0310()}],['GitHub Updates',()=>{if(!busy){open0310();$('#advanced050').open=true;$('#update311').click()}}],['Projects folder',()=>showFolder('projects')],['Reports folder',()=>showFolder('reports')]]);
   document.addEventListener('pointerdown',e=>{if(!more.contains(e.target))more.open=false});
  }
+
+ // 0.5.2 — numeric wheel, sequential object names, automatic opacity masks.
+ function wheelValue052(value,step,min,max,integer,notches){
+  let n=Number(value);if(!Number.isFinite(n)||String(value).trim()==='')return null;
+  let v=n+step*notches;if(integer)v=Math.round(v);
+  v=Math.min(max,Math.max(min,v));
+  // Avoid binary-float artifacts without reducing a manually entered fine coordinate.
+  return Number(v.toPrecision(14))
+ }
+ function nextCopy052(original,used){
+  const m=String(original).match(/^(.*?)(\d+)$/);
+  let stem=m?m[1]:String(original)+'_',width=m?m[2].length:2;
+  let n=m?Number(m[2]):0;
+  if(!Number.isSafeInteger(n)||n>=Number.MAX_SAFE_INTEGER-1600)throw Error('Номер объекта вне диапазона');
+  for(const name of used){
+   const t=String(name).match(/^(.*?)(\d+)$/);
+   if(t&&t[1].toLowerCase()===stem.toLowerCase()&&Number.isSafeInteger(Number(t[2])))n=Math.max(n,Number(t[2]))
+  }
+  const occupied=new Set([...used].map(v=>String(v).toLowerCase()));
+  let candidate;
+  do{if(n>=Number.MAX_SAFE_INTEGER-1)throw Error('Номер объекта вне диапазона');candidate=stem+String(++n).padStart(width,'0')}while(occupied.has(candidate.toLowerCase()));
+  if(candidate.length>100)throw Error('Имя копии слишком длинное');
+  return candidate
+ }
+ duplicateObjects0216=function(o,count,delta){
+  if(!o||!Number.isInteger(count)||count<1||count>100||!Array.isArray(delta)||delta.length!==3||!delta.every(Number.isFinite)||project.objects.length+count>1500)throw Error('Проверь количество и шаг. Максимум 1500 объектов.');
+  const used=new Set(project.objects.map(x=>x.name)),copies=[];
+  for(let i=1;i<=count;i++){
+   const q=snapshot0214(o);q.id=uid();delete q.group;q.name=nextCopy052(o.name,used);used.add(q.name);
+   q.pos=o.pos.map((v,j)=>v+delta[j]*i);if(q.aim)q.aim=o.aim.map((v,j)=>v+delta[j]*i);
+   if([...q.pos,...(q.aim||[])].some(v=>!Number.isFinite(v)||Math.abs(v)>100000))throw Error('Координата вне диапазона');
+   copies.push(q)
+  }
+  change(()=>{project.objects.push(...copies);selected=copies.at(-1).id});
+  say('Создано: '+copies.map(x=>x.name).join(', '),'good');return copies
+ };
+ // Display inspector values compactly while leaving project precision unchanged.
+ const field052=field;
+ field=function(label,key,value,options={}){
+  if((options.type||'number')==='number'&&!options.options&&typeof value==='number'&&Number.isFinite(value))value=Number(value.toPrecision(12));
+  return field052(label,key,value,options)
+ };
+ let wheelKey052='',wheelAccum052=0,wheelAt052=0;
+ function wheelSelector052(el){
+  if(el.id)return '#'+CSS.escape(el.id);
+  for(const attr of ['data-key','data-map-field','data-server','data-layer-field','data-field']){
+   const v=el.getAttribute(attr);if(v!==null){
+    const sel='input['+attr+'="'+CSS.escape(v)+'"]';
+    for(const parent of ['#modal[open]','#inspector','#mapping','#feed','#show','#calibration','#layers']){
+     if(el.closest(parent)&&document.querySelectorAll(parent+' '+sel).length===1)return parent+' '+sel
+    }
+    if(document.querySelectorAll(sel).length===1)return sel
+   }
+  }
+  return ''
+ }
+ document.addEventListener('wheel',e=>{
+  const el=document.activeElement;
+  if(!(el instanceof HTMLInputElement)||el.type!=='number'||el.disabled||el.readOnly||e.ctrlKey||e.metaKey||!e.deltaY||Math.abs(e.deltaX)>=Math.abs(e.deltaY))return;
+  if(e.target!==el&&!el.contains(e.target))return;
+  e.preventDefault();e.stopImmediatePropagation();
+  const selector=wheelSelector052(el),identity=selector||el,now=performance.now();
+  if(wheelKey052!==identity||now-wheelAt052>250||wheelAccum052*e.deltaY<0)wheelAccum052=0;
+  wheelKey052=identity;wheelAt052=now;
+  let notches=0;
+  if(e.deltaMode){notches=-Math.sign(e.deltaY)*Math.min(5,Math.max(1,Math.round(Math.abs(e.deltaY))))}
+  else{wheelAccum052+=e.deltaY;notches=-Math.trunc(wheelAccum052/40);if(!notches)return;wheelAccum052-=(-notches)*40;notches=Math.max(-8,Math.min(8,notches))}
+  const raw=el.getAttribute('step'),integer=el.dataset.int==='1'||raw==='1'||!!el.dataset.mapField||(el.dataset.server&&el.dataset.server!=='fps');
+  let step=raw&&raw!=='any'?Number(raw):integer||!raw?1:.1;
+  if(!Number.isFinite(step)||step<=0)step=integer?1:.1;
+  if(e.shiftKey)step*=10;
+  if(e.altKey&&!integer)step/=10;
+  const min=el.min!==''?Number(el.min):-Infinity,max=el.max!==''?Number(el.max):Infinity;
+  const value=wheelValue052(el.value,step,min,max,integer,notches);if(value===null||Number(el.value)===value)return;
+  const scroll=el.closest('#inspector');const top=scroll?.scrollTop;
+  el.value=String(value);el.dispatchEvent(new Event('input',{bubbles:true}));
+  if(el.isConnected)el.dispatchEvent(new Event('change',{bubbles:true}));
+  // Mapping inspector has explicit Apply buttons, so a wheel edit commits through its normal validation path.
+  if(el.isConnected&&el.dataset.mapField){const apply=$('#directApply023')||$('#mapApply');if(apply&&!apply.disabled)apply.click()}
+  const next=el.isConnected?el:selector?document.querySelector(selector):null;
+  if(next&&!next.disabled){next.focus({preventScroll:true});if(scroll&&top!==undefined)scroll.scrollTop=top}
+ },{capture:true,passive:false});
+
+ // Clip a polygon in camera coordinates with interpolated target UVs.
+ function clipMask052(poly,dist){
+  let result=[];
+  for(let i=0;i<poly.length;i++){
+   const a=poly[i],b=poly[(i+1)%poly.length],da=dist(a),db=dist(b);
+   if(da>=0)result.push(a);
+   if((da>=0)!==(db>=0)){const t=da/(da-db);result.push(a.map((x,j)=>x+(b[j]-x)*t))}
+  }
+  return result
+ }
+ function cameraMask052(pj,faces){
+  const b=projectorBasis(pj),hw=1/(2*pj.throw),hh=hw*pj.pxH/pj.pxW,sx=2*(pj.shiftX||0)/100,sy=2*(pj.shiftY||0)/100;
+  if(!b||!(hw>0&&hh>0)||![hw,hh,sx,sy].every(Number.isFinite))throw Error('Некорректная оптика '+pj.name);
+  const planes=[p=>p[2]-1e-6,p=>p[0]-hw*(sx-1)*p[2],p=>hw*(sx+1)*p[2]-p[0],p=>p[1]-hh*(sy-1)*p[2],p=>hh*(sy+1)*p[2]-p[1]];
+  const out=[];
+  for(const f of faces){
+   let polygon=f.v.map((v,i)=>{const d=sub(v,pj.pos);return [dot(d,b.r),dot(d,b.u),dot(d,b.f),f.uv[i][0],f.uv[i][1]]});
+   for(const test of planes){polygon=clipMask052(polygon,test);if(polygon.length<3)break}
+   if(polygon.length>=3)out.push(polygon)
+  }
+  return {polygons:out,project:p=>[(p[0]/(hw*p[2])-sx+1)/2,(1-p[1]/(hh*p[2])+sy)/2]}
+ }
+ function maskFaces052(o){
+  // Use the same geometry and UVs as the Stage renderer.
+  let f=mesh(o,true);
+  if(!f.length||f.length>65536)throw Error('Геометрия недоступна или превышает лимит 65536 полигонов');
+  return f.map(a=>({v:a.v.map(v=>world(o,v)),uv:a.uv}))
+ }
+ function paintMask052(g,polys,W,H){
+  g.fillStyle='#fff';
+  // Render each polygon separately: intersecting footprints are a union, never XOR.
+  for(const p of polys){
+   if(p.length<3||p.some(x=>!x.every(Number.isFinite)))continue;
+   g.beginPath();p.forEach((v,i)=>i?g.lineTo(v[0]*W,v[1]*H):g.moveTo(v[0]*W,v[1]*H));g.closePath();g.fill()
+  }
+ }
+ async function makeMask052(o,mode,target){
+  const [W,H]=resolution(o);
+  if(![W,H].every(Number.isSafeInteger)||W<1||H<1||Math.max(W,H)>32768||W*H>32e6)throw Error('Маска: максимум 32768 px по стороне и 32 Мп без уменьшения разрешения');
+  const c=mediaCanvas(W,H),g=c.getContext('2d',{willReadFrequently:true});if(!g)throw Error('Не удалось выделить PNG-полотно');
+  g.fillStyle='#000';g.fillRect(0,0,W,H);
+  if(mode==='geometry'){
+   if(o.type==='projector')throw Error('Для проектора выбери поверхность проекции');
+   if(['led','ring','curve','surface'].includes(o.type)){g.fillStyle='#fff';g.fillRect(0,0,W,H)}
+   else if(o.type==='mask'){
+    const im=await imageData(o.image);g.drawImage(im,0,0,W,H)
+   }else if(o.type==='model'&&o.hasUV){paintMask052(g,maskFaces052(o).map(f=>f.uv.map(p=>[p[0],1-p[1]])),W,H)}
+   else throw Error('Нет UV-геометрии')
+  }else if(mode==='coverage'){
+   if(o.type==='projector')throw Error('Выбери поверхность для общей маски покрытия');
+   const faces=maskFaces052(o),ps=project.objects.filter(p=>p.visible&&p.type==='projector');
+   if(!ps.length)throw Error('Включи хотя бы один проектор');
+   if(ps.length*faces.length>200000)throw Error('Слишком сложная геометрия для расчёта покрытия');
+   let count=0;for(const pj of ps){const z=cameraMask052(pj,faces);count+=z.polygons.length;paintMask052(g,z.polygons.map(p=>p.map(x=>[x[3],1-x[4]])),W,H)}
+   if(!count)throw Error('Проекторы не попадают на выбранную поверхность');
+   if(o.type==='mask'){
+    const im=await imageData(o.image);g.globalCompositeOperation='destination-in';g.drawImage(im,0,0,W,H);g.globalCompositeOperation='source-over'
+   }
+  }else if(mode==='projector'){
+   if(o.type!=='projector'||!target||!mediaTarget(target)||target.type==='projector')throw Error('Выбери поверхность проекции');
+   // PNG silhouettes on a rectangular target need their contour mesh for projector-space masks.
+   if(target.type==='mask'&&(target.geometry!=='contour'||!target.maskRects?.length))throw Error('Для PNG-поверхности сначала включи геометрию по контуру');
+   const z=cameraMask052(o,maskFaces052(target));
+   if(!z.polygons.length)throw Error('Проектор не попадает на выбранную поверхность');
+   paintMask052(g,z.polygons.map(p=>p.map(z.project)),W,H)
+  }else throw Error('Неизвестный режим маски');
+  const data=c.toDataURL('image/png');if(!data.startsWith('data:image/png;base64,')||data.length>17*1024*1024)throw Error('PNG не создан или превышает лимит библиотеки');
+  const im=await imageData(data);if(im.naturalWidth!==W||im.naturalHeight!==H)throw Error('PNG не совпадает с разрешением');
+  return {id:uid(),name:('mask_'+o.name+'_'+mode+'_'+W+'x'+H+'.png').slice(0,180),kind:'image',data,w:W,h:H,duration:0}
+ }
+ function autoMaskDialog052(o){
+  const targets=project.objects.filter(t=>t.visible&&mediaTarget(t)&&t.type!=='projector');
+  const picked=targets.find(t=>t.id===project.target)||targets[0],owner=project,old=o.opacityMask022;
+  modal('Generate Mask · '+o.name,'<div class="field"><label>Режим</label><select id="maskMode052">'+(o.type==='projector'?'<option value="projector">Растр проектора / контур цели</option>':'<option value="geometry">По геометрии экрана (UV)</option><option value="coverage">Покрытие видимых проекторов</option>')+'</select></div>'+(o.type==='projector'?'<div class="field"><label>Поверхность проекции</label><select id="maskTarget052">'+targets.map(t=>'<option value="'+safe(t.id)+'" '+(t===picked?'selected':'')+'>'+safe(t.name)+'</option>').join('')+'</select></div>':'')+'<p class="note">'+resolution(o).join(' × ')+' px · белый пропускает, чёрный блокирует. Контент и геометрия не изменяются. '+(old?'Текущая маска будет заменена после подтверждения. ':'')+'Расчётная маска без учёта препятствий, Blend, Warp и реальной калибровки.</p><div id="maskStatus052" class="note"></div>',()=>{
+   const mode=$('#maskMode052').value,t=targets.find(t=>t.id===$('#maskTarget052')?.value);
+   if(old&&!confirm('Заменить назначенную маску '+o.name+'?'))return false;
+   const button=$('#modalOK'),dialog=$('#modal'),status=$('#maskStatus052'),rev=revision;
+   button.disabled=true;status.textContent='Генерация PNG…';
+   Promise.resolve().then(()=>makeMask052(o,mode,t)).then(a=>{
+    if(project!==owner||!dialog.open||!status.isConnected||revision!==rev||!owner.objects.includes(o))return;
+    const same=mediaAssets().find(x=>x.kind==='image'&&x.w===a.w&&x.h===a.h&&x.data===a.data);
+    if(same)a=same;
+    else if(mediaAssets().length>=100||mediaAssets().reduce((n,x)=>n+x.data.length,0)+a.data.length>32*1024*1024)throw Error('Лимит медиа библиотеки. Удали ненужные файлы.');
+    change(()=>{if(!same)project.media=[...mediaAssets(),a];o.opacityMask022={id:a.id,mode:'white'}});
+    mediaElement(a);mediaChanged();renderMapping();dialog.close();say('Маска создана: '+o.name+' · '+a.w+' × '+a.h,'good')
+   }).catch(e=>{if(status.isConnected)status.textContent=e.message||String(e);say(e.message||String(e),'bad')}).finally(()=>{if(status.isConnected)button.disabled=false});
+   return false
+  },'Generate & Assign')
+ }
+ const mapping052=renderMapping;
+ renderMapping=function(){
+  mapping052();if(tab!=='mapping')return;const o=mapObject(),bar=$('#mapping .mapbar');
+  if(!o||!bar)return;
+  const b=document.createElement('button');b.type='button';b.textContent='Generate Mask';b.title='Создать PNG по геометрии или проекции';b.onclick=()=>autoMaskDialog052(o);bar.append(b);
+  if(o.opacityMask022){
+   const a=mediaAsset(o.opacityMask022.id);if(!a)return;
+   const note=document.createElement('span');note.className='note';note.textContent='Mask: '+a.name+' · '+a.w+'×'+a.h;bar.append(note);
+   const more=document.createElement('details');more.className='compactMore050';const label=document.createElement('summary');label.textContent='Mask options';const panel=document.createElement('div');panel.className='utility-list025';more.append(label,panel);
+   for(const [title,fn] of [['Export PNG',()=>download(a.name,a.data,'image/png')],['Remove mask',()=>{if(confirm('Снять маску с '+o.name+'?')){change(()=>delete o.opacityMask022);mediaChanged()}}]]){
+    const x=document.createElement('button');x.type='button';x.textContent=title;x.onclick=()=>{more.open=false;fn()};panel.append(x)
+   }
+   bar.append(more)
+  }
+ };
+
  compact050();
 
  // Native AppKit shell negotiates menu ownership. Browser fallback stays intact.

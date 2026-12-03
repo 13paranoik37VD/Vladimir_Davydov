@@ -133,7 +133,7 @@ function open0310(prefill={}){
  const screens=project.objects.filter(o=>o.visible&&o.type!=='projector'&&mediaTarget(o));
  let root='';try{root=localStorage.getItem('d3pb-mesh-root:'+ep.host)||''}catch{}
  if(prefill.host){ep.host=prefill.host;ep.port=prefill.port||80;root=prefill.root||root}let log=[],remote=null,manualRoot050=false;const mediaCache=new Map(),uploadCache=new Map();
- modal('Build / Sync · '+appVersion,'<p>Перенос проекта в Disguise. Выбери сервер и нажми Build / Sync.</p><details id="connect050" class="section"><summary>Connection / Smart Connect</summary><div class="formgrid"><div><label>IPv4</label><input id="host310" value="'+safe(ep.host)+'"></div><div><label>API port</label><input id="port310" type="number" value="'+safe(ep.port)+'"></div></div><div class="section"><h3>Smart Connect</h3><div class="row"><button id="find043">Find servers</button><select id="servers043" style="max-width:230px"><option value="">Выбрать сервер…</option></select><button id="autoRoot043">Auto project folder</button></div><p class="note">Bonjour / DNS-SD · профили успешных подключений сохраняются локально. Перенос только в Solo.</p><div id="checks043" style="display:grid;gap:4px"></div></div><label>Папка текущего проекта Windows</label><input id="root310" style="width:100%" value="'+safe(root)+'"><div class="row"><button id="probe310">Check connection</button><button id="topology050">Session info</button></div></details><p id="status310">Подключение проверяется перед переносом</p><p id="progress310" style="color:#76cba3"></p><div class="section"><button id="all312" class="primary" style="width:100%;font-size:15px;padding:12px">Build / Sync</button><p class="note">Stage · Feeds · Blend · Mapping · Media · Timeline</p></div><details id="advanced050" class="section"><summary>Advanced / Settings</summary><p class="note">Перенос только в Solo. Настройки физического сигнала не применяются.</p><div><label><input id="feeds050" type="checkbox" checked> Feed layout</label> <label><input id="heads050" type="checkbox"> Create missing Feed heads</label></div><div><label><input id="sync050" type="checkbox"> Update matching screen poses / feed positions</label></div><div><label><input id="blend050" type="checkbox" checked> Auto Blend group → Dynamic Blend</label></div><div class="formgrid"><div><label>Gamma (optional)</label><input id="gamma050" type="number" min="0.1" max="5" step="0.1" placeholder="Keep Designer"></div><div><label>Curve power (optional)</label><input id="power050" type="number" min="0.1" max="5" step="0.1" placeholder="Keep Designer"></div></div><div><label><input id="tracks050" type="checkbox" checked> All timelines → matching existing Tracks</label></div><label>Physical Feed source units <select id="feedUnits050"><option value="pixels">Pixels</option><option value="normalized">Normalized</option></select></label><div class="row"><button id="report310">Save report</button><button id="reportsFolder041">Open Reports</button><button id="update311">GitHub Updates</button><button id="advanced312">Stage only / Legacy tools</button></div><label>ScreenRect units</label><select id="units310"><option value="pixels" selected>Pixels (recommended)</option><option value="normalized">Normalized UV (diagnostic)</option></select><div class="section"><h3>Content Mapping / PNG masks</h3><select id="screen310">'+screens.map(o=>'<option value="'+safe(o.id)+'">'+safe(o.name)+'</option>').join('')+'</select><button id="map310">Transfer selected Mapping + mask</button><button id="maps310">Transfer all assigned Mappings</button></div><div class="section"><h3>Timeline</h3><select id="tl310">'+ts.map(t=>'<option value="'+safe(t.id)+'">'+safe(t.name)+'</option>').join('')+'</select><label><input id="existing310" type="checkbox" checked> Update matching existing clips</label><button id="timeline310" class="primary">Build Mapping + Media + Timeline</button><p class="note">Эта отдельная кнопка переносит выбранный Timeline в текущий Track. Build / Sync также поддерживает несколько существующих Track с совпадающими именами. Повторный запуск использует совпадающие Mapping; новые раскладки получают _v02, _v03. При включённом Update обновляются только медиа и Mapping совпадающих простых клипов. Файлы до 64 MB; если Designer не зарегистрировал медиа, переоткрой тот же проект. Warp и сложные эффекты отмечаются в отчёте.</p></div></details><details id="log050" class="section"><summary>Operation report</summary><pre id="result310" style="white-space:pre-wrap;overflow:auto;max-height:34vh;background:#101114;padding:10px"></pre></details>',null,'Закрыть');
+ modal('Build / Sync · '+appVersion,'<p>Перенос проекта в Disguise. Выбери сервер и нажми Build / Sync.</p><details id="connect050" class="section"><summary>Connection / Smart Connect</summary><div class="formgrid"><div><label>IPv4</label><input id="host310" value="'+safe(ep.host)+'"></div><div><label>API port</label><input id="port310" type="number" value="'+safe(ep.port)+'"></div></div><div class="section"><h3>Smart Connect</h3><div class="row"><button id="find043">Find servers</button><select id="servers043" style="max-width:230px"><option value="">Выбрать сервер…</option></select><button id="autoRoot043">Auto project folder</button></div><p class="note">Bonjour / DNS-SD · профили успешных подключений сохраняются локально. Перенос только в Solo.</p><div id="checks043" style="display:grid;gap:4px"></div></div><label>Папка текущего проекта Windows</label><input id="root310" style="width:100%" value="'+safe(root)+'"><div class="row"><button id="probe310">Check connection</button><button id="topology050">Session info</button></div></details><p id="status310">Подключение проверяется перед переносом</p><p id="progress310" style="color:#76cba3"></p><div class="section"><button id="all312" class="primary" style="width:100%;font-size:15px;padding:12px">Build / Sync</button><p class="note">Stage · Feeds · Blend · Mapping · Media · Timeline</p></div><details id="advanced050" class="section"><summary>Advanced / Settings</summary><p class="note">Перенос только в Solo. Настройки физического сигнала не применяются.</p><div><label><input id="feeds050" type="checkbox" checked> Feed layout</label> <label><input id="heads050" type="checkbox"> Create missing Feed heads</label></div><div><label><input id="sync050" type="checkbox"> Update matching screen poses / feed positions</label></div><div><label><input id="calibration051" type="checkbox"> Sync projector calibration (position / aim / throw / shift / roll)</label><p class="note">Заменяет ручное наведение выбранных по имени проекторов. Не удаляет Warp, маски и точки калибровки.</p></div><div><label><input id="blend050" type="checkbox" checked> Auto Blend group → Dynamic Blend</label></div><div class="formgrid"><div><label>Gamma (optional)</label><input id="gamma050" type="number" min="0.1" max="5" step="0.1" placeholder="Keep Designer"></div><div><label>Curve power (optional)</label><input id="power050" type="number" min="0.1" max="5" step="0.1" placeholder="Keep Designer"></div></div><div><label><input id="tracks050" type="checkbox" checked> All timelines → named Tracks</label> <label><input id="newTracks051" type="checkbox" checked> Create missing Tracks</label></div><label>Physical Feed source units <select id="feedUnits050"><option value="pixels">Pixels</option><option value="normalized">Normalized</option></select></label><div class="row"><button id="report310">Save report</button><button id="reportsFolder041">Open Reports</button><button id="update311">GitHub Updates</button><button id="advanced312">Stage only / Legacy tools</button></div><label>ScreenRect units</label><select id="units310"><option value="pixels" selected>Pixels (recommended)</option><option value="normalized">Normalized UV (diagnostic)</option></select><div class="section"><h3>Content Mapping / PNG masks</h3><select id="screen310">'+screens.map(o=>'<option value="'+safe(o.id)+'">'+safe(o.name)+'</option>').join('')+'</select><button id="map310">Transfer selected Mapping + mask</button><button id="maps310">Transfer all assigned Mappings</button></div><div class="section"><h3>Timeline</h3><select id="tl310">'+ts.map(t=>'<option value="'+safe(t.id)+'">'+safe(t.name)+'</option>').join('')+'</select><label><input id="existing310" type="checkbox" checked> Update matching existing clips</label><button id="timeline310" class="primary">Build Mapping + Media + Timeline</button><p class="note">Эта отдельная кнопка переносит выбранный Timeline в текущий Track. Build / Sync создаёт недостающие именованные Track и использует существующие. Существующие Track не удлиняются автоматически. Повторный запуск использует совпадающие Mapping; новые раскладки получают _v02, _v03. При включённом Update обновляются только медиа и Mapping совпадающих простых клипов. Файлы до 64 MB; если Designer не зарегистрировал медиа, переоткрой тот же проект. Warp и сложные эффекты отмечаются в отчёте.</p></div></details><details id="log050" class="section"><summary>Operation report</summary><pre id="result310" style="white-space:pre-wrap;overflow:auto;max-height:34vh;background:#101114;padding:10px"></pre></details>',null,'Закрыть');
  $('#connect050').open=!ep.host;$('#status310').textContent=ep.host?'Сервер: '+ep.host+':'+ep.port+' · подключение будет проверено':'Выбери сервер в Connection';const out=v=>{log.push(v);if(['ERROR','DESIGNER_ERROR','PREFLIGHT_ERROR','BUILD_PARTIAL','CONNECTION_ERROR'].includes(v.status)&&$('#log050'))$('#log050').open=true;const el=$('#result310');if(el){el.textContent=JSON.stringify(log,null,2);el.scrollTop=el.scrollHeight}if($('#progress310'))$('#progress310').textContent=(v.status||'')+' '+(v.phase?v.phase+' · ':'')+(v.layer||v.mapping||v.message||(v.httpStatus?'HTTP '+v.httpStatus:''))};
  const params=()=>({host:$('#host310').value.trim(),port:Number($('#port310').value),root:$('#root310').value.trim()});
  function unwrap(v){for(let i=0;i<8;i++){if(typeof v==='string'){try{v=JSON.parse(v);continue}catch{return v}}if(!v||typeof v!=='object'||v.show0310||v.show037||v.show038||v.mesh036)return v;v=v.value??v.returnValue??v.result??v; }return v}
@@ -194,7 +194,7 @@ function open0310(prefill={}){
  $('#autoRoot043').onclick=guard(async()=>{const p=params();manualRoot050=false;await smartCheck043(p,true);out(await probe(p))});
 
  async function ready(p){const version=await send(p,{op:'version'});if(version.bridgeVersion!==appVersion)throw Error('Bridge '+String(version.bridgeVersion||'?')+' / UI '+appVersion+' — полностью перезапусти приложение из Applications');await smartCheck043(p,!manualRoot050);const v=await probe(p);if(!$('#result310')||!$('#modal').open)throw Error('Cancelled');try{localStorage.setItem('d3pb-endpoint',JSON.stringify({host:p.host,port:p.port}));localStorage.setItem('d3pb-mesh-root:'+p.host,p.root)}catch{}mediaCache.clear();uploadCache.clear();return v}
- function guard(fn){return async()=>{if(busy||restartRequired)return;busy=true;const from=log.length,reportProject={projectId300:projectID300(project),name:project.name};const buttons=['#all312','#map310','#maps310','#timeline310','#probe310','#update311','#advanced312','#find043','#autoRoot043','#servers043','#host310','#port310','#root310','#topology050','#feeds050','#heads050','#sync050','#blend050','#gamma050','#power050','#tracks050','#feedUnits050','#units310','#tl310','#existing310'].map(id=>$(id)).filter(Boolean);for(const b of buttons)b.disabled=true;try{await fn()}catch(e){out({status:'ERROR',message:e.message||String(e)})}finally{if(localDesktop&&log.length>from&&!restartRequired){try{const saved=await saveReportDisk('Build_'+appVersion,{version:appVersion,entries:log.slice(from)},reportProject);if($('#progress310'))$('#progress310').title='Отчёт: '+saved.path}catch(e){warnWorkspace(e);if($('#progress310'))$('#progress310').title='Не удалось сохранить отчёт: '+e.message}}busy=false;for(const b of buttons)if(b.isConnected&&!restartRequired)b.disabled=false}}}let restartRequired=false;
+ function guard(fn){return async()=>{if(busy||restartRequired)return;busy=true;const from=log.length,reportProject={projectId300:projectID300(project),name:project.name};const buttons=['#all312','#map310','#maps310','#timeline310','#probe310','#update311','#advanced312','#find043','#autoRoot043','#servers043','#host310','#port310','#root310','#topology050','#feeds050','#heads050','#sync050','#calibration051','#newTracks051','#blend050','#gamma050','#power050','#tracks050','#feedUnits050','#units310','#tl310','#existing310'].map(id=>$(id)).filter(Boolean);for(const b of buttons)b.disabled=true;try{await fn()}catch(e){out({status:'ERROR',message:e.message||String(e)})}finally{if(localDesktop&&log.length>from&&!restartRequired){try{const saved=await saveReportDisk('Build_'+appVersion,{version:appVersion,entries:log.slice(from)},reportProject);if($('#progress310'))$('#progress310').title='Отчёт: '+saved.path}catch(e){warnWorkspace(e);if($('#progress310'))$('#progress310').title='Не удалось сохранить отчёт: '+e.message}}busy=false;for(const b of buttons)if(b.isConnected&&!restartRequired)b.disabled=false}}}let restartRequired=false;
  const key=n=>String(n||'').replace(/\\/g,'/').split('/').pop().replace(/\.apx$/i,'').toLowerCase();
  async function blobFor(a){if(typeof a.data!=='string'||!a.data.startsWith('data:'))throw Error('Media data unavailable: '+a.name);return await fetch(a.data).then(r=>r.blob())}
  async function upload(p,v,blob,folder,ext){if(!blob.size||blob.size>64*1024*1024)throw Error('Asset exceeds 64 MB pilot limit');if(!crypto.subtle)throw Error('Local secure context required');const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join('');const cacheKey=folder+':'+hash;if(uploadCache.has(cacheKey))return uploadCache.get(cacheKey);let a;for(let off=0;off<blob.size;off+=192*1024){if(!$('#result310')||!$('#modal').open)throw Error('Cancelled');let bytes=new Uint8Array(await blob.slice(off,off+192*1024).arrayBuffer()),s='';for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode(...bytes.subarray(i,i+8192));a=await send(p,{op:'asset',identity:v.identity,folder,ext,sha:hash,total:blob.size,offset:off,data:btoa(s)});if(['READY','WAIT_REOPEN'].includes(a.status))break;if(a.status!=='PART')throw Error('Asset upload: '+JSON.stringify(a))}if(a.status==='WAIT_REOPEN'){const first=new Uint8Array(await blob.slice(0,192*1024).arrayBuffer());let str='';for(let i=0;i<first.length;i+=8192)str+=String.fromCharCode(...first.subarray(i,i+8192));for(let i=0;i<4&&a.status==='WAIT_REOPEN';i++){if(!$('#result310')||!$('#modal').open)throw Error('Cancelled');$('#progress310').textContent='Ожидаем регистрацию ресурса Designer…';await new Promise(r=>setTimeout(r,1500));a=await send(p,{op:'asset',identity:v.identity,folder,ext,sha:hash,total:blob.size,offset:0,data:btoa(str)})}}out({operation:'asset',folder,bytes:blob.size,...a});if(a.status!=='READY')throw Error('Файл передан. Designer ещё не зарегистрировал его. Переоткрой тот же проект и повтори Build.');uploadCache.set(cacheKey,a.resource);return a.resource}
@@ -353,42 +353,94 @@ function open0310(prefill={}){
    out({operation:'sync',screen:o.name,...value});
    if(!['APPLIED','EXISTING'].includes(value.status))out({operation:'sync',status:'SKIPPED',screen:o.name})
   }
-  const audit=[];
-  for(const o of project.objects.filter(o=>o.visible&&o.type==='projector')){
-   const r=inv.stage.find(x=>x.kind==='projector'&&key(x.name)===key(o.name));
-   if(r&&(!near(r.position,o.pos)||!near(r.aim,o.aim)||Math.abs(r.throw-o.throw)>.0001||!near(r.shift,[(o.shiftX||0)/100,(o.shiftY||0)/100])))audit.push(o.name)
+
+ }
+ async function syncProjectors051(p,v){
+  if(!$('#calibration051').checked)return;
+  assertOpen();
+  const inv=await send(p,{op:'projectorAudit051',identity:v.identity});
+  if(inv.status!=='OK'||!sameIdentity(inv.identity,v.identity)){out({operation:'calibration',status:'SKIPPED',message:'Projector audit unavailable',result:inv});return}
+  const objects=project.objects.filter(o=>o.visible&&o.type==='projector');
+  const near=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((x,i)=>Math.abs(x-b[i])<.0001);
+  const jobs=[];
+  for(const o of objects){
+   const candidates=(inv.projectors||[]).filter(r=>key(r.name)===key(o.name));
+   if(candidates.length!==1||candidates[0].error){out({operation:'calibration',status:'SKIPPED',projector:o.name,message:'Projector missing or ambiguous'});continue}
+   const r=candidates[0],desired={position:o.pos.slice(),aim:o.aim.slice(),throw:o.throw,shift:[(o.shiftX||0)/100,(o.shiftY||0)/100],roll:o.roll||0};
+   if(!near(r.resolution,resolution(o))){out({operation:'calibration',status:'SKIPPED',projector:o.name,message:'Raster differs'});continue}
+   jobs.push({o,r,desired})
   }
-  if(audit.length)out({operation:'sync',status:'SKIPPED',projectors:audit,message:'Изменения оптики/наведения проекторов требуют отдельной проверки. Калибровка сохранена.'})
+  // Persist the pre-write calibration snapshot, not only the final report.
+  if(jobs.length){
+   const snapshot={operation:'calibration',identity:v.identity,projectors:jobs.map(j=>({name:j.o.name,before:j.r,desired:j.desired}))};
+   const saved=await saveReportDisk('Calibration_before_'+appVersion,snapshot);
+   out({operation:'calibration',status:'BACKUP_SAVED',path:saved.path,count:jobs.length})
+  }
+  for(const j of jobs){
+   assertOpen();$('#progress310').textContent='Calibration: '+j.o.name;
+   const r=await send(p,{op:'projector051',identity:v.identity,path:j.r.path,uid:j.r.uid,old:j.r,desired:j.desired,resolution:resolution(j.o)});
+   out({operation:'calibration',projector:j.o.name,...r});
+   if(r.status==='CALIBRATION_ROLLBACK_FAILED')throw Error('Критическая ошибка отката калибровки. Проверь '+j.o.name+' в Designer; перенос остановлен.');
+   if(!['APPLIED','EXISTING'].includes(r.status))out({operation:'calibration',status:'SKIPPED',projector:j.o.name,message:'Изменение не подтверждено; проверь отчёт'})
+  }
  }
  async function tracks050(p,v,selected){
-  if(!$('#tracks050').checked||ts.length<=1)return selected?.clips?.length?[{tl:selected,track:null}]:[];
+  if(!$('#tracks050').checked)return selected?.clips?.length?[{tl:selected,track:null,create:false}]:[];
   const result=await send(p,{op:'inventory050',identity:v.identity});
   if(result.status!=='OK'||!sameIdentity(result.identity,v.identity)){out({operation:'tracks',status:'SKIPPED',result});return []}
-  const jobs=[],used=new Set();
-  for(const tl of ts.filter(t=>t.clips?.length)){
-   const matches=(result.tracks||[]).filter(t=>key(t.name)===key(tl.name));
-   if(matches.length!==1||used.has(matches[0]?.uid)){out({operation:'tracks',status:'SKIPPED',timeline:tl.name,message:'Создай в Designer отдельный Track с таким же именем'});continue}
-   used.add(matches[0].uid);jobs.push({tl,track:matches[0]})
+  if(ts.length>100)throw Error('Слишком много Timeline (до 100 за перенос)');
+  const jobs=[],used=new Set(),names=new Set();
+  for(const tl of ts){
+   const n=String(tl.name||'').trim();
+   if(!/^[A-Za-z0-9][A-Za-z0-9_. -]{0,69}$/.test(n)||/[. ]$/.test(n)||/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(n)){
+    out({operation:'tracks',status:'SKIPPED',timeline:tl.name,message:'Имя Track должно быть допустимым латинским именем файла'});continue
+   }
+   if(names.has(n.toLowerCase()))throw Error('Повтор имени Timeline: '+n);
+   names.add(n.toLowerCase());
+   const seconds=Math.max(.1,Number(tl.length)||0,...(tl.clips||[]).map(c=>Number(c.start)+Number(c.duration)));
+   if(!Number.isFinite(seconds)||seconds>86400){out({operation:'tracks',status:'SKIPPED',timeline:n,message:'Длина Track вне диапазона'});continue}
+   const matches=(result.tracks||[]).filter(t=>String(t.name).toLowerCase()===n.toLowerCase());
+   if(matches.length>1||matches.length===1&&used.has(matches[0].uid)){out({operation:'tracks',status:'SKIPPED',timeline:n,message:'Неоднозначный Track'});continue}
+   if(matches.length===1){
+    const t=matches[0];used.add(t.uid);
+    if(!Number.isFinite(t.seconds)||t.seconds+.001<seconds){out({operation:'tracks',status:'SKIPPED',timeline:n,message:'Существующий Track короче Timeline. Удлини вручную; ничего не изменено'});continue}
+    jobs.push({tl,track:t,create:false,seconds});
+   }else if($('#newTracks051').checked){jobs.push({tl,track:null,create:true,seconds})}
+   else out({operation:'tracks',status:'SKIPPED',timeline:n,message:'Track отсутствует; включи Create missing Tracks'})
   }
   return jobs
+ }
+ async function createTrack051(p,v,j){
+  assertOpen();$('#progress310').textContent='Track: '+j.tl.name;
+  const r=await send(p,{op:'trackCreate051',identity:v.identity,trackName:j.tl.name.trim(),seconds:j.seconds});
+  out({operation:'track',timeline:j.tl.name,...r});
+  if(!['CREATED','EXISTING'].includes(r.status)||!r.track?.uid||!r.track?.path){
+   out({operation:'track',status:'SKIPPED',timeline:j.tl.name,message:'Track не подтверждён'});return null
+  }
+  return r.track
  }
 
  $('#all312').onclick=guard(async()=>{
   const from=log.length,p=params(),tl=ts.find(t=>t.id===$('#tl310').value),stage=stagePlan312();
   if(stage.unsupported.length){out({status:'PREFLIGHT_ERROR',message:'Неподдерживаемые объекты Stage',objects:stage.unsupported});return}
-  let v=await ready(p);const identity=v.identity.slice(),trackUid=v.timeline?.uid;const trackJobs=await tracks050(p,v,tl);if(trackJobs.some(j=>!j.track)&&!trackUid)throw Error('Открой нужный Track в Designer');
+  let v=await ready(p);const identity=v.identity.slice(),trackUid=v.timeline?.uid;const trackJobs=await tracks050(p,v,tl);if(trackJobs.some(j=>!j.track&&!j.create)&&!trackUid)throw Error('Открой нужный Track в Designer');
   const root=await send(p,{op:'verifyRoot',identity});if(root.status!=='ROOT_OK'){out(root);throw Error('Папка текущего проекта не подтверждена')}
-  if(!confirm('Build / Sync → Solo-проект '+v.identity[0]+'\n'+stage.objects.length+' объектов Stage; '+screens.length+' экранов; '+trackJobs.reduce((n,j)=>n+j.tl.clips.length,0)+' клипов в '+trackJobs.length+' Timeline.\n'+p.root+'\nFeed layout: '+($('#feeds050').checked?'да':'нет')+'; создание новых head configs: '+($('#heads050').checked?'да':'нет')+'; изменение совпадающих позиций: '+($('#sync050').checked?'да':'нет')+'.\nФизический видеорежим не применяется. Продолжить?'))return;
+  if(!confirm('Build / Sync → Solo-проект '+v.identity[0]+'\n'+stage.objects.length+' объектов Stage; '+screens.length+' экранов; '+trackJobs.reduce((n,j)=>n+j.tl.clips.length,0)+' клипов в '+trackJobs.length+' Timeline; новых Track: '+trackJobs.filter(j=>j.create).length+'.\n'+p.root+'\nFeed layout: '+($('#feeds050').checked?'да':'нет')+'; создание новых head configs: '+($('#heads050').checked?'да':'нет')+'; изменение совпадающих позиций: '+($('#sync050').checked?'да':'нет')+'.\nКалибровка проекторов: '+($('#calibration051').checked?'ЗАМЕНИТЬ параметры наведения/оптики (с отчётом до изменения)':'сохранить')+'.\nФизический видеорежим не применяется. Продолжить?'))return;
   out({status:'BUILD_STARTED',identity,root:root.root,objects:stage.objects.length,timeline:tl?.name||null});
   v=await buildStage(p,v,stage);if(!v)return;
   for(const [operation,fn] of [['sync',syncScreens050],['physicalFeed',buildFeeds050],['blend',buildBlend050]]){
    assertOpen();try{await fn(p,v)}catch(e){out({operation,status:'SKIPPED',message:e.message||String(e)})}
    v=await checkedProbe(p,identity)
   }
+  await syncProjectors051(p,v);v=await checkedProbe(p,identity);
   const issues=await buildMappings(p,v);
   v=await checkedProbe(p,identity);
-  for(const j of trackJobs){assertOpen();v=await checkedProbe(p,identity);if(!j.track&&v.timeline?.uid!==trackUid)throw Error('Активный Track изменился; перенос остановлен');await buildTimeline(p,v,j.tl,j.track)}
-  const entries=log.slice(from),fail=entries.some(x=>['SKIPPED','ERROR','DESIGNER_ERROR','STAGE_ERROR','MEDIA_NOT_READY','TIMING_CONFLICT','LAYER_CONFLICT','NAME_EXISTS','WAIT_REOPEN','DEFERRED','EMPTY'].includes(x.status)||x.issues>0);
+  for(const j of trackJobs){assertOpen();v=await checkedProbe(p,identity);
+   if(j.create){try{j.track=await createTrack051(p,v,j)}catch(e){out({operation:'track',status:'SKIPPED',timeline:j.tl.name,message:e.message});continue}if(!j.track)continue}
+   if(!j.track&&v.timeline?.uid!==trackUid)throw Error('Активный Track изменился; перенос остановлен');
+   if(j.tl.clips?.length)await buildTimeline(p,v,j.tl,j.track)
+  }
+  const entries=log.slice(from),fail=entries.some(x=>['SKIPPED','ERROR','DESIGNER_ERROR','STAGE_ERROR','MEDIA_NOT_READY','TIMING_CONFLICT','LAYER_CONFLICT','NAME_EXISTS','WAIT_REOPEN','DEFERRED','EMPTY','TRACK_PARTIAL','CALIBRATION_RESTORED','CALIBRATION_ROLLBACK_FAILED'].includes(x.status)||x.issues>0);
   out({status:fail||issues?'BUILD_PARTIAL':'BUILD_FINISHED',stage:entries.filter(x=>x.operation==='stage'&&['CREATED','EXISTING'].includes(x.status)).length,mappings:entries.filter(x=>x.operation==='mapping'&&['CREATED','EXISTING'].includes(x.status)).length,clips:entries.filter(x=>x.layer&&['CREATED','UPDATED','EXISTING'].includes(x.status)).length,message:fail||issues?'Есть незавершённые операции; см. Save report':'Перенос завершён; проверь изображение и Timeline в Designer'});
  });
 
@@ -462,5 +514,52 @@ updateButton.type='button';updateButton.textContent='GitHub Updates';updateButto
   document.addEventListener('pointerdown',e=>{if(!more.contains(e.target))more.open=false});
  }
  compact050();
+
+ // Native AppKit shell negotiates menu ownership. Browser fallback stays intact.
+ function nativeMenu051(){
+  const channel=window.webkit?.messageHandlers?.d3pbNative;
+  if(!channel)return;
+  const nav=$('.menu024');
+  if(!nav)return;
+  const actions=new Map(),groups=[];
+  for(const [gi,d] of [...nav.children].entries()){
+   const label=d.querySelector(':scope > summary')?.textContent.trim();
+   if(!label)continue;
+   const entries=[];
+   for(const [bi,b] of [...d.querySelectorAll('.drop024 > button')].entries()){
+    const title=b.textContent.trim();
+    if(!title)continue;
+    const id='menu-'+gi+'-'+bi;
+    actions.set(id,()=>b.click());entries.push({id,title})
+   }
+   if(label==='Camera'){
+    const id='camera-saved';
+    actions.set(id,()=>{
+     const select=$('#cameraSelect');
+     if(!select)return;
+     if(tab!=='stage')switchTab('stage');
+     modal('Camera views','<label>Сохранённые виды</label><select id="nativeCamera051" style="width:100%">'+select.innerHTML+'</select>',()=>{
+      select.value=$('#nativeCamera051').value;select.dispatchEvent(new Event('change',{bubbles:true}))
+     },'Open')
+    });
+    entries.push({id,title:'Saved camera views…'})
+   }
+   if(entries.length)groups.push({title:label,items:entries})
+  }
+  window.d3pbNativeCommand051=id=>{
+   if(busy||homeBusy300||$$('dialog').some(d=>d.open)){say('Сначала закрой текущее окно или дождись завершения операции.','warn');return false}
+   const action=actions.get(id);if(!action)return false;
+   action();return true
+  };
+  window.d3pbNativeReady051=()=>{nav.classList.add('d3pbHidden050');return true};
+  window.d3pbNativeCanQuit051=()=>!busy&&!homeBusy300&&!pointer&&!rotatePick;
+  window.d3pbNativeSave051=async()=>{
+   try{if(!window.d3pbNativeCanQuit051())return false;
+    await autoSave();if(dirty)return false;return true
+   }catch(e){return false}
+  };
+  try{channel.postMessage({kind:'menus',groups})}catch(e){console.warn('Native menu fallback',e)}
+ }
+ nativeMenu051();
 
 })();

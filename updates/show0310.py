@@ -1,5 +1,5 @@
 import json, math, re, base64, ntpath, threading
-SHOW_VERSION='0.4.1'
+SHOW_VERSION='0.4.2'
 SHOW_UPDATE_LOCK=threading.Lock()
 from d3pb_show037 import REMOTE as OLD, valid_text, integer, number, name, show037
 # Fixed, typed remote operations only. No user-supplied code.
@@ -53,21 +53,34 @@ def validate(d):
     else: raise ValueError('Invalid operation')
     return q
 def show0310(d,target,solo,execute):
-    if d.get('op') in ('workspaceInfo','workspaceOpen','projectList','projectSave','projectRead','reportSave'): return workspace_op(d)
-    if d.get('op') in ('updateCheck','updateInstall'): return local_show_update(d)
-    if d.get('op')=='version': return {'show0310':True,'status':'OK','bridgeVersion':SHOW_VERSION}
-    if d.get('op')=='probe': return show037(d,target,solo,execute)
-    q=validate(d);b=target(d);solo(b)
-    from urllib.error import HTTPError
+    op=d.get('op')
+    if op in ('workspaceInfo','workspaceOpen','projectList','projectSave','projectRead','reportSave'): return workspace_op(d)
+    if op in ('updateCheck','updateInstall'): return local_show_update(d)
+    if op=='version': return {'show0310':True,'status':'OK','bridgeVersion':SHOW_VERSION}
+    from urllib.error import HTTPError, URLError
+    q={}
+    phase='validate'
     try:
-        return execute(b,REMOTE.replace('__PAYLOAD__',repr(json.dumps(q,ensure_ascii=True,allow_nan=False)),1))
+        if op!='probe': q=validate(d)
+        phase='target'
+        base=target(d)
+        phase='solo'
+        solo(base)
+        phase='read_scene' if op=='probe' else 'execute'
+        # Reuse the exact original read-only probe, with errors caught here.
+        script=OLD if op=='probe' else REMOTE
+        payload={'op':'probe'} if op=='probe' else q
+        return execute(base,script.replace('__PAYLOAD__',repr(json.dumps(payload,ensure_ascii=True,allow_nan=False)),1))
     except HTTPError as e:
-        raw=e.read(65536).decode('utf-8','replace')
+        try: raw=e.read(65536).decode('utf-8','replace')
+        except Exception as read_error: raw='Could not read response: '+str(read_error)
         try: detail=json.loads(raw)
         except ValueError: detail=raw
-        # Keep server-side rollback intact; only capture the HTTP response on Mac.
-        return {'show0310':True,'status':'DESIGNER_ERROR','operation':q['op'],'httpStatus':e.code,'serverResponse':detail,'diagnosticVersion':SHOW_VERSION,'target':q.get('name',''),'canvas':q.get('canvas',[]),'regions':q.get('regions',[])}
-
+        return {'show0310':True,'status':'DESIGNER_ERROR','operation':op,'phase':phase,'httpStatus':e.code,'serverResponse':detail,'diagnosticVersion':SHOW_VERSION,'target':q.get('name',''),'canvas':q.get('canvas',[]),'regions':q.get('regions',[])}
+    except (URLError,TimeoutError,ConnectionError) as e:
+        return {'show0310':True,'status':'CONNECTION_ERROR','operation':op,'phase':phase,'message':str(e),'diagnosticVersion':SHOW_VERSION}
+    except Exception as e:
+        return {'show0310':True,'status':'ERROR','operation':op,'phase':phase,'message':str(e),'errorType':type(e).__name__,'diagnosticVersion':SHOW_VERSION}
 
 
 def normalize_ui_version(html, version):

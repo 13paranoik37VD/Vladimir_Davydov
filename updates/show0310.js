@@ -750,13 +750,33 @@ updateButton.type='button';updateButton.textContent='GitHub Updates';updateButto
   }
   return {vertices,uvs,faces,hasUV:true}
  }
+ function cubeSurfaces054(n,w,h,d,pw,ph){
+  const center=[0,h/2,0];
+  const specs=[
+   ['Front',[0,0,d/2],[0,0,0],w,h],
+   ['Right',[w/2,0,0],[0,90,0],d,h],
+   ['Back',[0,0,-d/2],[0,180,0],w,h],
+   ['Left',[-w/2,0,0],[0,-90,0],d,h],
+   ['Top',[0,h/2,0],[-90,0,0],w,d],
+   ['Bottom',[0,-h/2,0],[90,0,0],w,d]
+  ];
+  return specs.map(([suffix,offset,rot,width,height])=>({name:n+'_'+suffix,pos:center.map((v,i)=>v+offset[i]),rot,width,height,pxW:pw,pxH:ph}))
+ }
  function cubeDialog054(){
-  modal('Surface · Cube / Box','<div class="formgrid"><div><label>Имя</label><input id="cubeName054" value="'+safe(uniqueSurface054('CUBE'))+'"></div><div><label>Ширина X · м</label><input id="cubeW054" type="number" min=".001" max="10000" step=".1" value="3"></div><div><label>Высота Y · м</label><input id="cubeH054" type="number" min=".001" max="10000" step=".1" value="3"></div><div><label>Глубина Z · м</label><input id="cubeD054" type="number" min=".001" max="10000" step=".1" value="3"></div><div><label>Ширина грани · px</label><input id="cubePW054" type="number" min="1" max="8192" step="1" value="1024"></div><div><label>Высота грани · px</label><input id="cubePH054" type="number" min="1" max="8192" step="1" value="1024"></div></div><p class="note">Один объект, UV-развёртка 3 × 2 (Front / Right / Back, Left / Top / Bottom). В Designer передаётся как UV-mapped screen. Автоматическая расстановка проекторов по объёмной геометрии пока не поддерживается.</p>',()=>{
+  modal('Surface · Cube / Box','<div class="formgrid"><div><label>Имя</label><input id="cubeName054" value="'+safe(uniqueSurface054('CUBE'))+'"></div><div><label>Ширина X · м</label><input id="cubeW054" type="number" min=".001" max="10000" step=".1" value="3"></div><div><label>Высота Y · м</label><input id="cubeH054" type="number" min=".001" max="10000" step=".1" value="3"></div><div><label>Глубина Z · м</label><input id="cubeD054" type="number" min=".001" max="10000" step=".1" value="3"></div><div><label>Ширина грани · px</label><input id="cubePW054" type="number" min="1" max="8192" step="1" value="1024"></div><div><label>Высота грани · px</label><input id="cubePH054" type="number" min="1" max="8192" step="1" value="1024"></div></div><div class="field"><label>Режим</label><select id="cubeMode054"><option value="planes">Projection · 6 Surface в группе</option><option value="mesh">Один UV-mapped screen · 3 × 2</option></select></div><p class="note">Projection: шесть независимых плоскостей для настройки проекторов. UV-модель: единая развёртка Front / Right / Back, Left / Top / Bottom. Автоматическая расстановка сразу по всему объёму пока не поддерживается.</p>',()=>{
    const n=validSurfaceName054($('#cubeName054').value.trim()),w=Number($('#cubeW054').value),h=Number($('#cubeH054').value),d=Number($('#cubeD054').value),pw=Number($('#cubePW054').value),ph=Number($('#cubePH054').value);
    if(![pw,ph].every(v=>Number.isInteger(v)&&v>=1&&v<=8192)||6*pw*ph>32e6)throw Error('Проверь растр; максимум 32 Мп для всей развёртки');
    if(project.objects.length>=1500)throw Error('Лимит объектов');
-   const geo=cubeGeometry054(w,h,d),o=make('model',n,{...geo,mapped:true,pxW:3*pw,pxH:2*ph,pos:[0,h/2,0]});
-   change(()=>{project.objects.push(o);selected=o.id});switchTab('stage');fit();say('Создан '+o.name+' · '+o.pxW+'×'+o.pxH,'good')
+   const geo=cubeGeometry054(w,h,d);
+   if($('#cubeMode054').value==='planes'){
+    if(project.objects.length+6>1500)throw Error('Лимит объектов');
+    const specs=cubeSurfaces054(n,w,h,d,pw,ph);for(const q of specs)validSurfaceName054(q.name);
+    const group={id:uid(),name:n},parts=specs.map(q=>make('surface',q.name,{...q,group:{...group}}));
+    change(()=>{project.objects.push(...parts);selected=project.target=parts[0].id});switchTab('stage');fit();say('Создан '+n+' · 6 Surface','good')
+   }else{
+    const o=make('model',n,{...geo,mapped:true,pxW:3*pw,pxH:2*ph,pos:[0,h/2,0]});
+    change(()=>{project.objects.push(o);selected=o.id});switchTab('stage');fit();say('Создан '+o.name+' · '+o.pxW+'×'+o.pxH,'good')
+   }
   },'Create Cube')
  }
  function installSurface054(){

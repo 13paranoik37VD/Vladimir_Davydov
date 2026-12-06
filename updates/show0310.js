@@ -427,6 +427,15 @@ function open0310(prefill={}){
   if(strict&&problems.length)throw Error('Stage projector verification failed after '+phase+'; дальнейшие операции остановлены. См. отчёт.');
   return found
  }
+ function projectorRequest0516(j,v,plan){
+  const o=project.objects.find(x=>x.id===j.body.id);
+  if(!o||o.type!=='projector')throw Error('Projector missing in local project: '+j.name);
+  const ts=pjTargets058(o);
+  if(Array.isArray(o.targetIds058)&&(ts.length!==o.targetIds058.length||ts.some(t=>!t.visible)))throw Error('Projector target hidden or missing: '+j.name);
+  const targets=ts.map(t=>{const a=v.stage.filter(r=>r.kind!=='projector'&&key(r.name)===key(t.name));if(a.length!==1||!a[0].path)throw Error('Target missing or ambiguous: '+t.name);return a[0].path});
+  const q=j.body;
+  return {op:'projectorCreate0516',identity:v.identity,projectId:plan.projectId,objectId:q.id,name:j.name,pos:q.pos,aim:q.aim,throw:q.throw,shift:q.shift,roll:q.roll,resolution:q.resolution,targets}
+ }
  async function buildStage(p,v,plan){
   const identity=v.identity.slice(),pending=[];
   for(const j of plan.objects)stageMatch(v,j);
@@ -435,7 +444,19 @@ function open0310(prefill={}){
    if(j.kind==='projector'&&pending.length){out({operation:'stage',status:'DEFERRED',name:j.name,message:'Сначала зарегистрируй OBJ'});continue}
    $('#progress310').textContent='Stage: '+j.name;
    const check=await send(p,{op:'verifyRoot',identity});if(check.status!=='ROOT_OK')throw Error('Не подтверждена папка проекта Windows');
-   const result=j.mesh?await send(p,{op:'smartMesh',identity,object:j.body,repairExisting:$('#repair054').checked}):await legacy(p,'scene/build',{projectId:plan.projectId,object:j.body});
+   let result,request=null;
+   try{
+    if(j.kind==='projector'){
+     request=projectorRequest0516(j,v,plan);
+     out({operation:'projectorCreate0516',status:'REQUESTED',name:j.name,request});
+     result=await send(p,request);
+     if(result.status!=='CREATED')throw Error('Projector create: '+(result.phase||result.status)+' · '+(result.message||result.httpStatus||'see report'));
+    }else result=j.mesh?await send(p,{op:'smartMesh',identity,object:j.body,repairExisting:$('#repair054').checked}):await legacy(p,'scene/build',{projectId:plan.projectId,object:j.body});
+   }catch(e){
+    out({operation:'stage',status:'STAGE_ERROR',name:j.name,kind:j.kind,message:e.message||String(e),request,result});
+    try{const after=await checkedProbe(p,identity);out({operation:'stageErrorReadback0516',name:j.name,status:'READBACK',matches:after.stage.filter(o=>key(o.name)===key(j.name))})}catch(err){out({operation:'stageErrorReadback0516',name:j.name,status:'UNAVAILABLE',message:err.message})}
+    throw Error('Stage: '+j.name+' · '+(e.message||String(e))+' — см. Save report')
+   }
    if(j.mesh&&result?.mesh036&&result.status==='WAIT_REOPEN'){pending.push(j.name);out({operation:'stage',status:'WAIT_REOPEN',name:j.name,result});continue}
    if(j.mesh&&(!result?.mesh036||!['CREATED','UPDATED','SKIP_EXISTING'].includes(result.status))){out({operation:'stage',status:'STAGE_ERROR',name:j.name,result});throw Error('Stage / Mesh не завершён: '+j.name)}
    v=await checkedProbe(p,identity);

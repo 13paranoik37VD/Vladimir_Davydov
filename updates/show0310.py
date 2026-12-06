@@ -1,5 +1,5 @@
 import json, math, re, base64, ntpath, threading
-SHOW_VERSION='0.5.11'
+SHOW_VERSION='0.5.12'
 SHOW_UPDATE_LOCK=threading.Lock()
 from d3pb_show037 import REMOTE as OLD, valid_text, integer, number, name, show037
 # Fixed, typed remote operations only. No user-supplied code.
@@ -458,7 +458,11 @@ def workspace_op(d):
                 newfolder=unique_name(projects,title,exclude=folder)
                 if newfolder!=folder:
                     os.replace(folder,newfolder);desired=newfolder/desired.name
-            return dict(result,status='SAVED',path=str(desired),bytes=len(data))
+            verified=False
+            if d.get('verify') is True:
+                if desired.is_symlink() or desired.read_bytes()!=data:raise ValueError('Saved project readback mismatch')
+                verified=True
+            return dict(result,status='SAVED',path=str(desired),bytes=len(data),verified=verified)
         if op=='projectRead':
             pid=workspace_id(d.get('id'));matches=[r for r in workspace_entries(projects) if r['id']==pid]
             if len(matches)!=1:raise ValueError('Project not uniquely found')

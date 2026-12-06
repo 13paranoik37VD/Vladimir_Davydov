@@ -17,11 +17,54 @@ const appVersion=VERSION;
  let folderWarning='',diskQueue=Promise.resolve(),homeGeneration=0;
  const localDesktop=location.protocol==='http:'&&location.hostname==='127.0.0.1';
  function warnWorkspace(e){folderWarning=e.message||String(e);say('Папка D3: '+folderWarning+' · локальная библиотека сохранена, если доступна','warn')}
- function saveDisk(p,ifAbsent=false,backup=false){
+ function saveDisk(p,ifAbsent=false,backup=false,verify=false){
   if(!localDesktop)return Promise.reject(Error('Запусти приложение .app'));
-  const task=diskQueue.catch(()=>{}).then(()=>workspace('projectSave',{project:p,ifAbsent,backup}));
+  const task=diskQueue.catch(()=>{}).then(()=>workspace('projectSave',{project:p,ifAbsent,backup,verify}));
   diskQueue=task;return task.then(v=>{folderWarning='';return v})
  }
+
+ // 0512: the named project on disk, not a stale dirty flag, is the exit checkpoint.
+ let exitSaving0512=false;
+ function exitBlock0512(allowBusy=false){
+  if((busy&&!allowBusy)||homeBusy300)return 'Заверши текущую операцию.';
+  if(!readySave0216)return 'Восстановление проекта ещё не закончено.';
+  if(pointer||rotatePick)return 'Заверши перемещение или поворот объекта (Esc).';
+  if(typeof feedDrag!=='undefined'&&feedDrag||typeof mapDrag!=='undefined'&&mapDrag)return 'Заверши редактирование Mapping / Feeds.';
+  if(!allowBusy&&$('dialog').some(d=>d.open))return 'Закрой активное окно.';
+  return '';
+ }
+ async function verifiedSave0512(allowBusy=false){
+  if(exitSaving0512)throw Error('Сохранение уже выполняется.');
+  exitSaving0512=true;
+  try{
+   const block=exitBlock0512(allowBusy);if(block)throw Error(block);
+   document.activeElement?.blur();
+   clearTimeout(saveTimer0216);
+   // Finish any older queued autosave before taking the authoritative snapshot.
+   if(savePromise0216)await savePromise0216;
+   await diskQueue.catch(()=>{});
+   const block2=exitBlock0512(allowBusy);if(block2)throw Error(block2);
+   if(!hasProject300(project)&&!dirty)return true; // do not overwrite recovery with an empty start screen
+   if(!projectID300(project))throw Error('Нет ID проекта. Сохрани отдельную копию.');
+   if(recoveryFailed0216&&!hasProject300(project))throw Error('Сначала восстанови проект.');
+   const owner=project,rv=revision,p=snapshotDisk();
+   const r=await saveDisk(p,false,false,true);
+   if(r.status!=='SAVED'||r.verified!==true||!r.path)throw Error('Не подтверждена запись файла проекта.');
+   if(project!==owner||revision!==rv)throw Error('Проект изменился во время сохранения. Повтори команду.');
+   // Refresh the startup recovery file as well. A failed secondary cache is not
+   // permission to discard a verified named project.
+   try{
+    const info=await fetch('/bridge/info',{cache:'no-store'}).then(x=>x.json());
+    const q=await fetch('/bridge/recovery',{method:'POST',headers:{'X-D3PB-Token':info.token,'Content-Type':'application/json'},body:JSON.stringify({project:p})});
+    if(!q.ok||!(await q.json()).ok)throw Error('Recovery write failed');
+   }catch(e){console.warn('Named project verified; secondary recovery unavailable',e)}
+   if(project!==owner||revision!==rv||exitBlock0512(allowBusy))throw Error('Проект или операция изменились во время сохранения.');
+   project.savedAt0216=p.savedAt0216;dirty=false;
+   say('Проект сохранён и проверен: '+r.path,'good');
+   return true
+  }finally{exitSaving0512=false}
+ }
+
  function snapshotDisk(p=project){const q=snapshot0214(p);q.version=appVersion;q.savedAt0216=Date.now();return q}
  async function saveReportDisk(kind,report,p=project){
   const pid=projectID300(p);if(!pid)throw Error('Project ID missing');
@@ -256,7 +299,7 @@ function open0310(prefill={}){
  $('#feedInventory058').onclick=guard(async()=>{const p=params(),top=await send(p,{op:'topology050'});out({operation:'topology',...top});if(top.writesAllowed){const v=await ready(p);out({operation:'feedInventory',...await send(p,{op:'inventory058',identity:v.identity})})}$('#log050').open=true});
  $('#reportsFolder041').onclick=()=>showFolder('reports');
  $('#report310').onclick=()=>{if(!log.length){say('В этом окне нет новых операций. Открываю сохранённые отчёты.','warn');if(localDesktop)showFolder('reports');return}return download('D3PB_Show_'+appVersion+'_report.json',JSON.stringify({version:appVersion,entries:log},null,2),'application/json')};
- $('#update311').onclick=guard(async()=>{const p=params(),check=await send(p,{op:'updateCheck'});out(check);if(!check.available){$('#progress310').textContent='Актуальная версия '+check.current;return}if(!confirm('Установить '+check.latest+' из GitHub? После установки закрой и запусти приложение.'))return;await autoSave();const result=await send(p,{op:'updateInstall',expected:check.sha256});out(result);if(result.status==='RESTART_REQUIRED'){restartRequired=true;$('#progress310').textContent='Обновлено до '+result.current+' · Закрой приложение Cmd+Q и запусти заново.';$('#map310').disabled=$('#maps310').disabled=$('#timeline310').disabled=true}});
+ $('#update311').onclick=guard(async()=>{const p=params(),check=await send(p,{op:'updateCheck'});out(check);if(!check.available){$('#progress310').textContent='Актуальная версия '+check.current;return}if(!confirm('Установить '+check.latest+' из GitHub? После установки закрой и запусти приложение.'))return;await verifiedSave0512(true);const result=await send(p,{op:'updateInstall',expected:check.sha256});out(result);if(result.status==='RESTART_REQUIRED'){restartRequired=true;$('#progress310').textContent='Обновлено до '+result.current+' · Закрой приложение Cmd+Q и запусти заново.';$('#map310').disabled=$('#maps310').disabled=$('#timeline310').disabled=true}});
  $('#map310').onclick=guard(async()=>{const p=params(),v=await ready(p),o=screens.find(x=>x.id===$('#screen310').value);if(!o)throw Error('Select screen');localTarget(v,o);const a=mediaAsset(o.contentMap?.[0]?.assetId||o.mediaId)||(o.type==='mask'||o.opacityMask022?{id:'mask',name:o.name,w:resolution(o)[0],h:resolution(o)[1]}:null);if(!a)throw Error('Assign media first');const q=plan(o,a,o.mediaFit||'native');if(!confirm('Перенести Mapping / маски '+o.name+' в Solo-проект '+v.identity[0]+'?'))return;out(await send(p,{op:'mapping2',identity:v.identity,...await masks(p,v,o,q)}))});
  $('#maps310').onclick=guard(async()=>{const p=params(),v=await ready(p);if(!confirm('Перенести назначенные Mapping и маски в Solo-проект '+v.identity[0]+'?'))return;for(const o of screens){if(!$('#result310')||!$('#modal').open)throw Error('Cancelled');try{const a=mediaAsset(o.contentMap?.[0]?.assetId||o.mediaId)||(o.type==='mask'||o.opacityMask022?{id:'mask',name:o.name,w:resolution(o)[0],h:resolution(o)[1]}:null);if(!a)continue;localTarget(v,o);const q=plan(o,a,o.mediaFit||'native');const result=await send(p,{op:'mapping2',identity:v.identity,...await masks(p,v,o,q)});out(result);if(result.status==='DESIGNER_ERROR')return}catch(e){out({status:'SKIPPED',screen:o.name,reason:e.message})}}});
  async function buildTimeline(p,v,tl,targetTrack=null){const startLog=log.length;if(!tl||!(targetTrack?.uid||v.timeline?.uid))throw Error('Select Timeline and Track');const destination=targetTrack?.path||v.timeline.path;out({operation:'timeline',status:'TRACK_TARGET',timeline:tl.name,track:destination,trackUid:targetTrack?.uid||v.timeline.uid,active:!targetTrack||targetTrack.uid===v.timeline?.uid});const jobs=[],names=new Set();for(const c of tl.clips||[]){for(const id of c.targets||[]){try{const o=screens.find(x=>x.id===id),a=mediaAsset(c.assetId);if(!o||!a)throw Error('Missing target/media');if(c.inPoint||c.opacity!==1||c.blend!=='source-over')throw Error('Advanced clip settings not implemented');localTarget(v,o);const n=c.targets.length>1?c.name+' · '+o.name:c.name;if(names.has(n.toLowerCase()))throw Error('Duplicate layer name');names.add(n.toLowerCase());jobs.push({o,a,c,n,q:plan(o,a,c.fit||'stretch')})}catch(e){out({status:'SKIPPED',clip:c.name,target:id,reason:e.message})}}}
@@ -987,11 +1030,10 @@ updateButton.type='button';updateButton.textContent='GitHub Updates';updateButto
    action();return true
   };
   window.d3pbNativeReady051=()=>{nav.classList.add('d3pbHidden050');return true};
-  window.d3pbNativeCanQuit051=()=>!busy&&!homeBusy300&&!pointer&&!rotatePick;
+  window.d3pbNativeCanQuit051=()=>!exitSaving0512&&!exitBlock0512();
   window.d3pbNativeSave051=async()=>{
-   try{if(!window.d3pbNativeCanQuit051())return false;
-    await autoSave();if(dirty)return false;return true
-   }catch(e){return false}
+   try{return await verifiedSave0512()}
+   catch(e){say('Выход остановлен: '+(e.message||String(e)),'warn');console.warn('Quit checkpoint',e);return false}
   };
   try{channel.postMessage({kind:'menus',groups})}catch(e){console.warn('Native menu fallback',e)}
  }

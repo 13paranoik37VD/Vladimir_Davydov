@@ -379,7 +379,7 @@ function open0310(prefill={}){
   for(const o of raw){const n=key(o.name);if(!n||names.has(n))throw Error('Повторяющееся имя Stage: '+o.name);names.add(n);const k=kind(o);
    if(!k){unsupported.push({name:o.name,type:o.type});continue}
    const expected=resolution(o).slice();
-   if(complex(o)){meshes.push({name:o.name,kind:k,expected,body:Object.fromEntries(fields.filter(x=>o[x]!==undefined).map(x=>[x,clone(o[x])]))});continue}
+   if(complex(o)){meshes.push({name:o.name,kind:k,expected,body:{...Object.fromEntries(fields.filter(x=>o[x]!==undefined).map(x=>[x,clone(o[x])])),...(cubeInfo0514(o)&&['mirror','normal'].includes(o.uvExport0515)?{uvExport0515:o.uvExport0515}:{})}});continue}
    const q={id:o.id,name:o.name,kind:k,pos:o.pos.slice(),rot:o.rot.slice(),resolution:expected};
    if(k==='projector'){q.aim=o.aim.slice();q.throw=o.throw;q.shift=[o.shiftX||0,o.shiftY||0];q.roll=o.roll||0;const t=pjTargets058(o)[0],k=t&&kind(t);if(t?.visible&&['led','surface'].includes(k)){q.target=t.id;q.targetKind=k;q.targetName=t.name}}
    else q.size=dimensions(o).map(v=>v*o.scale);
@@ -961,7 +961,7 @@ updateButton.type='button';updateButton.textContent='GitHub Updates';updateButto
  function uvContains0514(p,x,y){let inside=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const a=p[i],b=p[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])inside=!inside}return inside}
  function uvAsset0514(o,c,tag){
   const data=c.toDataURL('image/png');if(!data.startsWith('data:image/png;base64,')||data.length>16*1024*1024)throw Error('PNG превышает допустимый размер');
-  const id=uid();return {id,name:(o.name+'_'+tag+'_'+id.slice(0,8)+'.png').slice(0,180),kind:'image',w:c.width,h:c.height,data,duration:0}
+  const id=uid(),stem=o.name+'_'+tag;let v=1;while(mediaAssets().some(a=>a.name===stem+'_'+String(v).padStart(2,'0')+'.png'))v++;return {id,name:(stem+'_'+String(v).padStart(2,'0')+'.png').slice(0,180),kind:'image',w:c.width,h:c.height,data,duration:0}
  }
  function uvLimit0514(assets){if(mediaAssets().length+assets.length>100||[...mediaAssets(),...assets].reduce((n,x)=>n+x.data.length,0)>32*1024*1024)throw Error('Лимит Media Library: освободи место перед созданием UV PNG')}
  function uvMask0514(o){const [W,H]=resolution(o);if(W<1||H<1||W*H>32e6||Math.max(W,H)>8192)throw Error('UV mask: размер превышает лимит');const c=mediaCanvas(W,H),g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,W,H);paintMask052(g,uvFacePolys0514(o),W,H);return uvAsset0514(o,c,'UV_mask')}
@@ -1220,6 +1220,108 @@ function installProjectionView0510(){
   const oldInspector=renderInspector;renderInspector=function(){oldInspector.apply(this,arguments);const o=obj();if(o?.type!=='model'||!o.mapped||!o.hasUV)return;const box=document.createElement('div'),q=cubeInfo0514(o);box.innerHTML=block('UV Mapping · '+(q?q.mode.toUpperCase():'OBJ'),'<button id="openUV0514" class="wide">UV Studio…</button>');$('#inspector').prepend(box);$('#openUV0514').onclick=()=>uvStudio0514(o)};
  }
 
+
+ // 0515: one target model, geometric face aiming, bounded ray tests.
+ const volumeTarget0515=o=>o?.type==='model'&&o.mapped&&o.hasUV;
+ const projectionTarget0515=o=>o?.visible&&(volumeTarget0515(o)||['surface','led','mask'].includes(o.type));
+ const volumeFaces0515=o=>o.faces.map((f,i)=>({i,v:f.map(p=>world(o,o.vertices[p[0]])),uv:f.map(p=>o.uvs[p[1]])}));
+ function face0515(o,i){
+  const f=o.faces[i];if(!f||f.length<3)throw Error('Грань не найдена');
+  const v=f.map(p=>world(o,o.vertices[p[0]])),center=mul(v.reduce(add,[0,0,0]),1/v.length);
+  let normal=[0,0,0];for(let j=1;j+1<v.length;j++)normal=add(normal,cross(sub(v[j],v[0]),sub(v[j+1],v[0])));
+  if(Math.hypot(...normal)<1e-8)throw Error('Грань вырождена');
+  const n=norm(normal);
+  if(v.some(p=>Math.abs(dot(sub(p,center),n))>1e-5*Math.max(1,Math.hypot(...sub(p,center)))))throw Error('Неплоский полигон: выбери отдельную грань');
+  return {v,center,n}
+ }
+ function triangles0515(o,limit=2000){
+  const out=[];for(const f of volumeFaces0515(o))for(let j=1;j+1<f.v.length;j++){
+   const a=f.v[0],b=f.v[j],c=f.v[j+1],e1=sub(b,a),e2=sub(c,a),n=cross(e1,e2),area=Math.hypot(...n)/2;
+   if(area<1e-10)continue;if(out.length>=limit)throw Error('Модель слишком сложна для текущего расчёта покрытия');
+   out.push({face:f.i,a,e1,e2,n:norm(n),area,uv:[f.uv[0],f.uv[j],f.uv[j+1]]})
+  }return out
+ }
+ function rayHit0515(origin,dir,tris,max=Infinity){
+  let best=null,dist=max;
+  for(const t of tris){const p=cross(dir,t.e2),det=dot(t.e1,p);if(Math.abs(det)<1e-9)continue;
+   const s=sub(origin,t.a),u=dot(s,p)/det;if(u< -1e-8||u>1+1e-8)continue;
+   const q=cross(s,t.e1),v=dot(dir,q)/det;if(v< -1e-8||u+v>1+1e-8)continue;
+   const d=dot(t.e2,q)/det;if(d>1e-6&&d<dist){dist=d;best={t,u,v,d}}
+  }return best
+ }
+ function createFacePJ0515(o,index,d,w,h,mn,mx,reverse=false){
+  if(![d,w,h,mn,mx].every(Number.isFinite)||d<=0||d>10000||!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||w>32768||h>32768||mn<.1||mx>20||mn>mx)throw Error('Проверь расстояние, растр и диапазон Throw');
+  const f=face0515(o,index),pos=add(f.center,mul(f.n,reverse?-d:d)),q={pos,aim:f.center,pxW:w,pxH:h,roll:0,shiftX:0,shiftY:0,targetIds058:[o.id]};
+  const b=projectorBasis(q),aspect=w/h;
+  const hw=Math.max(...f.v.map(v=>Math.abs(dot(sub(v,f.center),b.r)))),hh=Math.max(...f.v.map(v=>Math.abs(dot(sub(v,f.center),b.u))));
+  const maxFit=d/(2*Math.max(hw,hh*aspect));if(!Number.isFinite(maxFit)||maxFit<mn-1e-8)throw Error('Объектив не покрывает грань с этого расстояния');
+  q.throw=Math.min(mx,maxFit);return q
+ }
+ function coverage0515(o,ps,limit=2000){
+  const tris=triangles0515(o,limit);if(!tris.length)throw Error('Нет геометрии');
+  if(tris.length*tris.length*Math.max(1,ps.length)*3>1800000)throw Error('Слишком много полигонов/проекторов для расчёта');
+  let area=0,covered=0,overlap=0;const face=new Map();
+  for(const t of tris){const row=face.get(t.face)||{area:0,covered:0,overlap:0};face.set(t.face,row);
+   for(const [u,v] of [[1/6,1/6],[2/3,1/6],[1/6,2/3]]){
+    const p=add(t.a,add(mul(t.e1,u),mul(t.e2,v))),weight=t.area/3;let count=0;
+    for(const pj of ps){const delta=sub(p,pj.pos),d=Math.hypot(...delta);if(d<1e-6||dot(t.n,delta)>=0||!coverageContains(pj,p))continue;
+     if(!rayHit0515(pj.pos,mul(delta,1/d),tris,Math.max(1e-6,d-1e-5)))count++;
+    }
+    area+=weight;row.area+=weight;if(count){covered+=weight;row.covered+=weight}if(count>1){overlap+=weight;row.overlap+=weight}
+   }
+  }return {covered:100*covered/area,overlap:100*overlap/area,faces:[...face].map(([i,r])=>({i,covered:100*r.covered/r.area,overlap:100*r.overlap/r.area}))}
+ }
+ function labelFace0515(o,i){return cubeInfo0514(o)?uvNames0514[i]:'Полигон '+(i+1)}
+ function faceOptions0515(o){return o.faces.map((_,i)=>'<option value="'+i+'">'+safe(labelFace0515(o,i))+'</option>').join('')}
+ function projectorVolumeDialog0515(o,pj=null,faceIndex=0){
+  if(!volumeTarget0515(o))throw Error('Выбери UV-модель');
+  const owner=project,cube=cubeInfo0514(o),max=1500-project.objects.length;
+  modal(pj?'Наведение '+pj.name:'Проекторы · объёмная модель','<p class="note">'+safe(o.name)+' · '+o.faces.length+' граней · одна модель Designer</p><div class="field"><label>Грань / цель</label><select id="face0515">'+faceOptions0515(o)+'</select></div>'+(!pj&&cube?'<label><input id="allFaces0515" type="checkbox"> По одному проектору на каждую из 6 граней (включая низ)</label>':'')+'<div class="formgrid"><div><label>Расстояние от грани · м</label><input id="distance0515" type="number" step=".1" value="5"></div><div><label>Растр W · px</label><input id="width0515" type="number" value="'+(pj?.pxW||1920)+'"></div><div><label>Растр H · px</label><input id="height0515" type="number" value="'+(pj?.pxH||1200)+'"></div><div><label>Throw min</label><input id="min0515" type="number" step=".01" value="'+(lensLimits(pj||{})?.min??.1)+'"></div><div><label>Throw max</label><input id="max0515" type="number" step=".01" value="'+(lensLimits(pj||{})?.max??20)+'"></div></div><label><input id="reverse0515" type="checkbox"> С противоположной стороны нормали</label>'+(pj?'<label style="display:block"><input id="move0515" type="checkbox"> Переместить проектор и рассчитать Throw (иначе только Aim)</label>':'')+'<p class="note">Расстановка по нормали грани. Не моделирует подвес, яркость, препятствия вне модели или реальное сведение.</p><div id="calc0515" class="note"></div>',()=>{
+   if(owner!==project||!owner.objects.includes(o)||pj&&!owner.objects.includes(pj))throw Error('Проект изменился');
+   const i=Number($('#face0515').value),moving=!pj||$('#move0515').checked;
+   if(!moving){const f=face0515(o,i);if(Math.hypot(...sub(f.center,pj.pos))<1e-6)throw Error('Цель совпадает с проектором');change(()=>{pj.aim=f.center;pj.targetIds058=[o.id]});say('Наведение '+pj.name+' → '+o.name+' / '+labelFace0515(o,i),'good');return}
+   const indices=$('#allFaces0515')?.checked?[0,1,2,3,4,5]:[i],args=['distance','width','height','min','max'].map(k=>Number($('#'+k+'0515').value)),qs=indices.map(i=>createFacePJ0515(o,i,...args,$('#reverse0515').checked));if(!pj&&qs.length>max)throw Error('Лимит объектов');
+   if(pj&&!confirm('Изменить положение, Aim и оптику '+pj.name+'? Ручной Warp не удаляется.'))return false;
+   change(()=>{const ps=[];for(const q of qs){if(pj){Object.assign(pj,q);ps.push(pj)}else{const p=make('projector',nextName('projector'),{...q,lumens:20000,calibration:defaultCal()});project.objects.push(p);ps.push(p)}}selected=ps[0].id;projectionSelection=new Set(ps.map(p=>p.id))});say('Цель '+o.name+' · '+qs.length+' PJ','good')
+  },pj?'Применить':'Создать проекторы');
+  $('#face0515').value=String(Math.max(0,Math.min(o.faces.length-1,faceIndex)));
+  function refresh(){try{const i=Number($('#face0515').value);if(pj&&!$('#move0515').checked){$('#calc0515').textContent='Aim XYZ: '+face0515(o,i).center.map(v=>fmt(v,2)).join(' / ');return}const q=createFacePJ0515(o,i,...['distance','width','height','min','max'].map(k=>Number($('#'+k+'0515').value)),$('#reverse0515').checked);$('#calc0515').textContent='Throw '+fmt(q.throw,3)+' · Aim XYZ '+q.aim.map(v=>fmt(v,2)).join(' / ')}catch(e){$('#calc0515').textContent=e.message}}
+  for(const x of $$('#modalBody input,#modalBody select'))x.addEventListener('input',refresh);refresh()
+ }
+ function mediaLabel0515(a){
+  const n=String(a.name),m=/^(.+)_UV_(mask|test|faces)_([a-z0-9]+)\.png$/i.exec(n);
+  if(m)return m[1]+' · '+({mask:'UV маска',test:'UV тестовая карта',faces:'UV контент'}[m[2].toLowerCase()])+' · '+a.w+'×'+a.h+' · '+m[3].slice(0,4);
+  if(/^mask_/i.test(n))return 'Маска · '+n.slice(5);
+  return n
+ }
+ function isMask0515(a){return /(?:^mask_|_UV_mask_)/i.test(a.name)||project.objects.some(o=>o.opacityMask022?.id===a.id)}
+ function mediaSelect0515(s,prevent=false,keep=null){
+  if(!s)return;for(const el of s.options){const a=mediaAsset(el.value);if(!a)continue;el.textContent=mediaLabel0515(a);if(prevent&&isMask0515(a)&&a.id!==keep){el.disabled=true;el.textContent+=' (не контент)'}}
+ }
+ function installVolume0515(){
+  // Retain camera position and depth; repair a reflected basis only.
+  const oldBasis=cameraBasis;cameraBasis=function(){const b=oldBasis.apply(this,arguments);return dot(cross(b.right,b.up),b.depth)<-1e-6?{...b,right:mul(b.right,-1)}:b};
+  const oldAdd=$('#addPJ').onclick;
+  $('#addPJ').onclick=()=>{const ts=project.objects.filter(projectionTarget0515);if(!ts.some(volumeTarget0515))return oldAdd();const initial=ts.find(x=>x.id===selected)||ts.find(x=>x.id===project.target)||ts[0];
+   modal('Добавить проекторы · выбрать цель','<div class="field"><label>Экран / объёмная модель</label><select id="target0515">'+ts.map(o=>'<option value="'+safe(o.id)+'" '+(o===initial?'selected':'')+'>'+safe(o.name)+(volumeTarget0515(o)?' · 3D OBJ':' · плоскость')+'</option>').join('')+'</select></div><p class="note">Плоскость — сетка проекторов; 3D — наведение на грань модели.</p>',()=>{const t=ts.find(o=>o.id===$('#target0515').value);$('#modal').close();if(volumeTarget0515(t))projectorVolumeDialog0515(t);else{const old=selected;selected=t.id;try{oldAdd()}finally{selected=old}}return false},'Далее')};
+  const oldEdit=editClip;editClip=function(tl,c){oldEdit.apply(this,arguments);const s=$('#clipAsset');if(!s)return;const preferred=!c?mediaAsset(obj()?.mediaId):null;mediaSelect0515(s,true,c?.assetId);if(!c){const a=preferred&&!isMask0515(preferred)?preferred:mediaAssets().find(a=>!isMask0515(a));if(a)s.value=a.id;else{$('#modalOK').disabled=true;say('Добавь контент, а не только маски','warn')}}};
+  const oldMap=renderMapping;renderMapping=function(){oldMap.apply(this,arguments);mediaSelect0515($('#mapAsset'))};
+  const oldInspector=renderInspector;renderInspector=function(){oldInspector.apply(this,arguments);mediaSelect0515($('#objectMedia'));const o=obj(),el=$('#inspector');if(!el)return;
+   if(o?.type==='projector'){const models=project.objects.filter(t=>t.visible&&volumeTarget0515(t));if(models.length){const d=document.createElement('div');d.innerHTML=block('3D Projection','<button id="aim3D0515" class="wide">Навести на грань 3D…</button>');el.prepend(d);$('#aim3D0515').onclick=()=>{const choices=pjTargets058(o),initial=models.find(t=>choices.includes(t))||models[0];modal('Цель проектора · '+o.name,'<select id="aimModel0515" class="wide">'+models.map(t=>'<option value="'+safe(t.id)+'" '+(t===initial?'selected':'')+'>'+safe(t.name)+'</option>').join('')+'</select>',()=>{const t=models.find(t=>t.id===$('#aimModel0515').value);$('#modal').close();projectorVolumeDialog0515(t,o);return false},'Выбрать грань')}}}
+   if(volumeTarget0515(o)){const d=document.createElement('div');d.innerHTML=block('Проекция на модель','<button id="new3DPJ0515" class="wide">Добавить проекторы на модель…</button><button id="study3D0515" class="wide">Рассчитать покрытие 3D…</button>'+(cubeInfo0514(o)?'<button id="uvFix0515" class="wide">UV в Designer: '+(o.uvExport0515==='mirror'?'коррекция U по граням':o.uvExport0515==='normal'?'исходная':'без изменений')+'</button>':''));el.prepend(d);
+    $('#new3DPJ0515').onclick=()=>projectorVolumeDialog0515(o);
+    $('#study3D0515').onclick=()=>studyVolume0515(o);
+    if($('#uvFix0515'))$('#uvFix0515').onclick=()=>modal('Ориентация UV · Designer','<p>Только для куба. Коррекция зеркалит U внутри каждой грани, не меняет UV Studio, геометрию, медиа или UID. Включай только после проверки зеркального текста снаружи.</p><select id="uvFixMode0515"><option value="mirror">Коррекция U по граням (тест)</option><option value="normal">Исходная UV (вернуть)</option></select><p class="note">Stage only + Repair reflected OBJ meshes. Потребуется переоткрытие Designer для регистрации нового OBJ.</p>',()=>{const mode=$('#uvFixMode0515').value;change(()=>o.uvExport0515=mode)},'Применить')
+   }
+  };
+  const oldLoad=loadProject;loadProject=function(raw){const p=JSON.parse(raw),r=oldLoad(raw);for(const o of r.objects){const x=p.objects.find(x=>x.id===o.id);if(cubeInfo0514(o)&&['mirror','normal'].includes(x?.uvExport0515))o.uvExport0515=x.uvExport0515}return r};
+  const studyPanel=$('.projmetrics025');if(studyPanel){const b=document.createElement('button');b.textContent='Выбрать цель 3D / покрытие…';b.className='wide';studyPanel.append(b);b.onclick=()=>{const ts=project.objects.filter(t=>t.visible&&volumeTarget0515(t));if(!ts.length){say('Добавь OBJ с UV или куб','warn');return}modal('Projection Study · 3D','<select id="studyModel0515" class="wide">'+ts.map(t=>'<option value="'+safe(t.id)+'" '+(t.id===selected?'selected':'')+'>'+safe(t.name)+'</option>').join('')+'</select><p>Покрытие рассчитывается по индивидуально назначенным проекторам.</p>',()=>{const t=ts.find(t=>t.id===$('#studyModel0515').value);$('#modal').close();studyVolume0515(t);return false},'Рассчитать')}}
+ }
+ function studyVolume0515(o){
+  const ps=project.objects.filter(p=>p.type==='projector'&&p.visible&&pjTargets058(p).includes(o));if(!ps.length){say('Назначь проекторы на '+o.name,'warn');return}
+  try{const r=coverage0515(o,ps);modal('Покрытие 3D · '+o.name,'<p>'+ps.length+' PJ · '+safe(ps.map(p=>p.name).join(', '))+'</p><p><b>Покрытие '+fmt(r.covered,1)+'% · нахлёст '+fmt(r.overlap,1)+'%</b></p><div style="max-height:300px;overflow:auto"><table class="listtable"><tr><th>Грань</th><th>Покрытие</th><th>2+ PJ</th></tr>'+r.faces.map(f=>'<tr><td>'+safe(labelFace0515(o,f.i))+'</td><td>'+fmt(f.covered,1)+'%</td><td>'+fmt(f.overlap,1)+'%</td></tr>').join('')+'</table></div><p class="note">Выборка 3 точки на треугольник, учитывает обратные стороны и самозатенение модели. Не учитывает другие объекты, яркость, отражения и реальные монтажные ограничения.</p>',null,'Закрыть')}catch(e){say(e.message,'warn')}
+ }
+
  // Register quit hooks even when an optional UI extension fails.
   window.d3pbNativeCanQuit051=()=>!exitSaving0512&&!exitBlock0512();
   window.d3pbNativeSave051=async()=>{
@@ -1228,6 +1330,7 @@ function installProjectionView0510(){
   };
  try{installProjectionView0510()}catch(e){console.error('Projection preview initialization',e)}
  try{installUV0514()}catch(e){console.error('UV studio initialization',e)}
+ try{installVolume0515()}catch(e){console.error('Volume projection initialization',e)}
  try{nativeMenu051()}catch(e){console.error('Native menu initialization',e)}
 
 })();

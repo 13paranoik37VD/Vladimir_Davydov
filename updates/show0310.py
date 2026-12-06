@@ -1,5 +1,5 @@
 import json, math, re, base64, ntpath, threading
-SHOW_VERSION='0.5.14'
+SHOW_VERSION='0.5.15'
 SHOW_UPDATE_LOCK=threading.Lock()
 from d3pb_show037 import REMOTE as OLD, valid_text, integer, number, name, show037
 # Fixed, typed remote operations only. No user-supplied code.
@@ -705,14 +705,17 @@ if s is not None:
             return answer('SKIP_EXISTING',actualExtent=bounds(old),screen=str(s.path),uid=str(s.uid))
         return answer('MESH_CONFLICT',message='Existing planar mesh differs; preserved')
     if not q['repairExisting']:return answer('MESH_REPAIR_REQUIRED',message='Enable repair of existing OBJ')
-    if key(old)!=keyname or not os.path.isfile(oldpath) or filehash(oldpath)!=q['oldHash']:
+    alt=q.get('uvAlternateName0515')
+    altpath=os.path.join(folder,alt+'.obj') if alt else ''
+    alternate_ok=bool(alt and key(old)==alt.lower() and os.path.isfile(altpath) and filehash(altpath)==q.get('uvAlternateHash0515') and extent_ok(old))
+    if not alternate_ok and (key(old)!=keyname or not os.path.isfile(oldpath) or filehash(oldpath)!=q['oldHash']):
         return answer('MESH_CONFLICT',message='Original OBJ does not exactly match this project; preserved')
     if any(int(getattr(old,k,0)) for k in ('flip_U','flip_V','swap_U_V')):
         return answer('MESH_CONFLICT',message='Existing mesh has custom UV flips; preserved')
     if not near(v3(s.scale),[1,1,1]) or not near([float(s.resolution.x),float(s.resolution.y)],q['resolution']):
         return answer('MESH_CONFLICT',message='Existing scale or resolution differs; preserved')
     old_expected=[q['extent'][0][:2]+[-q['extent'][1][2]],q['extent'][1][:2]+[-q['extent'][0][2]]]
-    if not all(near(a,b) for a,b in zip(bounds(old),old_expected)):
+    if not alternate_ok and not all(near(a,b) for a,b in zip(bounds(old),old_expected)):
         return answer('MESH_CONFLICT',message='Old mesh does not match expected reflected bounds; preserved',actualExtent=bounds(old))
 data=q['obj'].encode('ascii')
 if os.path.exists(newpath):
@@ -766,8 +769,33 @@ def smart_mesh(d,target,solo,execute):
     root=valid_text(d.get('root'),2048)
     if not re.match(r'^[A-Za-z]:[\\/]',root) or not ntpath.isabs(root):raise ValueError('Full Windows project path required')
     import hashlib
-    original,meta=obj_file(d['object'])
+    source=d['object']
+    original,meta=obj_file(source)
     obj,extent,reflected=corrected_obj054(original)
+    mode=source.get('uvExport0515')
+    alternate=None
+    if mode in ('mirror','normal'):
+        import copy
+        mirrored=copy.deepcopy(source)
+        uv=mirrored.get('uvs',[])
+        faces=mirrored.get('faces',[])
+        if mirrored.get('type')!='model' or len(uv)!=24 or len(faces)!=6 or any(len(f)!=4 for f in faces):
+            raise ValueError('UV correction only supports canonical cube faces')
+        indices=[p[1] for f in faces for p in f]
+        if sorted(indices)!=list(range(24)):raise ValueError('Cube UV indices are not independent')
+        for f in faces:
+            ids=[p[1] for p in f]
+            low=min(uv[i][0] for i in ids);high=max(uv[i][0] for i in ids)
+            if high-low<=1e-8:raise ValueError('Degenerate UV face')
+            for i in ids:uv[i][0]=low+high-uv[i][0]
+        mirror_original,_=obj_file(mirrored)
+        mirror_obj,mirror_extent,mirror_reflected=corrected_obj054(mirror_original)
+        if mirror_extent!=extent or mirror_reflected!=reflected:raise ValueError('UV changed geometry')
+        alternate=obj if mode=='mirror' else mirror_obj
+        if mode=='mirror':obj=mirror_obj
+        if not reflected:raise ValueError('Expected volumetric cube')
+        alt_digest=hashlib.sha256(alternate.encode('ascii')).hexdigest()
+        meta.update(uvAlternateHash0515=alt_digest,uvAlternateName0515=meta['name'][:43]+'_z054_'+alt_digest[:16],uvMode0515=mode)
     digest=hashlib.sha256(obj.encode('ascii')).hexdigest()
     meshname=meta['name'][:43]+'_z054_'+digest[:16] if reflected else meta['name']
     meta.update(meshName=meshname,extent=extent,reflected=reflected,oldHash=hashlib.sha256(original.encode('ascii')).hexdigest(),newHash=digest,repairExisting=d.get('repairExisting') is True)

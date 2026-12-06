@@ -30,7 +30,7 @@ const appVersion=VERSION;
   if(!readySave0216)return 'Восстановление проекта ещё не закончено.';
   if(pointer||rotatePick)return 'Заверши перемещение или поворот объекта (Esc).';
   if(typeof feedDrag!=='undefined'&&feedDrag||typeof mapDrag!=='undefined'&&mapDrag)return 'Заверши редактирование Mapping / Feeds.';
-  if(!allowBusy&&$('dialog').some(d=>d.open))return 'Закрой активное окно.';
+  if(!allowBusy&&$$('dialog').some(d=>d.open))return 'Закрой активное окно.';
   return '';
  }
  async function verifiedSave0512(allowBusy=false){
@@ -1030,11 +1030,7 @@ updateButton.type='button';updateButton.textContent='GitHub Updates';updateButto
    action();return true
   };
   window.d3pbNativeReady051=()=>{nav.classList.add('d3pbHidden050');return true};
-  window.d3pbNativeCanQuit051=()=>!exitSaving0512&&!exitBlock0512();
-  window.d3pbNativeSave051=async()=>{
-   try{return await verifiedSave0512()}
-   catch(e){say('Выход остановлен: '+(e.message||String(e)),'warn');console.warn('Quit checkpoint',e);return false}
-  };
+  // Quit hooks are registered independently before optional native menus.
   try{channel.postMessage({kind:'menus',groups})}catch(e){console.warn('Native menu fallback',e)}
  }
 
@@ -1095,12 +1091,18 @@ function installProjectionView0510(){
   finally{beams.checked=state.beams;coverage.checked=state.coverage;active=null}
  };
  // Some older controls retained the original function as their change handler.
- for(const el of $('input,select,button')){if(el.onchange===oldDraw)el.onchange=draw;if(el.onclick===oldDraw)el.onclick=draw}
+ for(const el of $$('input,select,button')){if(el.onchange===oldDraw)el.onchange=draw;if(el.onclick===oldDraw)el.onclick=draw}
  return 'installed';
 }
-installProjectionView0510();
 // D3PB0510_VIEW_END
 
- nativeMenu051();
+ // Register quit hooks even when an optional UI extension fails.
+  window.d3pbNativeCanQuit051=()=>!exitSaving0512&&!exitBlock0512();
+  window.d3pbNativeSave051=async()=>{
+   try{return await verifiedSave0512()}
+   catch(e){say('Выход остановлен: '+(e.message||String(e)),'warn');console.warn('Quit checkpoint',e);return false}
+  };
+ try{installProjectionView0510()}catch(e){console.error('Projection preview initialization',e)}
+ try{nativeMenu051()}catch(e){console.error('Native menu initialization',e)}
 
 })();

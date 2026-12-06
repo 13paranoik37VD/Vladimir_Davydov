@@ -1,5 +1,5 @@
 import json, math, re, base64, ntpath, threading
-SHOW_VERSION='0.5.13'
+SHOW_VERSION='0.5.14'
 SHOW_UPDATE_LOCK=threading.Lock()
 from d3pb_show037 import REMOTE as OLD, valid_text, integer, number, name, show037
 # Fixed, typed remote operations only. No user-supplied code.
@@ -206,7 +206,7 @@ def local_show_update(d):
             b=subprocess.check_output(['/usr/bin/curl','-q','--fail','--silent','--show-error','--location','--proto','=https','--proto-redir','=https','--max-time','25','--max-filesize','524288',url])
             if len(b)>524288:raise ValueError('Update file too large')
             return b
-        manifest=get(root+'main/updates/app_manifest.json')
+        manifest=get(root+'main/updates/app_manifest.json?d3pb='+str(__import__('time').time_ns()))
         m=json.loads(manifest)
         ref=m['ref']; latest=m['version']
         if not re.fullmatch('[a-f0-9]{40}',ref) or not re.fullmatch(r'\d+\.\d+\.\d+',latest):raise ValueError('Invalid update manifest')

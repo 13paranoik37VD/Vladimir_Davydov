@@ -925,6 +925,80 @@ updateButton.type='button';updateButton.textContent='GitHub Updates';updateButto
   }
   return {vertices,uvs,faces,hasUV:true}
  }
+
+ // 0514: canonical cube UV layouts. Back rotates 180 degrees in the folded cross.
+ const uvNames0514=['Front','Right','Back','Left','Top','Bottom'];
+ const uvColors0514=['#ad4545','#32825c','#3567b2','#ac8633','#7656a0','#328a96'];
+ function cubeLayout0514(mode){
+  if(mode==='cross')return {cols:3,rows:4,cells:[[1,1,0],[2,1,0],[1,3,180],[0,1,0],[1,0,0],[1,2,0]]};
+  if(mode==='atlas')return {cols:3,rows:2,cells:Array.from({length:6},(_,i)=>[i%3,Math.floor(i/3),0])};
+  throw Error('Unknown cube UV layout')
+ }
+ function cubeUV0514(w,h,d,mode){
+  const g=cubeGeometry054(w,h,d),l=cubeLayout0514(mode);
+  g.uvs=l.cells.flatMap(([x,y,r])=>{
+   const a=[[x/l.cols,1-(y+1)/l.rows],[(x+1)/l.cols,1-(y+1)/l.rows],[(x+1)/l.cols,1-y/l.rows],[x/l.cols,1-y/l.rows]];
+   return r===180?[a[2],a[3],a[0],a[1]]:a
+  });return g
+ }
+ function cubeRaster0514(pw,ph,mode){
+  const l=cubeLayout0514(mode),W=l.cols*pw,H=l.rows*ph;
+  if(![pw,ph].every(n=>Number.isSafeInteger(n)&&n>0&&n<=8192)||W*H>32e6||Math.max(W,H)>8192)throw Error('UV: максимум 8192 px по стороне и 32 Мп для всего полотна');
+  return [W,H]
+ }
+ function cubeInfo0514(o){
+  if(!o||o.type!=='model'||!o.mapped||!o.hasUV||o.vertices?.length!==24||o.uvs?.length!==24||o.faces?.length!==6)return null;
+  const dims=[0,1,2].map(i=>Math.max(...o.vertices.map(v=>v[i]))-Math.min(...o.vertices.map(v=>v[i])));
+  if(dims.some(v=>!Number.isFinite(v)||v<.001||v>10000))return null;
+  const eq=(a,b)=>a.length===b.length&&a.every((v,i)=>Array.isArray(v)?Array.isArray(b[i])&&eq(v,b[i]):Number.isFinite(v)&&Math.abs(v-b[i])<1e-7);
+  for(const mode of ['cross','atlas']){
+   const g=cubeUV0514(...dims,mode),l=cubeLayout0514(mode),pw=o.pxW/l.cols,ph=o.pxH/l.rows;
+   if(Number.isInteger(pw)&&Number.isInteger(ph)&&pw>0&&ph>0&&eq(o.vertices,g.vertices)&&eq(o.uvs,g.uvs)&&eq(o.faces,g.faces))return {mode,dims,pw,ph,l}
+  }return null
+ }
+ function uvFacePolys0514(o){return (o.faces||[]).map(f=>f.map(p=>{const uv=o.uvs[p[1]];return uv?[uv[0],1-uv[1]]:null})).filter(f=>f.length>=3&&f.every(p=>p&&p.every(Number.isFinite)))}
+ function uvPath0514(g,p){g.beginPath();p.forEach((v,i)=>i?g.lineTo(...v):g.moveTo(...v));g.closePath()}
+ function uvContains0514(p,x,y){let inside=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const a=p[i],b=p[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])inside=!inside}return inside}
+ function uvAsset0514(o,c,tag){
+  const data=c.toDataURL('image/png');if(!data.startsWith('data:image/png;base64,')||data.length>16*1024*1024)throw Error('PNG превышает допустимый размер');
+  const id=uid();return {id,name:(o.name+'_'+tag+'_'+id.slice(0,8)+'.png').slice(0,180),kind:'image',w:c.width,h:c.height,data,duration:0}
+ }
+ function uvLimit0514(assets){if(mediaAssets().length+assets.length>100||[...mediaAssets(),...assets].reduce((n,x)=>n+x.data.length,0)>32*1024*1024)throw Error('Лимит Media Library: освободи место перед созданием UV PNG')}
+ function uvMask0514(o){const [W,H]=resolution(o);if(W<1||H<1||W*H>32e6||Math.max(W,H)>8192)throw Error('UV mask: размер превышает лимит');const c=mediaCanvas(W,H),g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,W,H);paintMask052(g,uvFacePolys0514(o),W,H);return uvAsset0514(o,c,'UV_mask')}
+ function uvTest0514(o){
+  const q=cubeInfo0514(o);if(!q)throw Error('UV Test: выбери куб Cross или Atlas');
+  const [W,H]=cubeRaster0514(q.pw,q.ph,q.mode),c=mediaCanvas(W,H),g=c.getContext('2d'),w=q.pw,h=q.ph;
+  g.fillStyle='#000';g.fillRect(0,0,W,H);
+  q.l.cells.forEach(([x,y,r],i)=>{
+   g.save();g.translate((x+.5)*w,(y+.5)*h);if(r)g.rotate(Math.PI);g.translate(-w/2,-h/2);
+   g.fillStyle=uvColors0514[i];g.fillRect(0,0,w,h);g.strokeStyle='#ffffff55';g.lineWidth=Math.max(1,Math.min(w,h)/600);
+   for(let j=1;j<8;j++){g.beginPath();g.moveTo(j*w/8,0);g.lineTo(j*w/8,h);g.moveTo(0,j*h/8);g.lineTo(w,j*h/8);g.stroke()}
+   g.strokeStyle='#fff';g.lineWidth=Math.max(1,Math.min(w,h)/130);g.strokeRect(g.lineWidth/2,g.lineWidth/2,w-g.lineWidth,h-g.lineWidth);
+   g.beginPath();g.moveTo(w*.5,h*.39);g.lineTo(w*.5,h*.10);g.moveTo(w*.35,h*.23);g.lineTo(w*.5,h*.10);g.lineTo(w*.65,h*.23);g.stroke();
+   g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.font='bold '+Math.max(1,Math.min(w/8,h/9))+'px sans-serif';g.fillText(uvNames0514[i].toUpperCase(),w/2,h*.57,w*.9);g.font=Math.max(1,Math.min(w/13,h/14))+'px sans-serif';g.fillText(w+' × '+h,w/2,h*.76,w*.9);
+   g.textAlign='left';g.fillText('L',w*.08,h*.9);g.textAlign='right';g.fillText('R',w*.92,h*.9);g.restore()
+  });return uvAsset0514(o,c,'UV_test')
+ }
+ function uvApply0514(o,a,mask=null){
+  const list=mask?[a,mask]:[a];uvLimit0514(list);
+  change(()=>{project.media=[...mediaAssets(),...list];o.mediaId=a.id;o.mediaFit='stretch';delete o.contentMap;if(mask)o.opacityMask022={id:mask.id,mode:'white'}});
+  mediaElement(a);if(mask)mediaElement(mask);mapAssetId=a.id;mediaChanged();say('UV atlas: '+a.name+' · '+a.w+'×'+a.h,'good')
+ }
+ function uvOverlay0514(g,o,w,h,active=-1){
+  const p=uvFacePolys0514(o),q=cubeInfo0514(o);if(p.length>40000)return;
+  g.save();g.lineWidth=Math.max(1,Math.min(w,h)/450);
+  p.forEach((f,i)=>{const a=f.map(v=>[v[0]*w,v[1]*h]);uvPath0514(g,a);g.strokeStyle=i===active?'#ffe08a':'#d9e8f4aa';g.stroke();if(i===active){g.fillStyle='#ffdc5d33';g.fill()}if(q){const x=a.reduce((s,v)=>s+v[0],0)/a.length,y=a.reduce((s,v)=>s+v[1],0)/a.length;g.font='bold '+Math.max(8,Math.min(w/24,h/18,17))+'px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#101820d0';g.fillRect(x-31,y-10,62,20);g.fillStyle='#fff';g.fillText(uvNames0514[i],x,y)}});
+  g.restore()
+ }
+ function uvCopy0514(o,mode){
+  const q=cubeInfo0514(o);if(!q||mode===q.mode)throw Error('Выбери другую развёртку');
+  const [W,H]=cubeRaster0514(q.pw,q.ph,mode);if(project.objects.length>=1500)throw Error('Лимит объектов');
+  const n=uniqueSurface054('CUBE_'+mode.toUpperCase()),p=make('model',n,{...cubeUV0514(...q.dims,mode),mapped:true,pxW:W,pxH:H,pos:o.pos.slice(),rot:o.rot.slice(),scale:o.scale,color:o.color});
+  const mask=mode==='cross'?uvMask0514(p):null;if(mask)uvLimit0514([mask]);
+  change(()=>{if(mask){project.media=[...mediaAssets(),mask];p.opacityMask022={id:mask.id,mode:'white'}}project.objects.push(p);selected=p.id});
+  if(mask)mediaElement(mask);say('Создана отдельная модель '+n+'; исходник и Timeline сохранены','good');switchTab('stage')
+ }
+
  function cubeSurfaces054(n,w,h,d,pw,ph){
   const center=[0,h/2,0];
   const specs=[
@@ -938,19 +1012,21 @@ updateButton.type='button';updateButton.textContent='GitHub Updates';updateButto
   return specs.map(([suffix,offset,rot,width,height])=>({name:n+'_'+suffix,pos:center.map((v,i)=>v+offset[i]),rot,width,height,pxW:pw,pxH:ph}))
  }
  function cubeDialog054(){
-  modal('Surface · Cube / Box','<div class="formgrid"><div><label>Имя</label><input id="cubeName054" value="'+safe(uniqueSurface054('CUBE'))+'"></div><div><label>Ширина X · м</label><input id="cubeW054" type="number" min=".001" max="10000" step=".1" value="3"></div><div><label>Высота Y · м</label><input id="cubeH054" type="number" min=".001" max="10000" step=".1" value="3"></div><div><label>Глубина Z · м</label><input id="cubeD054" type="number" min=".001" max="10000" step=".1" value="3"></div><div><label>Ширина грани · px</label><input id="cubePW054" type="number" min="1" max="8192" step="1" value="1024"></div><div><label>Высота грани · px</label><input id="cubePH054" type="number" min="1" max="8192" step="1" value="1024"></div></div><div class="field"><label>Режим</label><select id="cubeMode054"><option value="planes">Projection · 6 Surface в группе</option><option value="mesh">Один UV-mapped screen · 3 × 2</option></select></div><p class="note">Projection: шесть независимых плоскостей для настройки проекторов. UV-модель: единая развёртка Front / Right / Back, Left / Top / Bottom. Автоматическая расстановка сразу по всему объёму пока не поддерживается.</p>',()=>{
+  modal('Surface · Cube / Box','<div class="formgrid"><div><label>Имя</label><input id="cubeName054" value="'+safe(uniqueSurface054('CUBE'))+'"></div><div><label>Ширина X · м</label><input id="cubeW054" type="number" min=".001" max="10000" step=".1" value="3"></div><div><label>Высота Y · м</label><input id="cubeH054" type="number" min=".001" max="10000" step=".1" value="3"></div><div><label>Глубина Z · м</label><input id="cubeD054" type="number" min=".001" max="10000" step=".1" value="3"></div><div><label>Ширина грани · px</label><input id="cubePW054" type="number" min="1" max="8192" step="1" value="1024"></div><div><label>Высота грани · px</label><input id="cubePH054" type="number" min="1" max="8192" step="1" value="1024"></div></div><div class="field"><label>Режим</label><select id="cubeMode054"><option value="cross">Один UV-mapped screen · Cross 3 × 4</option><option value="atlas">Один UV-mapped screen · Atlas 3 × 2</option><option value="planes">Projection · 6 Surface в группе</option></select></div><p class="note">Projection: шесть независимых плоскостей для настройки проекторов. Cross — крестообразная развёртка; Atlas — компактная сетка. Для Cross создаётся маска пустых зон. Автоматическая расстановка сразу по всему объёму пока не поддерживается.</p>',()=>{
    const n=validSurfaceName054($('#cubeName054').value.trim()),w=Number($('#cubeW054').value),h=Number($('#cubeH054').value),d=Number($('#cubeD054').value),pw=Number($('#cubePW054').value),ph=Number($('#cubePH054').value);
    if(![pw,ph].every(v=>Number.isInteger(v)&&v>=1&&v<=8192)||6*pw*ph>32e6)throw Error('Проверь растр; максимум 32 Мп для всей развёртки');
    if(project.objects.length>=1500)throw Error('Лимит объектов');
-   const geo=cubeGeometry054(w,h,d);
-   if($('#cubeMode054').value==='planes'){
+   const mode=$('#cubeMode054').value;
+   if(mode==='planes'){
     if(project.objects.length+6>1500)throw Error('Лимит объектов');
     const specs=cubeSurfaces054(n,w,h,d,pw,ph);for(const q of specs)validSurfaceName054(q.name);
     const group={id:uid(),name:n},parts=specs.map(q=>make('surface',q.name,{...q,group:{...group}}));
     change(()=>{project.objects.push(...parts);selected=project.target=parts[0].id});switchTab('stage');fit();say('Создан '+n+' · 6 Surface','good')
    }else{
-    const o=make('model',n,{...geo,mapped:true,pxW:3*pw,pxH:2*ph,pos:[0,h/2,0]});
-    change(()=>{project.objects.push(o);selected=o.id});switchTab('stage');fit();say('Создан '+o.name+' · '+o.pxW+'×'+o.pxH,'good')
+    const [W,H]=cubeRaster0514(pw,ph,mode),o=make('model',n,{...cubeUV0514(w,h,d,mode),mapped:true,pxW:W,pxH:H,pos:[0,h/2,0]});
+    const mask=mode==='cross'?uvMask0514(o):null;if(mask)uvLimit0514([mask]);
+    change(()=>{if(mask){project.media=[...mediaAssets(),mask];o.opacityMask022={id:mask.id,mode:'white'}}project.objects.push(o);selected=o.id});
+    if(mask)mediaElement(mask);switchTab('stage');fit();say('Создан '+o.name+' · '+o.pxW+'×'+o.pxH,'good')
    }
   },'Create Cube')
  }
@@ -1096,6 +1172,54 @@ function installProjectionView0510(){
 }
 // D3PB0510_VIEW_END
 
+
+ function uvStudio0514(o){
+  if(!o||o.type!=='model'||!o.mapped||!o.hasUV)return;
+  const owner=project,q=cubeInfo0514(o),polys=uvFacePolys0514(o),[W,H]=resolution(o);
+  if(!W||!H||!polys.length||polys.length>40000)throw Error('UV layout unavailable');
+  const state={active:0,yaw:.7,pitch:.4,images:new Map(),hit:[],drag:null};
+  modal('UV Mapping Studio · '+o.name,'<p class="note">'+(q?q.mode.toUpperCase()+' · 6 граней':polys.length+' UV полигонов OBJ')+' · '+W+' × '+H+' px. Одна модель / один UV atlas.</p><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><section><b>UV Layout</b><canvas id="uvCanvas0514" style="display:block;width:100%;height:auto;background:#111822;cursor:crosshair"></canvas></section><section><b>3D Preview · drag to orbit</b><canvas id="uvModel0514" width="480" height="420" style="display:block;width:100%;background:#111822;cursor:grab"></canvas></section></div><div class="row"><span id="uvFace0514"></span><button id="uvExport0514">Export UV PNG</button><button id="uvMask0514">Generate UV Mask</button>'+(q?'<button id="uvTest0514">Generate UV Test</button><button id="uvCopy0514">Copy as '+(q.mode==='cross'?'Atlas':'Cross')+'</button>':'')+'</div>'+(q?'<div class="row"><label>Face media</label><select id="uvAsset0514"><option value="">Выбери PNG…</option>'+mediaAssets().filter(a=>a.kind==='image').map(a=>'<option value="'+safe(a.id)+'">'+safe(a.name)+'</option>').join('')+'</select><button id="uvAssign0514">Assign Face</button><button id="uvCompose0514" class="primary">Apply UV Atlas</button></div><p class="note">Назначь PNG каждой грани. Apply UV Atlas собирает один PNG; существующие клипы Timeline не меняются. Видео на отдельных гранях пока не поддерживается.</p>':'<p class="note">OBJ: просмотр UV и экспорт маски/шаблона. Назначение по отдельным произвольным полигонам пока не поддерживается.</p>')+'<p id="uvStatus0514" class="note"></p>',null,'Закрыть');
+  const cv=$('#uvCanvas0514'),mv=$('#uvModel0514'),st=$('#uvStatus0514'),dialog=$('#modal');
+  const ratio=Math.min(1,540/W,540/H);cv.width=Math.max(1,Math.round(W*ratio));cv.height=Math.max(1,Math.round(H*ratio));
+  function valid(){return project===owner&&owner.objects.includes(o)&&dialog.open&&cv.isConnected}
+  const run=fn=>async()=>{if(!valid()||state.busy)return;state.busy=true;const rev=revision;try{await fn(()=>{if(!valid()||revision!==rev)throw Error('Проект изменился')})}catch(e){if(valid())st.textContent=e.message||String(e);say(e.message||String(e),'warn')}finally{state.busy=false}};
+  function faceText(){if(valid())$('#uvFace0514').textContent=q?uvNames0514[state.active]+(state.images.has(state.active)?' · PNG assigned':''):'Face '+(state.active+1)}
+  function paintAtlas(g,w,h,base){
+   g.fillStyle='#111822';g.fillRect(0,0,w,h);if(base)g.drawImage(base,0,0,w,h);
+   if(q)for(const [i,im] of state.images){const [x,y,r]=q.l.cells[i],cw=w/q.l.cols,ch=h/q.l.rows;g.save();g.translate((x+.5)*cw,(y+.5)*ch);if(r)g.rotate(Math.PI);g.drawImage(im,-cw/2,-ch/2,cw,ch);g.restore()}
+  }
+  function paint(){
+   if(!valid())return;const g=cv.getContext('2d'),base=objectMedia(o,true);paintAtlas(g,cv.width,cv.height,base);
+   const tex=mediaCanvas(cv.width,cv.height);tex.getContext('2d').drawImage(cv,0,0);uvOverlay0514(g,o,cv.width,cv.height,state.active);
+   const c=mv.getContext('2d');c.fillStyle='#111822';c.fillRect(0,0,mv.width,mv.height);state.hit=[];
+   if(polys.length>2000){c.fillStyle='#c1cbd2';c.fillText('3D preview: use Stage for large OBJ',12,24);faceText();return}
+   const bounds=[0,1,2].map(i=>{let lo=Infinity,hi=-Infinity;for(const v of o.vertices){lo=Math.min(lo,v[i]);hi=Math.max(hi,v[i])}return [lo,hi]}),center=bounds.map(v=>(v[0]+v[1])/2),extent=Math.hypot(...bounds.map(v=>v[1]-v[0]))||1,k=330/extent;
+   function view(v){let [x,y,z]=v.map((a,i)=>a-center[i]),a=x*Math.cos(state.yaw)-z*Math.sin(state.yaw),b=x*Math.sin(state.yaw)+z*Math.cos(state.yaw),t=y*Math.cos(state.pitch)-b*Math.sin(state.pitch),d=y*Math.sin(state.pitch)+b*Math.cos(state.pitch);return [240+k*a,210-k*t,d]}
+   const faces=o.faces.map((f,i)=>({i,f,v:f.map(p=>view(o.vertices[p[0]]))})).sort((a,b)=>a.v.reduce((s,p)=>s+p[2],0)/a.v.length-b.v.reduce((s,p)=>s+p[2],0)/b.v.length);
+   for(const f of faces){const p=f.v.map(v=>v.slice(0,2)),uv=f.f.map(v=>o.uvs[v[1]]);if(uv.some(v=>!v))continue;uvPath0514(c,p);c.fillStyle='#334352';c.fill();const src=uv.map(v=>[v[0]*tex.width,(1-v[1])*tex.height]);for(let j=1;j+1<p.length;j++)mediaTriangle(c,tex,[p[0],p[j],p[j+1]],[src[0],src[j],src[j+1]]);uvPath0514(c,p);c.lineWidth=f.i===state.active?3:1;c.strokeStyle=f.i===state.active?'#ffe08a':'#aabbcc';c.stroke();state.hit.push({i:f.i,p})}faceText()
+  }
+  function point(e,c){const b=c.getBoundingClientRect();return [(e.clientX-b.left)*c.width/b.width,(e.clientY-b.top)*c.height/b.height]}
+  cv.onclick=e=>{if(state.busy)return;const [x,y]=point(e,cv);const i=polys.findIndex(p=>uvContains0514(p,x/cv.width,y/cv.height));if(i>=0){state.active=i;paint()}};
+  mv.onpointerdown=e=>{if(state.busy||e.button!==0)return;state.drag={x:e.clientX,y:e.clientY,moved:false};mv.setPointerCapture(e.pointerId)};
+  mv.onpointermove=e=>{const d=state.drag;if(!d)return;const x=e.clientX-d.x,y=e.clientY-d.y;if(Math.abs(x)+Math.abs(y)>1)d.moved=true;d.x=e.clientX;d.y=e.clientY;state.yaw+=x*.012;state.pitch=Math.max(-1.5,Math.min(1.5,state.pitch+y*.012));paint()};
+  mv.onpointerup=e=>{const d=state.drag;state.drag=null;if(d&&!d.moved){const p=point(e,mv),f=[...state.hit].reverse().find(x=>uvContains0514(x.p,...p));if(f){state.active=f.i;paint()}}};mv.onpointercancel=()=>{state.drag=null};mv.onlostpointercapture=()=>{state.drag=null};
+  $('#uvExport0514').onclick=run(async check=>{if(W*H>32e6||Math.max(W,H)>8192)throw Error('UV PNG size limit');const c=mediaCanvas(W,H);uvOverlay0514(c.getContext('2d'),o,W,H);check();await download(o.name+'_UV_layout.png',c.toDataURL('image/png'),'image/png');st.textContent='UV template exported'});
+  $('#uvMask0514').onclick=run(async check=>{if(o.opacityMask022&&!confirm('Заменить существующую маску?'))return;const a=uvMask0514(o);uvLimit0514([a]);check();change(()=>{project.media=[...mediaAssets(),a];o.opacityMask022={id:a.id,mode:'white'}});mediaElement(a);mediaChanged();dialog.close();say('UV Mask назначена','good')});
+  if(q){
+   $('#uvTest0514').onclick=run(async check=>{if(!confirm('Назначить новую UV тестовую карту? Текущий Mapping будет заменён, Timeline не изменится.'))return;const a=uvTest0514(o),mask=q.mode==='cross'&&!o.opacityMask022?uvMask0514(o):null;check();uvApply0514(o,a,mask);dialog.close()});
+   $('#uvCopy0514').onclick=run(async check=>{if(!confirm('Создать отдельную модель с другим UV? Исходник, проекторы и Timeline не меняются. Новая модель будет на том же месте.'))return;check();dialog.close();uvCopy0514(o,q.mode==='cross'?'atlas':'cross')});
+   $('#uvAssign0514').onclick=run(async check=>{const a=mediaAsset($('#uvAsset0514').value),i=state.active;if(!a||a.kind!=='image')throw Error('Выбери PNG из Media Library');const im=await imageData(a.data);check();state.images.set(i,im);paint();st.textContent='Назначено '+state.images.size+' / 6 · Apply UV Atlas для сохранения'});
+   $('#uvCompose0514').onclick=run(async check=>{if(!state.images.size)throw Error('Назначь хотя бы одну грань');if(!confirm('Собрать один новый PNG из выбранных граней? Текущий Mapping будет заменён. Timeline не изменится.'))return;cubeRaster0514(q.pw,q.ph,q.mode);const c=mediaCanvas(W,H);paintAtlas(c.getContext('2d'),W,H,objectMedia(o,true));const a=uvAsset0514(o,c,'UV_faces'),mask=q.mode==='cross'&&!o.opacityMask022?uvMask0514(o):null;check();uvApply0514(o,a,mask);dialog.close()});
+  }
+  paint();setTimeout(()=>{if(valid())paint()},300)
+ }
+ function installUV0514(){
+  const oldRender=renderMapping,oldPaint=mapPaint;
+  mapPaint=function(){oldPaint.apply(this,arguments);if(tab==='mapping'){const o=mapObject(),c=$('#mapCanvas_dst');if(o?.type==='model'&&o.mapped&&o.hasUV&&c&&$('#uvOverlay0514')?.checked)uvOverlay0514(c.getContext('2d'),o,c.width,c.height)}};
+  renderMapping=function(){oldRender.apply(this,arguments);if(tab!=='mapping')return;const o=mapObject(),bar=$('#mapping .mapbar');if(o?.type!=='model'||!o.mapped||!o.hasUV||!bar)return;const b=document.createElement('button');b.type='button';b.textContent='UV Studio';b.onclick=()=>uvStudio0514(o);bar.append(b);const label=document.createElement('label');label.innerHTML='<input id="uvOverlay0514" type="checkbox" checked> UV outline';bar.append(label);$('#uvOverlay0514').onchange=mapPaint;mapPaint()};
+  const oldInspector=renderInspector;renderInspector=function(){oldInspector.apply(this,arguments);const o=obj();if(o?.type!=='model'||!o.mapped||!o.hasUV)return;const box=document.createElement('div'),q=cubeInfo0514(o);box.innerHTML=block('UV Mapping · '+(q?q.mode.toUpperCase():'OBJ'),'<button id="openUV0514" class="wide">UV Studio…</button>');$('#inspector').prepend(box);$('#openUV0514').onclick=()=>uvStudio0514(o)};
+ }
+
  // Register quit hooks even when an optional UI extension fails.
   window.d3pbNativeCanQuit051=()=>!exitSaving0512&&!exitBlock0512();
   window.d3pbNativeSave051=async()=>{
@@ -1103,6 +1227,7 @@ function installProjectionView0510(){
    catch(e){say('Выход остановлен: '+(e.message||String(e)),'warn');console.warn('Quit checkpoint',e);return false}
   };
  try{installProjectionView0510()}catch(e){console.error('Projection preview initialization',e)}
+ try{installUV0514()}catch(e){console.error('UV studio initialization',e)}
  try{nativeMenu051()}catch(e){console.error('Native menu initialization',e)}
 
 })();

@@ -973,6 +973,60 @@ make=function(type,name,extra={}){const o=make058(type,name,extra);if(type==='pr
 const inspector058=renderInspector;
 renderInspector=function(){inspector058();const o=obj();if(o?.type!=='projector')return;const el=$('#inspector');if(!el)return;const d=document.createElement('div'),assigned=pjTargets058(o);d.innerHTML=block('Projection targets · '+VERSION,'<div class="note">'+(Array.isArray(o.targetIds058)?(assigned.map(t=>safe(t.name)).join(', ')||'Цель не назначена'):'Не задано: существующие связи Designer сохраняются')+'</div><button id="pjTargets058" class="wide">Назначить поверхности…</button>');el.prepend(d);$('#pjTargets058').onclick=()=>{const targets=project.objects.filter(x=>x.type!=='projector'&&mediaTarget(x));modal('Projector targets · '+o.name,'<p class="note">Выбери все поверхности этого проектора. Другие проекторы не меняются.</p>'+targets.map(t=>'<label style="display:block"><input type="checkbox" data-pj-target058="'+safe(t.id)+'" '+(assigned.some(x=>x.id===t.id)?'checked':'')+'> '+safe(t.name)+'</label>').join(''),()=>{const ids=$$('[data-pj-target058]:checked').map(e=>e.dataset.pjTarget058);if(!ids.length)throw Error('Выбери хотя бы одну поверхность');change(()=>{o.targetIds058=ids});say('Цели '+o.name+' сохранены','good')},'Apply')}};
 
+// D3PB0510_VIEW_BEGIN
+// Preview only. Explicit targets are never replaced with the scene selection.
+function projectionView0510(o){
+ const ids=Array.isArray(o.targetIds058)?o.targetIds058:[project.target],fps=[];
+ for(const id of new Set(ids)){
+  const t=project.objects.find(x=>x.id===id);
+  if(!t||!t.visible)continue;
+  const p=targetPlane(id);if(!p)continue;
+  const fp=footprints(o,p);
+  if(fp.length===4&&fp.every(v=>v.every(Number.isFinite)))fps.push(fp);
+ }
+ const d=Math.hypot(...sub(o.aim,o.pos));
+ const free=fps.length||!Number.isFinite(d)||d<1e-6?[]:projectorRays(o).map(ray=>add(o.pos,mul(ray,Math.min(d,10000))));
+ return {fps,free:free.length===4&&free.every(v=>v.every(Number.isFinite))?free:[]};
+}
+function installProjectionView0510(){
+ const oldDraw=draw,oldHeat=paintHeat,source=String(oldDraw);
+ if(source.includes('projectionView0591(o)')||source.includes('previewFootprints058V('))return 'local-patch';
+ if(!source.includes('paintHeat(pr)')||!source.includes('footprints(o,plane)')||!source.includes("$('#beams').checked")||!source.includes("$('#coverage').checked")){console.warn('D3PB 0.5.10: unsupported preview layout; kept existing drawing');return 'unsupported'}
+ let active=null;
+ paintHeat=function(pr){
+  oldHeat.apply(this,arguments);
+  if(!active)return;
+  ctx.save();
+  try{
+   for(const o of project.objects.filter(v=>v.type==='projector'&&v.visible)){
+    const pv=projectionView0510(o),p=pr(o.pos);
+    for(const fp of pv.fps){
+     const pp=fp.map(pr);
+     if(active.coverage)poly(pp,$('#heatMap').checked?null:o.color+'25',o.color+'a0',1);
+     if(active.beams)for(const corner of pp)line(p,corner,o.color+'50');
+    }
+    if(active.beams){
+     if(pv.free.length){const pp=pv.free.map(pr);for(const corner of pp)line(p,corner,o.color+'50');poly(pp,null,o.color+'50',.8)}
+     line(p,pr(o.aim),o.color+'a0',.8);
+    }
+   }
+  }finally{ctx.restore()}
+ };
+ draw=function(){
+  const beams=$('#beams'),coverage=$('#coverage');
+  if(active||tab!=='stage'||!CW||!CH||previewClean||!beams||!coverage||(!beams.checked&&!coverage.checked))return oldDraw.apply(this,arguments);
+  const state={beams:beams.checked,coverage:coverage.checked};active=state;
+  beams.checked=false;coverage.checked=false;
+  try{return oldDraw.apply(this,arguments)}
+  finally{beams.checked=state.beams;coverage.checked=state.coverage;active=null}
+ };
+ // Some older controls retained the original function as their change handler.
+ for(const el of $('input,select,button')){if(el.onchange===oldDraw)el.onchange=draw;if(el.onclick===oldDraw)el.onclick=draw}
+ return 'installed';
+}
+installProjectionView0510();
+// D3PB0510_VIEW_END
+
  nativeMenu051();
 
 })();

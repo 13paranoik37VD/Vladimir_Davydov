@@ -268,9 +268,41 @@ function open0310(prefill={}){
    if(binding?.uid){if(reserved057.has(binding.uid))throw Error('Two clips linked to the same Layer UID; no Timeline changes');reserved057.set(binding.uid,bindingKey)}
    bindings057.set(j,{bindingKey,binding});
   }
-  for(const j of prepared){if(!$('#result310')||!$('#modal').open)throw Error('Перенос остановлен пользователем');$('#progress310').textContent='Перенос '+j.n;
+
+  // 0511: read-only recovery scan before any Timeline layer writes.
+  const recovery0511=new Map(),blocked0511=new Set();
+  function payload0511(j){
    const {bindingKey,binding}=bindings057.get(j);
-   const payload={op:'timeline2',identity:v.identity,...j.q,trackUid,trackPath:targetTrack?.path||'',mediaPath:j.mp,layerName:j.n,updateExisting,syncTiming:$('#timing057').checked,start:j.c.start,duration:j.c.duration,layerUid:binding?.uid||'',baseline:binding,claimedUids:[...new Set([...claimed057,...Array.from(reserved057).filter(([id,k])=>k!==bindingKey).map(([id])=>id)])]};
+   return {op:'timeline2',identity:v.identity,...j.q,trackUid,trackPath:targetTrack?.path||'',mediaPath:j.mp,layerName:j.n,updateExisting,syncTiming:$('#timing057').checked,start:j.c.start,duration:j.c.duration,layerUid:binding?.uid||'',baseline:binding,claimedUids:[...new Set([...claimed057,...Array.from(reserved057).filter(([id,k])=>k!==bindingKey).map(([id])=>id)])]};
+  }
+  for(const j of prepared){
+   const {bindingKey,binding}=bindings057.get(j);if(!binding?.uid)continue;
+   assertOpen();const r=await send(p,{...payload0511(j),recoveryCheck:true});
+   if(r.status==='BINDING_OK')continue;
+   if(r.status==='RECOVERY_PREVIEW'){
+    if(r.recoveryExpected!=='create'){
+     if(!r.before?.uid||r.before.uid!==r.recoveryExpected||reserved057.has(r.before.uid)){
+      blocked0511.add(j);out({status:'LAYER_CONFLICT',operation:'timeline',layer:j.n,message:'Recovery UID already reserved'});continue
+     }
+     reserved057.set(r.before.uid,bindingKey)
+    }
+    recovery0511.set(j,r);out({...r,operation:'timeline',timeline:tl.name,track:destination,clipId:j.c.id,targetId:j.o.id});continue
+   }
+   blocked0511.add(j);out({...r,operation:'timeline',timeline:tl.name,track:destination,clipId:j.c.id,targetId:j.o.id});
+   if(['DESIGNER_ERROR','CONNECTION_ERROR','ERROR'].includes(r.status))throw Error('Recovery preflight stopped; no Timeline layer changes')
+  }
+  if(recovery0511.size){
+   const rows=[...recovery0511].map(([j,r])=>({name:j.n,clipId:j.c.id,targetId:j.o.id,binding:bindings057.get(j).binding,action:r.recoveryExpected,before:r.before}));
+   const lines=rows.slice(0,20).map(r=>r.name+' — '+(r.action==='create'?'создать отсутствующий слой':'восстановить связь UID'));
+   if(!confirm('Восстановить '+rows.length+' связей Timeline '+tl.name+'?\n'+lines.join('\n')+(rows.length>20?'\n… ещё '+(rows.length-20):'')+'\nСуществующие неоднозначные или изменённые слои не перезаписываются.')){
+    for(const j of recovery0511.keys()){blocked0511.add(j);out({status:'SKIPPED',operation:'timeline',layer:j.n,message:'Recovery declined'})}
+   }else{
+    const backup=await saveReportDisk('Timeline_recovery_before_0511',{identity:v.identity,track:destination,changes:rows});out({status:'BACKUP_SAVED',operation:'timelineRecovery',path:backup.path,count:rows.length})
+   }
+  }
+  for(const j of prepared){if(blocked0511.has(j))continue;if(!$('#result310')||!$('#modal').open)throw Error('Перенос остановлен пользователем');$('#progress310').textContent='Перенос '+j.n;
+   const {bindingKey,binding}=bindings057.get(j);
+   const payload=payload0511(j);if(recovery0511.has(j))payload.recoveryExpected=recovery0511.get(j).recoveryExpected;
    let result=await send(p,payload);
    if(result.status==='TIMING_PREVIEW'){
     out({...result,operation:'timeline',timeline:tl.name,track:destination});
@@ -401,7 +433,7 @@ function open0310(prefill={}){
  async function buildFeeds050(p,v){
   assertOpen();const plan=feedPlan050();out({operation:'feedPlan',status:'PLANNED',...plan});
   if(!$('#feeds050').checked){out({operation:'physicalFeed',status:'NOT_REQUESTED',message:'Feed layout выключен'});return}
-  const mode=$('#feedMode058').value;if(mode==='plan'){out({operation:'physicalFeed',status:'PLAN_ONLY',message:'Только расчёт. Feed Scene не изменён'});return}
+  const mode=$('#feedMode058').value;if(mode==='plan'){out({operation:'physicalFeed',status:'PLAN_ONLY',issues:plan.problems.length,message:'Только расчёт. Feed Scene не изменён'+(plan.problems.length?'; не размещено / ошибки: '+plan.problems.map(x=>x.name+': '+x.reason).join('; '):'')});return}
   if(plan.problems.length||plan.tiles.length>256||!plan.tiles.length){out({operation:'physicalFeed',status:'SKIPPED',message:'Неполная раскладка; исправь Feed workspace. Ничего не применено.'});return}
   const inv=await send(p,{op:'inventory058',identity:v.identity});out({operation:'feedInventory',...inv});if(inv.status!=='OK'||!sameIdentity(inv.identity,v.identity))throw Error('Feed inventory unavailable');
   let groups=[];
@@ -540,7 +572,7 @@ function open0310(prefill={}){
   let projectorBaseline=null;
   if(doStage){
    await auditProjectors057P(p,v,stage,'beforeStage',null,false);
-   v=await buildStage(p,v,stage);if(!v)return;
+   v=await buildStage(p,v,stage);if(!v){const entries=log.slice(from);out({status:'BUILD_PARTIAL',mode,resumeRequired:true,stage:entries.filter(x=>x.operation==='stage'&&['CREATED','UPDATED','EXISTING'].includes(x.status)).length,stageExpected:stage.objects.length,mappings:0,clips:0,message:'OBJ отправлены. Сохрани и переоткрой тот же проект Designer, затем повтори Build / Sync. Mapping, Timeline и Feeds ещё не выполнялись.'});return}
    projectorBaseline=await auditProjectors057P(p,v,stage,'afterStage');
   }
   const audit057P=async phase=>{if(doStage){v=await checkedProbe(p,identity);await auditProjectors057P(p,v,stage,phase,projectorBaseline)}};
@@ -562,7 +594,7 @@ function open0310(prefill={}){
   }
   await audit057P('final');
   const entries=log.slice(from),fail=entries.some(x=>['SKIPPED','ERROR','DESIGNER_ERROR','STAGE_ERROR','MEDIA_NOT_READY','TIMING_CONFLICT','LAYER_CONFLICT','NAME_EXISTS','WAIT_REOPEN','DEFERRED','EMPTY','TRACK_PARTIAL','CALIBRATION_RESTORED','CALIBRATION_ROLLBACK_FAILED','CONNECTION_ERROR','TIMELINE_RESTORED','TIMELINE_ROLLBACK_FAILED','FEED_PARTIAL'].includes(x.status)||x.issues>0);
-  out({status:fail||issues?'BUILD_PARTIAL':'BUILD_FINISHED',mode,feedStatus:entries.filter(x=>x.operation==='physicalFeed').slice(-1)[0]?.status||'NOT_REQUESTED',stage:entries.filter(x=>x.operation==='stage'&&['CREATED','UPDATED','EXISTING'].includes(x.status)).length,mappings:entries.filter(x=>x.operation==='mapping'&&['CREATED','EXISTING'].includes(x.status)).length,clips:entries.filter(x=>x.layer&&['CREATED','UPDATED','EXISTING'].includes(x.status)).length,tracks:entries.filter(x=>x.status==='TRACK_TARGET').map(x=>({timeline:x.timeline,track:x.track,active:x.active})),message:(fail||issues?'Есть незавершённые операции; см. Save report':'Перенос завершён')+(entries.some(x=>x.status==='TRACK_TARGET'&&!x.active)?'; открой указанный в отчёте Track в Designer':'; проверь изображение в открытом Track Designer')});
+  out({status:fail||issues?'BUILD_PARTIAL':'BUILD_FINISHED',mode,feedStatus:entries.filter(x=>x.operation==='physicalFeed').slice(-1)[0]?.status||'NOT_REQUESTED',stage:entries.filter(x=>x.operation==='stage'&&['CREATED','UPDATED','EXISTING'].includes(x.status)).length,mappings:entries.filter(x=>x.operation==='mapping'&&['CREATED','EXISTING'].includes(x.status)).length,clips:entries.filter(x=>x.layer&&['CREATED','UPDATED','EXISTING'].includes(x.status)).length,tracks:entries.filter(x=>x.status==='TRACK_TARGET').map(x=>({timeline:x.timeline,track:x.track,active:x.active})),message:(fail||issues?'Есть незавершённые операции; см. Save report':'Выбранные операции завершены')+(entries.some(x=>x.operation==='physicalFeed'&&x.status==='PLAN_ONLY')?'; Feeds только рассчитаны, не применены':'')+(entries.some(x=>x.status==='TRACK_TARGET'&&!x.active)?'; открой указанный в отчёте Track в Designer':'; проверь изображение в открытом Track Designer')});
  });
 
  $('#timeline310').onclick=()=>{if(busy)return;$('#mode057').value='timeline';saveMode058();$('#all312').click()};

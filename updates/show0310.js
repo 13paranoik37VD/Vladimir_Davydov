@@ -292,7 +292,7 @@ function open0310(prefill={}){
   for(const r of q.regions){r.mask=await upload(p,v,await maskBlob(o,r),'DxTexture','.png')}
   return q
  }
- function localTarget(v,o){const matches=v.stage.filter(x=>x.kind!=='projector'&&key(x.name)===key(o.name));if(matches.length!==1)throw Error('Missing or ambiguous Stage target '+o.name);if(!matches[0].resolution||matches[0].resolution.some((x,i)=>Math.abs(x-resolution(o)[i])>.001))throw Error('Screen resolution differs '+o.name)}
+ function localTarget(v,o){checkStageType0517(o,v.stage);const matches=v.stage.filter(x=>x.kind!=='projector'&&key(x.name)===key(o.name));if(matches.length!==1)throw Error('Missing or ambiguous Stage target '+o.name);if(!matches[0].resolution||matches[0].resolution.some((x,i)=>Math.abs(x-resolution(o)[i])>.001))throw Error('Screen resolution differs '+o.name)}
  $('#advanced312').disabled=!advancedBuild;$('#advanced312').onclick=()=>{if(busy||restartRequired||!advancedBuild)return;$('#modal').close();advancedBuild.call(mainBuild)};
  $('#probe310').onclick=guard(async()=>{const p=params();await ready(p);out(remote.v)});
  $('#topology050').onclick=guard(async()=>{const r=await send(params(),{op:'topology050'});out(r);$('#log050').open=true;const x=r.session||{};$('#status310').textContent=(x.isRunningSolo?'Solo':'Session · read-only')+' · Director: '+(x.director?.hostname||x.director?.name||'—')+' · Actors: '+(x.actors||[]).length+' · Understudies: '+(x.understudies||[]).length});
@@ -373,13 +373,13 @@ function open0310(prefill={}){
   const raw=project.objects.filter(o=>o.visible),names=new Set(),meshes=[],native=[],unsupported=[];
   if(!project.projectId300)throw Error('Сначала сохрани проект');
   const complex=o=>['ring','curve','mask'].includes(o.type)||o.type==='model'&&o.mapped;
-  const kind=o=>complex(o)||o.type==='led'?'led':o.type==='surface'?'surface':o.type==='projector'?'projector':null;
+  const kind=stageKind0517;
   const target=raw.find(o=>o.id===project.target),targetKind=target&&kind(target);
   const fields=['id','name','type','cols','rows','cabW','cabH','pxW','pxH','arc','width','height','geometry','maskRects','mapped','hasUV','vertices','uvs','faces','scale','pos','rot'];
   for(const o of raw){const n=key(o.name);if(!n||names.has(n))throw Error('Повторяющееся имя Stage: '+o.name);names.add(n);const k=kind(o);
    if(!k){unsupported.push({name:o.name,type:o.type});continue}
    const expected=resolution(o).slice();
-   if(complex(o)){meshes.push({name:o.name,kind:k,expected,body:{...Object.fromEntries(fields.filter(x=>o[x]!==undefined).map(x=>[x,clone(o[x])])),...(cubeInfo0514(o)&&['mirror','normal'].includes(o.uvExport0515)?{uvExport0515:o.uvExport0515}:{})}});continue}
+   if(complex(o)){meshes.push({name:o.name,kind:k,expected,body:{...Object.fromEntries(fields.filter(x=>o[x]!==undefined).map(x=>[x,clone(o[x])])),...(cubeInfo0514(o)&&['mirror','normal'].includes(o.uvExport0515)?{uvExport0515:o.uvExport0515}:{}),meshRole0517:k}});continue}
    const q={id:o.id,name:o.name,kind:k,pos:o.pos.slice(),rot:o.rot.slice(),resolution:expected};
    if(k==='projector'){q.aim=o.aim.slice();q.throw=o.throw;q.shift=[o.shiftX||0,o.shiftY||0];q.roll=o.roll||0;const t=pjTargets058(o)[0],k=t&&kind(t);if(t?.visible&&['led','surface'].includes(k)){q.target=t.id;q.targetKind=k;q.targetName=t.name}}
    else q.size=dimensions(o).map(v=>v*o.scale);
@@ -432,13 +432,14 @@ function open0310(prefill={}){
   if(!o||o.type!=='projector')throw Error('Projector missing in local project: '+j.name);
   const ts=pjTargets058(o);
   if(Array.isArray(o.targetIds058)&&(ts.length!==o.targetIds058.length||ts.some(t=>!t.visible)))throw Error('Projector target hidden or missing: '+j.name);
-  const targets=ts.map(t=>{const a=v.stage.filter(r=>r.kind!=='projector'&&key(r.name)===key(t.name));if(a.length!==1||!a[0].path)throw Error('Target missing or ambiguous: '+t.name);return a[0].path});
+  const targets=ts.map(t=>{const a=v.stage.filter(r=>r.kind!=='projector'&&key(r.name)===key(t.name));if(a.length!==1||!a[0].path)throw Error('Target missing or ambiguous: '+t.name);if(a[0].kind!=='surface'||!a[0].path.toLowerCase().startsWith('objects/screen2/'))throw Error('Target requires Screen2: '+t.name);return a[0].path});
   const q=j.body;
   return {op:'projectorCreate0516',identity:v.identity,projectId:plan.projectId,objectId:q.id,name:j.name,pos:q.pos,aim:q.aim,throw:q.throw,shift:q.shift,roll:q.roll,resolution:q.resolution,targets}
  }
  async function buildStage(p,v,plan){
   const identity=v.identity.slice(),pending=[];
-  for(const j of plan.objects)stageMatch(v,j);
+  for(const j of plan.objects){const o=project.objects.find(x=>x.id===j.body.id);if(o)try{checkStageType0517(o,v.stage)}catch(e){out({operation:'stage',status:'TYPE_CONFLICT',name:j.name,expected:j.kind,message:e.message});throw e}stageMatch(v,j)}
+  for(const j of plan.objects.filter(j=>j.kind==='projector'&&(!stageMatch(v,j)||$('#pjSync058').checked))){const o=project.objects.find(x=>x.id===j.body.id);const bad=pjTargets058(o).filter(t=>!projectionSurface0517(t));if(bad.length){out({operation:'stage',status:'INVALID_PROJECTOR_TARGET_TYPE',name:j.name,targets:bad.map(t=>t.name)});throw Error(j.name+' → '+bad.map(t=>t.name).join(', ')+': проектору нужна проекционная поверхность Screen2, не LED')}}
   for(const j of plan.objects){
    assertOpen();const exists=stageMatch(v,j);if(exists&&(!j.mesh||!$('#repair054').checked)){out({operation:'stage',status:'EXISTING',name:j.name,kind:j.kind,meshAudit:j.mesh?'disabled':undefined});continue}
    if(j.kind==='projector'&&pending.length){out({operation:'stage',status:'DEFERRED',name:j.name,message:'Сначала зарегистрируй OBJ'});continue}
@@ -520,7 +521,7 @@ function open0310(prefill={}){
   for(const o of project.objects.filter(x=>x.type==='projector'&&x.visible)){
    if(!Array.isArray(o.targetIds058))continue;const targets=pjTargets058(o);if(!targets.length||targets.length!==o.targetIds058.length||targets.some(t=>!t.visible)){out({operation:'projectorTargets',status:'SKIPPED',projector:o.name,message:'Цели удалены или скрыты; проверь Inspector'});continue}
    const a=inv.projectors.filter(r=>key(r.name)===key(o.name)&&!r.error);if(a.length!==1)throw Error('Projector missing/ambiguous '+o.name);
-   const r=a[0],paths=targets.map(t=>{const s=v.stage.filter(x=>x.kind!=='projector'&&key(x.name)===key(t.name));if(s.length!==1)throw Error('Screen missing/ambiguous '+t.name);return s[0].path||('objects/'+(s[0].kind==='surface'?'screen2':'ledscreen')+'/'+t.name.toLowerCase()+'.apx')});
+   const r=a[0],paths=targets.map(t=>{const s=v.stage.filter(x=>x.kind!=='projector'&&key(x.name)===key(t.name));if(s.length!==1)throw Error('Screen missing/ambiguous '+t.name);if(s[0].kind!=='surface'||!s[0].path?.toLowerCase().startsWith('objects/screen2/'))throw Error('Target requires Screen2: '+t.name);return s[0].path});
    if(JSON.stringify(r.screens.map(x=>x.toLowerCase()).sort())===JSON.stringify(paths.map(x=>x.toLowerCase()).sort())){out({operation:'projectorTargets',status:'EXISTING',projector:o.name,screens:r.screens});continue}
    jobs.push({o,r,paths});
   }
@@ -1014,7 +1015,7 @@ updateButton.type='button';updateButton.textContent='GitHub Updates';updateButto
  function uvCopy0514(o,mode){
   const q=cubeInfo0514(o);if(!q||mode===q.mode)throw Error('Выбери другую развёртку');
   const [W,H]=cubeRaster0514(q.pw,q.ph,mode);if(project.objects.length>=1500)throw Error('Лимит объектов');
-  const n=uniqueSurface054('CUBE_'+mode.toUpperCase()),p=make('model',n,{...cubeUV0514(...q.dims,mode),mapped:true,pxW:W,pxH:H,pos:o.pos.slice(),rot:o.rot.slice(),scale:o.scale,color:o.color});
+  const n=uniqueSurface054('CUBE_'+mode.toUpperCase()),p=make('model',n,{...cubeUV0514(...q.dims,mode),mapped:true,pxW:W,pxH:H,exportRole0517:modelRole0517(o),pos:o.pos.slice(),rot:o.rot.slice(),scale:o.scale,color:o.color});
   const mask=mode==='cross'?uvMask0514(p):null;if(mask)uvLimit0514([mask]);
   change(()=>{if(mask){project.media=[...mediaAssets(),mask];p.opacityMask022={id:mask.id,mode:'white'}}project.objects.push(p);selected=p.id});
   if(mask)mediaElement(mask);say('Создана отдельная модель '+n+'; исходник и Timeline сохранены','good');switchTab('stage')
@@ -1044,7 +1045,7 @@ updateButton.type='button';updateButton.textContent='GitHub Updates';updateButto
     const group={id:uid(),name:n},parts=specs.map(q=>make('surface',q.name,{...q,group:{...group}}));
     change(()=>{project.objects.push(...parts);selected=project.target=parts[0].id});switchTab('stage');fit();say('Создан '+n+' · 6 Surface','good')
    }else{
-    const [W,H]=cubeRaster0514(pw,ph,mode),o=make('model',n,{...cubeUV0514(w,h,d,mode),mapped:true,pxW:W,pxH:H,pos:[0,h/2,0]});
+    const [W,H]=cubeRaster0514(pw,ph,mode),o=make('model',n,{...cubeUV0514(w,h,d,mode),mapped:true,pxW:W,pxH:H,pos:[0,h/2,0],exportRole0517:'surface'});
     const mask=mode==='cross'?uvMask0514(o):null;if(mask)uvLimit0514([mask]);
     change(()=>{if(mask){project.media=[...mediaAssets(),mask];o.opacityMask022={id:mask.id,mode:'white'}}project.objects.push(o);selected=o.id});
     if(mask)mediaElement(mask);switchTab('stage');fit();say('Создан '+o.name+' · '+o.pxW+'×'+o.pxH,'good')
@@ -1071,12 +1072,12 @@ updateButton.type='button';updateButton.textContent='GitHub Updates';updateButto
     const geo=parseOBJ(await f.text());if(project!==owner)return;
     const fallback=uniqueSurface054('OBJ'),raw=f.name.replace(/\.obj$/i,'').replace(/[^A-Za-z0-9_. -]/g,'_').replace(/^[^A-Za-z0-9]+|[. ]+$/g,'').slice(0,55).replace(/[. ]+$/g,'');
     let suggested=raw||fallback;try{validSurfaceName054(suggested)}catch{suggested=fallback}
-    modal('Surface · Import OBJ','<p>'+safe(f.name)+' · '+geo.vertices.length+' вершин / '+geo.faces.length+' граней</p><div class="formgrid"><div><label>Имя</label><input id="objName054" value="'+safe(suggested)+'"></div><div><label>Единицы модели</label><select id="modelUnits054"><option value="1">Метры</option><option value="0.01">Сантиметры</option><option value="0.001">Миллиметры</option></select></div><div><label>Исходная ось Up</label><select id="modelUp054"><option value="y">Y вверх</option><option value="z">Z вверх</option></select></div><div><label>Ширина полотна · px</label><input id="objPW054" type="number" min="1" max="32768" step="1" value="1920"></div><div><label>Высота полотна · px</label><input id="objPH054" type="number" min="1" max="32768" step="1" value="1080"></div></div><label><input id="objMapped054" type="checkbox" '+(geo.hasUV?'checked':'disabled')+'> Использовать как экран с UV / Mapping</label><p class="note">'+(geo.hasUV?'UV сохраняются.':'UV отсутствуют или неполные: импорт как геометрия для предпросмотра, без переноса в Designer.')+' MTL и текстуры не импортируются.</p>',()=>{
+    modal('Surface · Import OBJ','<p>'+safe(f.name)+' · '+geo.vertices.length+' вершин / '+geo.faces.length+' граней</p><div class="formgrid"><div><label>Имя</label><input id="objName054" value="'+safe(suggested)+'"></div><div><label>Единицы модели</label><select id="modelUnits054"><option value="1">Метры</option><option value="0.01">Сантиметры</option><option value="0.001">Миллиметры</option></select></div><div><label>Исходная ось Up</label><select id="modelUp054"><option value="y">Y вверх</option><option value="z">Z вверх</option></select></div><div><label>Ширина полотна · px</label><input id="objPW054" type="number" min="1" max="32768" step="1" value="1920"></div><div><label>Высота полотна · px</label><input id="objPH054" type="number" min="1" max="32768" step="1" value="1080"></div></div><div class="field"><label>Назначение модели</label><select id="objRole0517">'+(geo.hasUV?'<option value="surface">Проекционная поверхность · Screen2</option><option value="led">LED-экран · LedScreen</option>':'')+'<option value="decoration">Декорация · только локальный предпросмотр</option></select></div><p class="note">'+(geo.hasUV?'UV сохраняются.':'UV отсутствуют или неполные: импорт как геометрия для предпросмотра, без переноса в Designer.')+' MTL и текстуры не импортируются.</p>',()=>{
      if(project!==owner)throw Error('Проект изменился');
      if(project.objects.length>=1500)throw Error('Лимит объектов');
-     const n=validSurfaceName054($('#objName054').value.trim()),scale=Number($('#modelUnits054').value),rot=$('#modelUp054').value==='z'?[-90,0,0]:[0,0,0],mapped=geo.hasUV&&$('#objMapped054').checked,pw=Number($('#objPW054').value),ph=Number($('#objPH054').value);
+     const n=validSurfaceName054($('#objName054').value.trim()),scale=Number($('#modelUnits054').value),rot=$('#modelUp054').value==='z'?[-90,0,0]:[0,0,0],role=$('#objRole0517').value,mapped=geo.hasUV&&role!=='decoration',pw=Number($('#objPW054').value),ph=Number($('#objPH054').value);
      if(mapped&&(![pw,ph].every(v=>Number.isSafeInteger(v)&&v>0&&v<=32768)||pw*ph>32e6))throw Error('Проверь разрешение (максимум 32 Мп)');
-     const o=make('model',n,{...geo,scale,rot,...(mapped?{mapped:true,pxW:pw,pxH:ph}:{})});
+     const o=make('model',n,{...geo,scale,rot,...(mapped?{mapped:true,pxW:pw,pxH:ph,exportRole0517:role}:{})});
      change(()=>{project.objects.push(o);selected=o.id});switchTab('stage');fit();say('OBJ импортирован: '+n,'good')
     },'Import OBJ')
    }catch(err){say(err.message||String(err),'bad');alert(err.message||String(err))}
@@ -1136,9 +1137,9 @@ function pjTargets058(o,p=project){return Array.isArray(o.targetIds058)?o.target
 const load058=loadProject;
 loadProject=function(raw){const p=JSON.parse(raw),r=load058(raw);for(const o of r.objects){if(o.type!=='projector')continue;const old=p.objects.find(x=>x.id===o.id);delete o.targetIds058;if(Array.isArray(old?.targetIds058))o.targetIds058=[...new Set(old.targetIds058.filter(id=>typeof id==='string'&&id.length<=120))].slice(0,100)}return r};
 const make058=make;
-make=function(type,name,extra={}){const o=make058(type,name,extra);if(type==='projector'&&!Array.isArray(o.targetIds058)){const t=project?.objects?.find(x=>x.id===project.target&&x.type!=='projector'&&mediaTarget(x));if(t)o.targetIds058=[t.id]}return o};
+make=function(type,name,extra={}){const o=make058(type,name,extra);if(type==='projector'&&!Array.isArray(o.targetIds058)){const t=project?.objects?.find(x=>x.id===project.target&&projectionSurface0517(x));if(t)o.targetIds058=[t.id]}return o};
 const inspector058=renderInspector;
-renderInspector=function(){inspector058();const o=obj();if(o?.type!=='projector')return;const el=$('#inspector');if(!el)return;const d=document.createElement('div'),assigned=pjTargets058(o);d.innerHTML=block('Projection targets · '+VERSION,'<div class="note">'+(Array.isArray(o.targetIds058)?(assigned.map(t=>safe(t.name)).join(', ')||'Цель не назначена'):'Не задано: существующие связи Designer сохраняются')+'</div><button id="pjTargets058" class="wide">Назначить поверхности…</button>');el.prepend(d);$('#pjTargets058').onclick=()=>{const targets=project.objects.filter(x=>x.type!=='projector'&&mediaTarget(x));modal('Projector targets · '+o.name,'<p class="note">Выбери все поверхности этого проектора. Другие проекторы не меняются.</p>'+targets.map(t=>'<label style="display:block"><input type="checkbox" data-pj-target058="'+safe(t.id)+'" '+(assigned.some(x=>x.id===t.id)?'checked':'')+'> '+safe(t.name)+'</label>').join(''),()=>{const ids=$$('[data-pj-target058]:checked').map(e=>e.dataset.pjTarget058);if(!ids.length)throw Error('Выбери хотя бы одну поверхность');change(()=>{o.targetIds058=ids});say('Цели '+o.name+' сохранены','good')},'Apply')}};
+renderInspector=function(){inspector058();const o=obj();if(o?.type!=='projector')return;const el=$('#inspector');if(!el)return;const d=document.createElement('div'),assigned=pjTargets058(o);d.innerHTML=block('Projection targets · '+VERSION,'<div class="note">'+(Array.isArray(o.targetIds058)?(assigned.map(t=>safe(t.name)).join(', ')||'Цель не назначена'):'Не задано: существующие связи Designer сохраняются')+'</div><button id="pjTargets058" class="wide">Назначить поверхности…</button>');el.prepend(d);$('#pjTargets058').onclick=()=>{const targets=project.objects.filter(projectionSurface0517);modal('Projector targets · '+o.name,'<p class="note">Выбери все поверхности этого проектора. Другие проекторы не меняются.</p>'+targets.map(t=>'<label style="display:block"><input type="checkbox" data-pj-target058="'+safe(t.id)+'" '+(assigned.some(x=>x.id===t.id)?'checked':'')+'> '+safe(t.name)+'</label>').join(''),()=>{const ids=$$('[data-pj-target058]:checked').map(e=>e.dataset.pjTarget058);if(!ids.length)throw Error('Выбери хотя бы одну поверхность');change(()=>{o.targetIds058=ids});say('Цели '+o.name+' сохранены','good')},'Apply')}};
 
 // D3PB0510_VIEW_BEGIN
 // Preview only. Explicit targets are never replaced with the scene selection.
@@ -1199,7 +1200,7 @@ function installProjectionView0510(){
   const owner=project,q=cubeInfo0514(o),polys=uvFacePolys0514(o),[W,H]=resolution(o);
   if(!W||!H||!polys.length||polys.length>40000)throw Error('UV layout unavailable');
   const state={active:0,yaw:.7,pitch:.4,images:new Map(),hit:[],drag:null};
-  modal('UV Mapping Studio · '+o.name,'<p class="note">'+(q?q.mode.toUpperCase()+' · 6 граней':polys.length+' UV полигонов OBJ')+' · '+W+' × '+H+' px. Одна модель / один UV atlas.</p><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><section><b>UV Layout</b><canvas id="uvCanvas0514" style="display:block;width:100%;height:auto;background:#111822;cursor:crosshair"></canvas></section><section><b>3D Preview · drag to orbit</b><canvas id="uvModel0514" width="480" height="420" style="display:block;width:100%;background:#111822;cursor:grab"></canvas></section></div><div class="row"><span id="uvFace0514"></span><button id="uvProjector0515">Проектор на грань…</button><button id="uvExport0514">Export UV PNG</button><button id="uvMask0514">Generate UV Mask</button>'+(q?'<button id="uvTest0514">Generate UV Test</button><button id="uvCopy0514">Copy as '+(q.mode==='cross'?'Atlas':'Cross')+'</button>':'')+'</div>'+(q?'<div class="row"><label>Face media</label><select id="uvAsset0514"><option value="">Выбери PNG…</option>'+mediaAssets().filter(a=>a.kind==='image').map(a=>'<option value="'+safe(a.id)+'">'+safe(a.name)+'</option>').join('')+'</select><button id="uvAssign0514">Assign Face</button><button id="uvCompose0514" class="primary">Apply UV Atlas</button></div><p class="note">Назначь PNG каждой грани. Apply UV Atlas собирает один PNG; существующие клипы Timeline не меняются. Видео на отдельных гранях пока не поддерживается.</p>':'<p class="note">OBJ: просмотр UV и экспорт маски/шаблона. Назначение по отдельным произвольным полигонам пока не поддерживается.</p>')+'<p id="uvStatus0514" class="note"></p>',null,'Закрыть');
+  modal('UV Mapping Studio · '+o.name,'<p class="note">'+(q?q.mode.toUpperCase()+' · 6 граней':polys.length+' UV полигонов OBJ')+' · '+W+' × '+H+' px. Одна модель / один UV atlas.</p><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><section><b>UV Layout</b><canvas id="uvCanvas0514" style="display:block;width:100%;height:auto;background:#111822;cursor:crosshair"></canvas></section><section><b>3D Preview · drag to orbit</b><canvas id="uvModel0514" width="480" height="420" style="display:block;width:100%;background:#111822;cursor:grab"></canvas></section></div><div class="row"><span id="uvFace0514"></span>'+(projectionSurface0517(o)?'<button id="uvProjector0515">Проектор на грань…</button>':'')+'<button id="uvExport0514">Export UV PNG</button><button id="uvMask0514">Generate UV Mask</button>'+(q?'<button id="uvTest0514">Generate UV Test</button><button id="uvCopy0514">Copy as '+(q.mode==='cross'?'Atlas':'Cross')+'</button>':'')+'</div>'+(q?'<div class="row"><label>Face media</label><select id="uvAsset0514"><option value="">Выбери PNG…</option>'+mediaAssets().filter(a=>a.kind==='image').map(a=>'<option value="'+safe(a.id)+'">'+safe(a.name)+'</option>').join('')+'</select><button id="uvAssign0514">Assign Face</button><button id="uvCompose0514" class="primary">Apply UV Atlas</button></div><p class="note">Назначь PNG каждой грани. Apply UV Atlas собирает один PNG; существующие клипы Timeline не меняются. Видео на отдельных гранях пока не поддерживается.</p>':'<p class="note">OBJ: просмотр UV и экспорт маски/шаблона. Назначение по отдельным произвольным полигонам пока не поддерживается.</p>')+'<p id="uvStatus0514" class="note"></p>',null,'Закрыть');
   const cv=$('#uvCanvas0514'),mv=$('#uvModel0514'),st=$('#uvStatus0514'),dialog=$('#modal');
   const ratio=Math.min(1,540/W,540/H);cv.width=Math.max(1,Math.round(W*ratio));cv.height=Math.max(1,Math.round(H*ratio));
   function valid(){return project===owner&&owner.objects.includes(o)&&dialog.open&&cv.isConnected}
@@ -1224,7 +1225,7 @@ function installProjectionView0510(){
   mv.onpointerdown=e=>{if(state.busy||e.button!==0)return;state.drag={x:e.clientX,y:e.clientY,moved:false};mv.setPointerCapture(e.pointerId)};
   mv.onpointermove=e=>{const d=state.drag;if(!d)return;const x=e.clientX-d.x,y=e.clientY-d.y;if(Math.abs(x)+Math.abs(y)>1)d.moved=true;d.x=e.clientX;d.y=e.clientY;state.yaw+=x*.012;state.pitch=Math.max(-1.5,Math.min(1.5,state.pitch+y*.012));paint()};
   mv.onpointerup=e=>{const d=state.drag;state.drag=null;if(d&&!d.moved){const p=point(e,mv),f=[...state.hit].reverse().find(x=>uvContains0514(x.p,...p));if(f){state.active=f.i;paint()}}};mv.onpointercancel=()=>{state.drag=null};mv.onlostpointercapture=()=>{state.drag=null};
-  $('#uvProjector0515').onclick=()=>{if(!valid()||state.busy)return;const i=state.active;dialog.close();projectorVolumeDialog0515(o,null,i)};
+  if($('#uvProjector0515'))$('#uvProjector0515').onclick=()=>{if(!valid()||state.busy)return;const i=state.active;dialog.close();projectorVolumeDialog0515(o,null,i)};
   $('#uvExport0514').onclick=run(async check=>{if(W*H>32e6||Math.max(W,H)>8192)throw Error('UV PNG size limit');const c=mediaCanvas(W,H);uvOverlay0514(c.getContext('2d'),o,W,H);check();await download(o.name+'_UV_layout.png',c.toDataURL('image/png'),'image/png');st.textContent='UV template exported'});
   $('#uvMask0514').onclick=run(async check=>{if(o.opacityMask022&&!confirm('Заменить существующую маску?'))return;const a=uvMask0514(o);uvLimit0514([a]);check();change(()=>{project.media=[...mediaAssets(),a];o.opacityMask022={id:a.id,mode:'white'}});mediaElement(a);mediaChanged();dialog.close();say('UV Mask назначена','good')});
   if(q){
@@ -1244,8 +1245,8 @@ function installProjectionView0510(){
 
 
  // 0515: one target model, geometric face aiming, bounded ray tests.
- const volumeTarget0515=o=>o?.type==='model'&&o.mapped&&o.hasUV;
- const projectionTarget0515=o=>o?.visible&&(volumeTarget0515(o)||['surface','led','mask'].includes(o.type));
+ const volumeTarget0515=o=>o?.type==='model'&&o.mapped&&o.hasUV&&modelRole0517(o)==='surface';
+ const projectionTarget0515=o=>o?.visible&&projectionSurface0517(o);
  const volumeFaces0515=o=>o.faces.map((f,i)=>({i,v:f.map(p=>world(o,o.vertices[p[0]])),uv:f.map(p=>o.uvs[p[1]])}));
  function face0515(o,i){
   const f=o.faces[i];if(!f||f.length<3)throw Error('Грань не найдена');
@@ -1376,6 +1377,24 @@ function installProjectionView0510(){
   try{const r=coverage0515(o,ps);modal('Покрытие 3D · '+o.name,'<p>'+ps.length+' PJ · '+safe(ps.map(p=>p.name).join(', '))+'</p><p><b>Покрытие '+fmt(r.covered,1)+'% · нахлёст '+fmt(r.overlap,1)+'%</b></p><div style="max-height:300px;overflow:auto"><table class="listtable"><tr><th>Грань</th><th>Покрытие</th><th>2+ PJ</th></tr>'+r.faces.map(f=>'<tr><td>'+safe(labelFace0515(o,f.i))+'</td><td>'+fmt(f.covered,1)+'%</td><td>'+fmt(f.overlap,1)+'%</td></tr>').join('')+'</table></div><p class="note">Выборка 3 точки на треугольник, учитывает обратные стороны и самозатенение модели. Не учитывает другие объекты, яркость, отражения и реальные монтажные ограничения.</p>',null,'Закрыть')}catch(e){say(e.message,'warn')}
  }
 
+
+ // 0517: a projection surface is Screen2, never LedScreen. Unmapped OBJ is local preview only.
+ function modelRole0517(o){return o?.type==='model'?(o.mapped&&o.hasUV?(o.exportRole0517==='led'?'led':'surface'):'decoration'):null}
+ function stageKind0517(o){if(o.type==='model'){const r=modelRole0517(o);return r==='decoration'?null:r}return ['ring','curve','mask','led'].includes(o.type)?'led':o.type==='surface'?'surface':o.type==='projector'?'projector':null}
+ function projectionSurface0517(o){return !!o&&stageKind0517(o)==='surface'}
+ function checkStageType0517(o,rows){
+  const a=rows.filter(r=>key(r.name)===key(o.name));if(a.length===1&&stageKind0517(o)&&a[0].kind!==stageKind0517(o))throw Error('TYPE_CONFLICT: '+o.name+' — Designer '+a[0].kind+' / нужно '+stageKind0517(o)+'. Старый объект сохранён. Используй новый проект Designer или новое имя модели.');
+ }
+ function installRole0517(){
+  const oldLoad=loadProject;loadProject=function(raw){const source=JSON.parse(raw),r=oldLoad(raw);for(const o of r.objects){if(o.type!=='model'||!o.mapped||!o.hasUV)continue;const a=source.objects.find(x=>x.id===o.id);o.exportRole0517=a?.exportRole0517==='led'?'led':'surface'}return r};
+  const oldInspector=renderInspector;renderInspector=function(){oldInspector.apply(this,arguments);const o=obj();if(o?.type!=='model')return;const el=$('#inspector');if(!el)return;const role=modelRole0517(o),d=document.createElement('div');
+   d.innerHTML=block('Назначение OBJ · Designer',role==='decoration'?'<p class="note">Декорация · локальный предпросмотр. Для проекции импортируй OBJ с полной UV-развёрткой.</p>':'<div class="field"><label>Тип объекта</label><select id="role0517"><option value="surface" '+(role==='surface'?'selected':'')+'>Проекционная поверхность (Screen2)</option><option value="led" '+(role==='led'?'selected':'')+'>LED-экран (LedScreen)</option></select></div><p class="note">Существующие ресурсы Designer автоматически не преобразуются.</p><button id="newName0517" class="wide">Новое имя для переноса…</button>');
+   el.prepend(d);if(role==='decoration')return;
+   $('#role0517').onchange=e=>{const r=e.target.value;if(r===role)return;if(r==='led'&&project.objects.some(p=>p.type==='projector'&&pjTargets058(p).includes(o))){say('Сначала убери привязки проекторов к этой модели','warn');e.target.value=role;return}if(!confirm('Сменить назначение '+o.name+'? Старый объект Designer не меняется.')){e.target.value=role;return}change(()=>o.exportRole0517=r)};
+   $('#newName0517').onclick=()=>{const stem=o.name.slice(0,43)+(role==='surface'?'_PROJ':'_LED'),suggested=uniqueSurface054(stem);modal('Новое имя OBJ для переноса','<p class="note">Меняется только имя модели в локальном проекте; ID, контент и привязки остаются. В Designer будет создан новый ресурс. Старый ресурс, Mapping и слои не удаляются и не мигрируют автоматически. Для теста используй копию проекта Designer.</p><input class="wide" id="newNameValue0517" value="'+safe(suggested)+'">',()=>{const n=validSurfaceName054($('#newNameValue0517').value.trim());if(!confirm('Создать новое имя '+n+'? Старый ресурс Designer останется.'))return false;change(()=>o.name=n);say('Имя модели обновлено: '+n,'good')},'Переименовать')};
+  };
+ }
+
  // Register quit hooks even when an optional UI extension fails.
   window.d3pbNativeCanQuit051=()=>!exitSaving0512&&!exitBlock0512();
   window.d3pbNativeSave051=async()=>{
@@ -1385,6 +1404,7 @@ function installProjectionView0510(){
  try{installProjectionView0510()}catch(e){console.error('Projection preview initialization',e)}
  try{installUV0514()}catch(e){console.error('UV studio initialization',e)}
  try{installVolume0515()}catch(e){console.error('Volume projection initialization',e)}
+ try{installRole0517()}catch(e){console.error('OBJ role initialization',e)}
  try{nativeMenu051()}catch(e){console.error('Native menu initialization',e)}
 
 })();

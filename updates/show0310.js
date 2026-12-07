@@ -1353,8 +1353,8 @@ function installProjectionView0510(){
  }
 
  function installVolume0515(){
-  // Retain camera position and depth; repair a reflected basis only.
-  const oldBasis=cameraBasis;cameraBasis=function(){const b=oldBasis.apply(this,arguments);return dot(cross(b.right,b.up),b.depth)<-1e-6?{...b,right:mul(b.right,-1)}:b};
+  // 0519: preserve the installed D3 / Legacy camera convention; never alter UV or export coordinates.
+  // The D3 comparison view intentionally reflects screen-right. Legacy is the unreflected UV inspection view.
   const oldAdd=$('#addPJ').onclick;
   $('#addPJ').onclick=()=>{const ts=project.objects.filter(projectionTarget0515);if(!ts.some(volumeTarget0515))return oldAdd();const initial=ts.find(x=>x.id===selected)||ts.find(x=>x.id===project.target)||ts[0];
    modal('Добавить проекторы · выбрать цель','<div class="field"><label>Экран / объёмная модель</label><select id="target0515">'+ts.map(o=>'<option value="'+safe(o.id)+'" '+(o===initial?'selected':'')+'>'+safe(o.name)+(volumeTarget0515(o)?' · 3D OBJ':' · плоскость')+'</option>').join('')+'</select></div><p class="note">Плоскость — сетка проекторов; 3D — наведение на грань модели.</p>',()=>{const t=ts.find(o=>o.id===$('#target0515').value);$('#modal').close();if(volumeTarget0515(t))projectorVolumeDialog0515(t);else{const old=selected;selected=t.id;try{oldAdd()}finally{selected=old}}return false},'Далее')};

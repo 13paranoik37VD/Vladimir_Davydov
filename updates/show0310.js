@@ -1052,6 +1052,68 @@ updateButton.type='button';updateButton.textContent='GitHub Updates';updateButto
    }
   },'Create Cube')
  }
+
+ // 0521: new OBJ imports only; no modifications to cube geometry, camera or export UV.
+ function objBounds0521(geo,scale=1,up='y'){
+  if(![1,.01,.001,.0254,.3048].includes(scale)||!['y','z'].includes(up))throw Error('Проверь единицы и ось Up');
+  const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity],used=new Set();
+  for(const f of geo.faces)for(const p of f)used.add(p[0]);
+  for(const i of used){let [x,y,z]=geo.vertices[i];const p=(up==='z'?[x,z,-y]:[x,y,z]).map(v=>v*scale);for(let j=0;j<3;j++){lo[j]=Math.min(lo[j],p[j]);hi[j]=Math.max(hi[j],p[j])}}
+  const size=hi.map((v,i)=>v-lo[i]),centerFloor=[-lo[0]/2-hi[0]/2,-lo[1],-lo[2]/2-hi[2]/2];if(![...lo,...hi,...size,...centerFloor].every(Number.isFinite))throw Error('Некорректный диапазон координат OBJ');
+  return {lo,hi,size,used:used.size,centerFloor}
+ }
+ function objAudit0521(geo){
+  const b=objBounds0521(geo),r={vertices:geo.vertices.length,faces:geo.faces.length,triangles:0,missingUV:0,zeroUV:0,outsideUV:0,degenerate:0,concave:0,nonplanar:0,openEdges:0,nonmanifold:0,winding:0,unused:geo.vertices.length-b.used},edges=new Map();
+  const sub3=(a,b)=>a.map((v,i)=>v-b[i]),dot3=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0),cross3=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+  for(const f of geo.faces){
+   r.triangles+=f.length-2;const v=f.map(p=>geo.vertices[p[0]]),local=v.map(p=>sub3(p,v[0])),extent=Math.max(...local.map(p=>Math.hypot(...p))),eps=extent*extent*1e-10;
+   let n=[0,0,0],badEdge=false;
+   for(let i=0;i<f.length;i++){const j=(i+1)%f.length,a=f[i][0],b=f[j][0],k=a<b?a+':'+b:b+':'+a,e=edges.get(k)||[0,0];e[0]++;e[1]+=a<b?1:-1;edges.set(k,e);
+    if(Math.hypot(...sub3(v[j],v[i]))<=extent*1e-10)badEdge=true;
+    const c=cross3(local[i],local[j]);n=n.map((x,k)=>x+c[k])}
+   const len=Math.hypot(...n);
+   if(!Number.isFinite(len)||extent<=0||len<=eps||badEdge||new Set(f.map(p=>p[0])).size!==f.length)r.degenerate++;
+   else{const normal=n.map(x=>x/len);
+    if(local.some(p=>Math.abs(dot3(p,normal))>extent*1e-5))r.nonplanar++;
+    if(local.some((p,i)=>dot3(cross3(sub3(local[(i+1)%f.length],p),sub3(local[(i+2)%f.length],local[(i+1)%f.length])),normal)<-eps))r.concave++;
+   }
+   const uv=f.map(p=>geo.uvs[p[1]]);
+   if(uv.some(p=>!p))r.missingUV++;
+   else{let area=0;for(let i=1;i+1<uv.length;i++){const a=sub3(uv[i],uv[0]),b=sub3(uv[i+1],uv[0]);area+=a[0]*b[1]-a[1]*b[0]}
+    if(Math.abs(area)<=1e-12||!Number.isFinite(area))r.zeroUV++;
+    if(uv.some(p=>p.some(x=>x< -1e-7||x>1+1e-7)))r.outsideUV++;
+   }
+  }
+  for(const [count,direction] of edges.values()){if(count===1)r.openEdges++;else if(count>2)r.nonmanifold++;else if(direction!==0)r.winding++}
+  r.canMap=geo.hasUV&&!r.missingUV&&!r.zeroUV&&!r.outsideUV&&!r.degenerate&&!r.concave&&!r.nonplanar;
+  return r
+ }
+ function objAuditText0521(a){
+  const warnings=[];
+  for(const [n,label] of [[a.missingUV,'Грани без полной UV'],[a.zeroUV,'Грани с нулевой площадью UV'],[a.outsideUV,'Грани с UV вне 0–1'],[a.degenerate,'Вырожденные грани'],[a.concave,'Вогнутые полигоны (триангулируй в 3D-редакторе)'],[a.nonplanar,'Неплоские полигоны (триангулируй)'],[a.openEdges,'Открытые рёбра по индексам'],[a.nonmanifold,'Неманифолдные рёбра по индексам'],[a.winding,'Несогласованный обход соседних граней'],[a.unused,'Неиспользуемые вершины']])if(n)warnings.push(label+': '+n);
+  return '<p><b>'+a.vertices+' вершин · '+a.faces+' полигонов · '+a.triangles+' треугольников (fan)</b></p><p>'+(a.canMap?'UV и геометрия прошли базовую проверку.':'Для переноса исправь UV/геометрию; пока доступна локальная декорация.')+'</p>'+(warnings.length?'<div class="warningbox">'+warnings.map(safe).join('<br>')+'</div>':'')+'<p class="note">Рёбра проверены по индексам (дубли вершин на швах не свариваются). Перекрытия UV, глобальное направление нормалей и самопересечения не проверяются. UV и порядок полигонов не изменяются.</p>'
+ }
+ function objTest0521(o){
+  const [W,H]=resolution(o);if(![W,H].every(n=>Number.isSafeInteger(n)&&n>0)||W*H>32e6||Math.max(W,H)>8192)throw Error('UV test: максимум 8192 px и 32 Мп');
+  const c=mediaCanvas(W,H),g=c.getContext('2d'),n=8;
+  g.fillStyle='#19232e';g.fillRect(0,0,W,H);g.textAlign='center';g.textBaseline='middle';
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+   const X=x*W/n,Y=y*H/n,w=W/n,h=H/n;
+   g.fillStyle='hsl('+Math.round(210*x/(n-1)+24*y/(n-1))+' 62% '+(30+((x+y)%2)*12)+'%)';g.fillRect(X,Y,w,h);
+   g.strokeStyle='#ffffff88';g.lineWidth=Math.max(1,Math.min(W,H)/900);g.strokeRect(X,Y,w,h);
+   g.fillStyle='#fff';g.font='bold '+Math.max(1,Math.floor(Math.min(w,h)*.19))+'px sans-serif';g.fillText(String.fromCharCode(65+x)+(y+1),X+w/2,Y+h*.48,w*.90);
+   g.font=Math.max(1,Math.floor(Math.min(w,h)*.12))+'px sans-serif';g.fillText('L → R',X+w/2,Y+h*.74,w*.90);
+   g.strokeStyle='#fff';g.beginPath();g.moveTo(X+w*.5,Y+h*.33);g.lineTo(X+w*.5,Y+h*.10);g.lineTo(X+w*.39,Y+h*.21);g.moveTo(X+w*.5,Y+h*.10);g.lineTo(X+w*.61,Y+h*.21);g.stroke()
+  }
+  return uvAsset0514(o,c,'UV_test')
+ }
+ function installObjAudit0521(){
+  const oldInspector=renderInspector;
+  renderInspector=function(){oldInspector.apply(this,arguments);const o=obj();if(o?.type!=='model'||cubeInfo0514(o))return;const el=$('#inspector');if(!el)return;const d=document.createElement('div');d.innerHTML=block('Диагностика OBJ','<button id="auditOBJ0521" class="wide">Проверить геометрию и UV…</button>');el.prepend(d);
+   $('#auditOBJ0521').onclick=()=>{try{modal('Диагностика OBJ · '+o.name,objAuditText0521(objAudit0521(o)),null,'Закрыть')}catch(e){say(e.message,'warn')}}
+  }
+ }
+
  function installSurface054(){
   const button=$('#addIce'),file=$('#fileOBJ');if(!button||!file)return;
   const planar=button.onclick;
@@ -1069,17 +1131,21 @@ updateButton.type='button';updateButton.textContent='GitHub Updates';updateButto
    const owner=project;
    try{
     if(f.size>MAXFILE)throw Error('OBJ больше 40 MB.');
-    const geo=parseOBJ(await f.text());if(project!==owner)return;
+    const geo=parseOBJ(await f.text());if(project!==owner)return;const audit=objAudit0521(geo);
     const fallback=uniqueSurface054('OBJ'),raw=f.name.replace(/\.obj$/i,'').replace(/[^A-Za-z0-9_. -]/g,'_').replace(/^[^A-Za-z0-9]+|[. ]+$/g,'').slice(0,55).replace(/[. ]+$/g,'');
     let suggested=raw||fallback;try{validSurfaceName054(suggested)}catch{suggested=fallback}
-    modal('Surface · Import OBJ','<p>'+safe(f.name)+' · '+geo.vertices.length+' вершин / '+geo.faces.length+' граней</p><div class="formgrid"><div><label>Имя</label><input id="objName054" value="'+safe(suggested)+'"></div><div><label>Единицы модели</label><select id="modelUnits054"><option value="1">Метры</option><option value="0.01">Сантиметры</option><option value="0.001">Миллиметры</option></select></div><div><label>Исходная ось Up</label><select id="modelUp054"><option value="y">Y вверх</option><option value="z">Z вверх</option></select></div><div><label>Ширина полотна · px</label><input id="objPW054" type="number" min="1" max="32768" step="1" value="1920"></div><div><label>Высота полотна · px</label><input id="objPH054" type="number" min="1" max="32768" step="1" value="1080"></div></div><div class="field"><label>Назначение модели</label><select id="objRole0517">'+(geo.hasUV?'<option value="surface">Проекционная поверхность · Screen2</option><option value="led">LED-экран · LedScreen</option>':'')+'<option value="decoration">Декорация · только локальный предпросмотр</option></select></div><p class="note">'+(geo.hasUV?'UV сохраняются.':'UV отсутствуют или неполные: импорт как геометрия для предпросмотра, без переноса в Designer.')+' MTL и текстуры не импортируются.</p>',()=>{
+    modal('Импорт OBJ · геометрия и UV','<p>'+safe(f.name)+'</p>'+objAuditText0521(audit)+'<p id="objBounds0521" class="note"></p><div class="formgrid"><div><label>Имя</label><input id="objName054" value="'+safe(suggested)+'"></div><div><label>Единицы модели</label><select id="modelUnits054"><option value="1">Метры</option><option value="0.01">Сантиметры</option><option value="0.001">Миллиметры</option><option value="0.0254">Дюймы</option><option value="0.3048">Футы</option></select></div><div><label>Исходная ось Up</label><select id="modelUp054"><option value="y">Y вверх</option><option value="z">Z вверх</option></select></div><div><label>Ширина полотна · px</label><input id="objPW054" type="number" min="1" max="32768" step="1" value="1920"></div><div><label>Высота полотна · px</label><input id="objPH054" type="number" min="1" max="32768" step="1" value="1080"></div></div><div class="field"><label>Назначение модели</label><select id="objRole0517">'+(audit.canMap?'<option value="surface">Проекционная поверхность · Screen2</option><option value="led">LED-экран · LedScreen</option>':'')+'<option value="decoration">Декорация · только локальный предпросмотр</option></select></div><div class="field"><label>Размещение модели</label><select id="objPlace0521"><option value="origin">Сохранить исходное начало координат</option><option value="floor">Центр X/Z, нижняя точка на Y=0</option></select></div><p class="note">MTL и текстуры не импортируются. Для проекции используй UV Studio и собственное медиа.</p>',()=>{
      if(project!==owner)throw Error('Проект изменился');
      if(project.objects.length>=1500)throw Error('Лимит объектов');
-     const n=validSurfaceName054($('#objName054').value.trim()),scale=Number($('#modelUnits054').value),rot=$('#modelUp054').value==='z'?[-90,0,0]:[0,0,0],role=$('#objRole0517').value,mapped=geo.hasUV&&role!=='decoration',pw=Number($('#objPW054').value),ph=Number($('#objPH054').value);
+     const n=validSurfaceName054($('#objName054').value.trim()),scale=Number($('#modelUnits054').value),rot=$('#modelUp054').value==='z'?[-90,0,0]:[0,0,0],role=$('#objRole0517').value,mapped=audit.canMap&&role!=='decoration',pw=Number($('#objPW054').value),ph=Number($('#objPH054').value);
      if(mapped&&(![pw,ph].every(v=>Number.isSafeInteger(v)&&v>0&&v<=32768)||pw*ph>32e6))throw Error('Проверь разрешение (максимум 32 Мп)');
-     const o=make('model',n,{...geo,scale,rot,...(mapped?{mapped:true,pxW:pw,pxH:ph,exportRole0517:role}:{})});
+     const b=objBounds0521(geo,scale,$('#modelUp054').value);if(b.size.some(v=>v>10000)||[...b.lo,...b.hi].some(v=>Math.abs(v)>100000))throw Error('Модель слишком велика / далеко от начала координат; проверь единицы');
+     const pos=$('#objPlace0521').value==='floor'?b.centerFloor:[0,0,0];
+     const o=make('model',n,{...geo,scale,rot,pos,...(mapped?{mapped:true,pxW:pw,pxH:ph,exportRole0517:role}:{})});
      change(()=>{project.objects.push(o);selected=o.id});switchTab('stage');fit();say('OBJ импортирован: '+n,'good')
-    },'Import OBJ')
+    },'Импортировать OBJ');
+    const refresh0521=()=>{try{const b=objBounds0521(geo,Number($('#modelUnits054').value),$('#modelUp054').value);$('#objBounds0521').textContent='Размер X × Y × Z: '+b.size.map(v=>fmt(v,3)).join(' × ')+' м · нижняя точка Y: '+fmt(b.lo[1],3)+' м'}catch(e){$('#objBounds0521').textContent=e.message}};
+    $('#modelUnits054').onchange=refresh0521;$('#modelUp054').onchange=refresh0521;refresh0521();
    }catch(err){say(err.message||String(err),'bad');alert(err.message||String(err))}
   }
  }
@@ -1200,7 +1266,7 @@ function installProjectionView0510(){
   const owner=project,q=cubeInfo0514(o),polys=uvFacePolys0514(o),[W,H]=resolution(o);
   if(!W||!H||!polys.length||polys.length>40000)throw Error('UV layout unavailable');
   const state={active:0,yaw:.7,pitch:.4,images:new Map(),hit:[],drag:null};
-  modal('UV Mapping Studio · '+o.name,'<p class="note">'+(q?q.mode.toUpperCase()+' · 6 граней':polys.length+' UV полигонов OBJ')+' · '+W+' × '+H+' px. Одна модель / один UV atlas.</p><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><section><b>UV Layout</b><canvas id="uvCanvas0514" style="display:block;width:100%;height:auto;background:#111822;cursor:crosshair"></canvas></section><section><b>3D Preview · drag to orbit</b><canvas id="uvModel0514" width="480" height="420" style="display:block;width:100%;background:#111822;cursor:grab"></canvas></section></div><div class="row"><span id="uvFace0514"></span>'+(projectionSurface0517(o)?'<button id="uvProjector0515">Проектор на грань…</button>':'')+'<button id="uvExport0514">Export UV PNG</button><button id="uvMask0514">Generate UV Mask</button>'+(q?'<button id="uvTest0514">Generate UV Test</button><button id="uvCopy0514">Copy as '+(q.mode==='cross'?'Atlas':'Cross')+'</button>':'')+'</div>'+(q?'<div class="row"><label>Face media</label><select id="uvAsset0514"><option value="">Выбери PNG…</option>'+mediaAssets().filter(a=>a.kind==='image').map(a=>'<option value="'+safe(a.id)+'">'+safe(a.name)+'</option>').join('')+'</select><button id="uvAssign0514">Assign Face</button><button id="uvCompose0514" class="primary">Apply UV Atlas</button></div><p class="note">Назначь PNG каждой грани. Apply UV Atlas собирает один PNG; существующие клипы Timeline не меняются. Видео на отдельных гранях пока не поддерживается.</p>':'<p class="note">OBJ: просмотр UV и экспорт маски/шаблона. Назначение по отдельным произвольным полигонам пока не поддерживается.</p>')+'<p id="uvStatus0514" class="note"></p>',null,'Закрыть');
+  modal('UV Mapping Studio · '+o.name,'<p class="note">'+(q?q.mode.toUpperCase()+' · 6 граней':polys.length+' UV полигонов OBJ')+' · '+W+' × '+H+' px. Одна модель / один UV atlas.</p><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><section><b>UV Layout</b><canvas id="uvCanvas0514" style="display:block;width:100%;height:auto;background:#111822;cursor:crosshair"></canvas></section><section><b>3D Preview · drag to orbit</b><canvas id="uvModel0514" width="480" height="420" style="display:block;width:100%;background:#111822;cursor:grab"></canvas></section></div><div class="row"><span id="uvFace0514"></span>'+(projectionSurface0517(o)?'<button id="uvProjector0515">Проектор на грань…</button>':'')+'<button id="uvExport0514">Export UV PNG</button><button id="uvMask0514">Generate UV Mask</button>'+'<button id="uvTest0514">Тестовая UV-карта</button>'+(q?'<button id="uvCopy0514">Copy as '+(q.mode==='cross'?'Atlas':'Cross')+'</button>':'')+'</div>'+(q?'<div class="row"><label>Face media</label><select id="uvAsset0514"><option value="">Выбери PNG…</option>'+mediaAssets().filter(a=>a.kind==='image').map(a=>'<option value="'+safe(a.id)+'">'+safe(a.name)+'</option>').join('')+'</select><button id="uvAssign0514">Assign Face</button><button id="uvCompose0514" class="primary">Apply UV Atlas</button></div><p class="note">Назначь PNG каждой грани. Apply UV Atlas собирает один PNG; существующие клипы Timeline не меняются. Видео на отдельных гранях пока не поддерживается.</p>':'<p class="note">OBJ: просмотр UV и экспорт маски/шаблона. Назначение по отдельным произвольным полигонам пока не поддерживается.</p>')+'<p id="uvStatus0514" class="note"></p>',null,'Закрыть');
   const cv=$('#uvCanvas0514'),mv=$('#uvModel0514'),st=$('#uvStatus0514'),dialog=$('#modal');
   const ratio=Math.min(1,540/W,540/H);cv.width=Math.max(1,Math.round(W*ratio));cv.height=Math.max(1,Math.round(H*ratio));
   function valid(){return project===owner&&owner.objects.includes(o)&&dialog.open&&cv.isConnected}
@@ -1234,6 +1300,7 @@ function installProjectionView0510(){
    $('#uvAssign0514').onclick=run(async check=>{const a=mediaAsset($('#uvAsset0514').value),i=state.active;if(!a||a.kind!=='image')throw Error('Выбери PNG из Media Library');const im=await imageData(a.data);check();state.images.set(i,im);paint();st.textContent='Назначено '+state.images.size+' / 6 · Apply UV Atlas для сохранения'});
    $('#uvCompose0514').onclick=run(async check=>{if(!state.images.size)throw Error('Назначь хотя бы одну грань');if(!confirm('Собрать один новый PNG из выбранных граней? Текущий Mapping будет заменён. Timeline не изменится.'))return;cubeRaster0514(q.pw,q.ph,q.mode);const c=mediaCanvas(W,H);paintAtlas(c.getContext('2d'),W,H,objectMedia(o,true));const a=uvAsset0514(o,c,'UV_faces'),mask=q.mode==='cross'&&!o.opacityMask022?uvMask0514(o):null;check();uvApply0514(o,a,mask);dialog.close()});
   }
+  if(!q)$('#uvTest0514').onclick=run(async check=>{if(!confirm('Назначить диагностическую UV-карту? Текущий Mapping модели будет заменён. Timeline не меняется.'))return;const a=objTest0521(o);check();uvApply0514(o,a);dialog.close()});
   paint();setTimeout(()=>{if(valid())paint()},300)
  }
  function installUV0514(){
@@ -1430,6 +1497,7 @@ function installProjectionView0510(){
  try{installVolume0515()}catch(e){console.error('Volume projection initialization',e)}
  try{installRole0517()}catch(e){console.error('OBJ role initialization',e)}
  try{installUVOrientation0520()}catch(e){console.error('Cube UV orientation initialization',e)}
+ try{installObjAudit0521()}catch(e){console.error('OBJ audit initialization',e)}
  try{nativeMenu051()}catch(e){console.error('Native menu initialization',e)}
 
 })();

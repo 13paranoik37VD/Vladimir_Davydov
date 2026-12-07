@@ -1383,6 +1383,7 @@ function installProjectionView0510(){
  function stageKind0517(o){if(o.type==='model'){const r=modelRole0517(o);return r==='decoration'?null:r}return ['ring','curve','mask','led'].includes(o.type)?'led':o.type==='surface'?'surface':o.type==='projector'?'projector':null}
  function projectionSurface0517(o){return !!o&&stageKind0517(o)==='surface'}
  function checkStageType0517(o,rows){
+  const key=n=>String(n||'').replace(/\\/g,'/').split('/').pop().replace(/\.apx$/i,'').toLowerCase();
   const a=rows.filter(r=>key(r.name)===key(o.name));if(a.length===1&&stageKind0517(o)&&a[0].kind!==stageKind0517(o))throw Error('TYPE_CONFLICT: '+o.name+' — Designer '+a[0].kind+' / нужно '+stageKind0517(o)+'. Старый объект сохранён. Используй новый проект Designer или новое имя модели.');
  }
  function installRole0517(){

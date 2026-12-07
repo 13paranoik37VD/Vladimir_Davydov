@@ -379,7 +379,7 @@ function open0310(prefill={}){
   for(const o of raw){const n=key(o.name);if(!n||names.has(n))throw Error('Повторяющееся имя Stage: '+o.name);names.add(n);const k=kind(o);
    if(!k){unsupported.push({name:o.name,type:o.type});continue}
    const expected=resolution(o).slice();
-   if(complex(o)){meshes.push({name:o.name,kind:k,expected,body:{...Object.fromEntries(fields.filter(x=>o[x]!==undefined).map(x=>[x,clone(o[x])])),...(cubeInfo0514(o)&&['mirror','normal'].includes(o.uvExport0515)?{uvExport0515:o.uvExport0515}:{}),meshRole0517:k}});continue}
+   if(complex(o)){meshes.push({name:o.name,kind:k,expected,body:{...Object.fromEntries(fields.filter(x=>o[x]!==undefined).map(x=>[x,clone(o[x])])),...(cubeUVMode0520(o)?{uvExport0515:cubeUVMode0520(o)}:{}),meshRole0517:k}});continue}
    const q={id:o.id,name:o.name,kind:k,pos:o.pos.slice(),rot:o.rot.slice(),resolution:expected};
    if(k==='projector'){q.aim=o.aim.slice();q.throw=o.throw;q.shift=[o.shiftX||0,o.shiftY||0];q.roll=o.roll||0;const t=pjTargets058(o)[0],k=t&&kind(t);if(t?.visible&&['led','surface'].includes(k)){q.target=t.id;q.targetKind=k;q.targetName=t.name}}
    else q.size=dimensions(o).map(v=>v*o.scale);
@@ -441,7 +441,7 @@ function open0310(prefill={}){
   for(const j of plan.objects){const o=project.objects.find(x=>x.id===j.body.id);if(o)try{checkStageType0517(o,v.stage)}catch(e){out({operation:'stage',status:'TYPE_CONFLICT',name:j.name,expected:j.kind,message:e.message});throw e}stageMatch(v,j)}
   for(const j of plan.objects.filter(j=>j.kind==='projector'&&(!stageMatch(v,j)||$('#pjSync058').checked))){const o=project.objects.find(x=>x.id===j.body.id);const bad=pjTargets058(o).filter(t=>!projectionSurface0517(t));if(bad.length){out({operation:'stage',status:'INVALID_PROJECTOR_TARGET_TYPE',name:j.name,targets:bad.map(t=>t.name)});throw Error(j.name+' → '+bad.map(t=>t.name).join(', ')+': проектору нужна проекционная поверхность Screen2, не LED')}}
   for(const j of plan.objects){
-   assertOpen();const exists=stageMatch(v,j);if(exists&&(!j.mesh||!$('#repair054').checked)){out({operation:'stage',status:'EXISTING',name:j.name,kind:j.kind,meshAudit:j.mesh?'disabled':undefined});continue}
+   assertOpen();const exists=stageMatch(v,j);if(exists&&(!j.mesh||!$('#repair054').checked)){out({operation:'stage',status:'EXISTING',name:j.name,kind:j.kind,meshAudit:j.mesh?'disabled':undefined,uvOrientation0520:j.body.uvExport0515||undefined});continue}
    if(j.kind==='projector'&&pending.length){out({operation:'stage',status:'DEFERRED',name:j.name,message:'Сначала зарегистрируй OBJ'});continue}
    $('#progress310').textContent='Stage: '+j.name;
    const check=await send(p,{op:'verifyRoot',identity});if(check.status!=='ROOT_OK')throw Error('Не подтверждена папка проекта Windows');
@@ -1363,10 +1363,10 @@ function installProjectionView0510(){
   const oldLibrary=mediaLibrary;mediaLibrary=function(){oldLibrary.apply(this,arguments);for(const row of $$('#modalBody .media-list')){const a=mediaAsset(row.querySelector('input')?.value),label=row.querySelector('span');if(a&&label)label.textContent=mediaLabel0515(a)}};
   const oldInspector=renderInspector;renderInspector=function(){oldInspector.apply(this,arguments);mediaSelect0515($('#objectMedia'));const o=obj(),el=$('#inspector');if(!el)return;
    if(o?.type==='projector'){const models=project.objects.filter(t=>t.visible&&volumeTarget0515(t));if(models.length){const d=document.createElement('div');d.innerHTML=block('3D Projection','<button id="aim3D0515" class="wide">Навести на грань 3D…</button><button id="preview3D0515" class="wide">Растр проектора · 3D preview</button>');el.prepend(d);$('#preview3D0515').onclick=()=>previewVolume0515(o);$('#aim3D0515').onclick=()=>{const choices=pjTargets058(o),initial=models.find(t=>choices.includes(t))||models[0];modal('Цель проектора · '+o.name,'<select id="aimModel0515" class="wide">'+models.map(t=>'<option value="'+safe(t.id)+'" '+(t===initial?'selected':'')+'>'+safe(t.name)+'</option>').join('')+'</select>',()=>{const t=models.find(t=>t.id===$('#aimModel0515').value);$('#modal').close();projectorVolumeDialog0515(t,o);return false},'Выбрать грань')}}}
-   if(volumeTarget0515(o)){const d=document.createElement('div');d.innerHTML=block('Проекция на модель','<button id="new3DPJ0515" class="wide">Добавить проекторы на модель…</button><button id="study3D0515" class="wide">Рассчитать покрытие 3D…</button>'+(cubeInfo0514(o)?'<button id="uvFix0515" class="wide">UV в Designer: '+(o.uvExport0515==='mirror'?'коррекция U по граням':o.uvExport0515==='normal'?'исходная':'без изменений')+'</button>':''));el.prepend(d);
+   if(volumeTarget0515(o)){const d=document.createElement('div');d.innerHTML=block('Проекция на модель','<button id="new3DPJ0515" class="wide">Добавить проекторы на модель…</button><button id="study3D0515" class="wide">Рассчитать покрытие 3D…</button>'+(cubeInfo0514(o)?'<button id="uvFix0515" class="wide">UV в Designer: '+(cubeUVMode0520(o)==='mirror'?'D3 · исправлено':'исходная UV')+'</button>':''));el.prepend(d);
     $('#new3DPJ0515').onclick=()=>projectorVolumeDialog0515(o);
     $('#study3D0515').onclick=()=>studyVolume0515(o);
-    if($('#uvFix0515'))$('#uvFix0515').onclick=()=>modal('Ориентация UV · Designer','<p>Только для куба. Коррекция зеркалит U внутри каждой грани, не меняет UV Studio, геометрию, медиа или UID. Включай только после проверки зеркального текста снаружи.</p><select id="uvFixMode0515"><option value="mirror">Коррекция U по граням (тест)</option><option value="normal">Исходная UV (вернуть)</option></select><p class="note">Stage only + Repair reflected OBJ meshes. Потребуется переоткрытие Designer для регистрации нового OBJ.</p>',()=>{const mode=$('#uvFixMode0515').value;change(()=>o.uvExport0515=mode)},'Применить')
+    if($('#uvFix0515'))$('#uvFix0515').onclick=()=>modal('Ориентация UV · Designer','<p>Для Cross / Atlas. По умолчанию коррекция U внутри каждой грани применяется в View: D3 и при экспорте в Designer. Legacy и UV Studio показывают исходную UV. XYZ, исходные медиа и UID не меняются. Для произвольных OBJ исходная UV сохраняется.</p><select id="uvFixMode0515"><option value="mirror" '+(cubeUVMode0520(o)==='mirror'?'selected':'')+'>D3 · коррекция U по граням</option><option value="normal" '+(cubeUVMode0520(o)==='normal'?'selected':'')+'>Исходная UV (без коррекции)</option></select><p class="note">Stage only + Repair reflected OBJ meshes. Потребуется переоткрытие Designer для регистрации нового OBJ.</p>',()=>{const mode=$('#uvFixMode0515').value;change(()=>o.uvExport0515=mode)},'Применить')
    }
   };
   const oldLoad=loadProject;loadProject=function(raw){const p=JSON.parse(raw),r=oldLoad(raw);for(const o of r.objects){const x=p.objects.find(x=>x.id===o.id);if(cubeInfo0514(o)&&['mirror','normal'].includes(x?.uvExport0515))o.uvExport0515=x.uvExport0515}return r};
@@ -1396,6 +1396,29 @@ function installProjectionView0510(){
   };
  }
 
+
+ // 0520: preserve the mirrored D3 engineering camera; compensate canonical cube UVs
+ // only in the display mesh and the explicitly selected Designer export variant.
+ // Never change saved UV coordinates, world geometry, picking, mapping masks or arbitrary OBJ islands.
+ function cubeUVMode0520(o){return cubeInfo0514(o)?(o.uvExport0515==='normal'?'normal':'mirror'):null}
+ function displayMesh0520(o,faces,d3View,contour){
+  if(contour!==false||!d3View||cubeUVMode0520(o)!=='mirror')return faces;
+  return faces.map(f=>{
+   if(f.uv.length!==4||!f.uv.every(v=>v.length===2&&v.every(Number.isFinite)))throw Error('Invalid canonical cube UV face');
+   const low=Math.min(...f.uv.map(v=>v[0])),high=Math.max(...f.uv.map(v=>v[0]));
+   return {...f,uv:f.uv.map(([u,v])=>[low+high-u,v])};
+  });
+ }
+ function installUVOrientation0520(){
+  if(typeof disguiseView055!=='boolean'||typeof viewRight055!=='function'||typeof mesh!=='function'){
+   console.warn('D3PB 0.5.20: installed editor lacks View D3; display UV unchanged');return;
+  }
+  const originalMesh=mesh;
+  mesh=function(o,contour=true){return displayMesh0520(o,originalMesh.apply(this,arguments),disguiseView055,contour)};
+  const b=$('#view055');if(b)b.title='View D3: координаты Designer, UV-ориентация кубов исправлена. Legacy: исходная развёртка. XYZ не меняются.';
+  if(typeof draw==='function')draw();
+ }
+
  // Register quit hooks even when an optional UI extension fails.
   window.d3pbNativeCanQuit051=()=>!exitSaving0512&&!exitBlock0512();
   window.d3pbNativeSave051=async()=>{
@@ -1406,6 +1429,7 @@ function installProjectionView0510(){
  try{installUV0514()}catch(e){console.error('UV studio initialization',e)}
  try{installVolume0515()}catch(e){console.error('Volume projection initialization',e)}
  try{installRole0517()}catch(e){console.error('OBJ role initialization',e)}
+ try{installUVOrientation0520()}catch(e){console.error('Cube UV orientation initialization',e)}
  try{nativeMenu051()}catch(e){console.error('Native menu initialization',e)}
 
 })();

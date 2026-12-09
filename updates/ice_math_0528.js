@@ -12,7 +12,7 @@
    for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length],fa=f(a),fb=f(b),ia=fa>=-eps,ib=fb>=-eps;if(ia)out.push(a);if(ia!==ib){const t=fa/(fa-fb);out.push(add(a,mul(sub(b,a),Math.min(1,Math.max(0,t)))))}}
    return clean(out)
   }
-  function intersection(p,q){let r=p;for(let i=0;i<q.length&&r.length;i++)r=clip(r,a=>orient(q[i],q[(i+1)%q.length],a));return r}
+  function intersection(p,q){if(p.length<3||q.length<3)return [];let r=p;for(let i=0;i<q.length&&r.length;i++)r=clip(r,a=>orient(q[i],q[(i+1)%q.length],a));return r}
   function boundary(w,h,r){
    if(![w,h,r].every(Number.isFinite)||w<.1||h<.1||w>500||h>500||r<0||r>=Math.min(w,h)/2)throw Error('Ice dimensions / corner radius out of range');
    if(r<eps)return [[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]];

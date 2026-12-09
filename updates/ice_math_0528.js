@@ -61,13 +61,13 @@
    if(y2<-1e-5)throw Error('Invalid triangle');
    const u=mul(sub(b,a),1/d),v=[-u[1],u[0]];return add(a,add(mul(u,x),mul(v,side*Math.sqrt(Math.max(0,y2)))))
   }
-  function plan(f,ps,cfg,manual=[]){
+  function plan(f,ps,cfg,manual=[],excluded=[]){
    const {w,h,radius,margin,count,spacing}=cfg;
    if(![margin,count,spacing].every(Number.isFinite)||margin<0||margin>.2||count<4||count>15||spacing<.2||spacing>10||ps.length>64||manual.length>300||ps.some(j=>!Number.isFinite(j.throw)||j.throw<=0||j.pxW<=0||j.pxH<=0))throw Error('Invalid calibration settings');
    const poly=boundary(w,h,radius),foot=ps.map(j=>footprint(f,j,poly)),safe=ps.map(j=>footprint(f,j,poly,margin)),cand=[],selected=[];
    const names=ps.map(j=>j.name),tag=p=>ps.map((j,i)=>{const uv=raster(f,j,p);return uv&&uv.every(x=>x>=margin-1e-8&&x<=1-margin+1e-8)?i:-1}).filter(i=>i>=0);
    const edge=p=>poly.some((a,i)=>{const b=poly[(i+1)%poly.length];return Math.abs(orient(a,b,p))<=1e-5&&dot(sub(p,a),sub(p,b))<=eps});
-   const push=(p,kind='candidate')=>{if(!inside(poly,p)||cand.some(q=>dist(q.p,p)<1e-5))return;const ids=tag(p);if(ids.length||kind==='manual')cand.push({p:p.map(round),ids,edge:edge(p),manual:kind==='manual'})};
+   const push=(p,kind='candidate')=>{if(!inside(poly,p)||kind!=='manual'&&excluded.some(q=>dist(q,p)<Math.max(.05,spacing*.15))||cand.some(q=>dist(q.p,p)<1e-5))return;const ids=tag(p);if(ids.length||kind==='manual')cand.push({p:p.map(round),ids,edge:edge(p),manual:kind==='manual'})};
    // Candidate pool follows the physical boundary and exact frustum intersections.
    for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],n=Math.max(1,Math.ceil(dist(a,b)/spacing));for(let k=0;k<n;k++)push(add(a,mul(sub(b,a),k/n)))}
    const seed=q=>{if(q.length<3||area(q)<1e-6)return;const c=centre(q);push(c);for(let i=0;i<q.length;i++){const a=q[i],b=q[(i+1)%q.length];push(a);push(mul(add(a,b),.5));push(add(c,mul(sub(a,c),.86)))}};
@@ -92,7 +92,9 @@
     let best=opts[0],val=score(best);for(const c of opts.slice(1)){const v=score(c);if(v>val){best=c;val=v}}select(best)
    }
    // Independent control points are not sent as lineup points.
-   const controls=[];for(let i=0;i<ps.length;i++){if(controls.some(c=>c.ids.includes(i)))continue;const r=forPJ(i),opts=cand.filter(c=>c.ids.includes(i)&&valid(c,r)&&!controls.includes(c));opts.sort((a,b)=>{const score=c=>Math.min(...r.map(q=>dist(q.p,c.p)),Math.max(w,h))*(1+.1*c.ids.length);return score(b)-score(a)});if(opts[0])controls.push(opts[0])}
+   const controls=[];
+   for(const {i,j,q} of pairs){if(controls.some(c=>c.ids.includes(i)&&c.ids.includes(j)))continue;const r=selected.filter(c=>c.ids.includes(i)||c.ids.includes(j)),opts=cand.filter(c=>c.ids.includes(i)&&c.ids.includes(j)&&valid(c,r)&&!controls.includes(c));opts.sort((a,b)=>Math.min(...r.map(x=>dist(b.p,x.p)),Math.max(w,h))-Math.min(...r.map(x=>dist(a.p,x.p)),Math.max(w,h)));if(opts[0])controls.push(opts[0])}
+   for(let i=0;i<ps.length;i++){if(controls.some(c=>c.ids.includes(i)))continue;const r=forPJ(i),opts=cand.filter(c=>c.ids.includes(i)&&valid(c,r)&&!controls.includes(c));opts.sort((a,b)=>{const score=c=>Math.min(...r.map(q=>dist(q.p,c.p)),Math.max(w,h))*(1+.1*c.ids.length);return score(b)-score(a)});if(opts[0])controls.push(opts[0])}
    const ids=(c,i,role)=>({id:(role==='control'?'C':'P')+String(i+1).padStart(3,'0'),local:c.p,world:world(f,c.p).map(round),projectors:c.ids.map(k=>names[k]),kind:role==='control'?'control':c.edge?'edge':c.ids.length>1?'shared':c.manual?'measured':'internal',manual:c.manual});
    const points=selected.map((c,i)=>ids(c,i,'lineup')),checks=controls.map((c,i)=>ids(c,i,'control'));
    const stats=ps.map((j,i)=>{const r=forPJ(i),a=area(safe[i]),span=a?area(hull(r.map(c=>c.p)))/a:0,edgeCount=r.filter(c=>c.edge).length;return {name:j.name,id:j.id,count:r.length,edge:edgeCount,shared:r.filter(c=>c.ids.length>1).length,span,area:area(foot[i]),control:controls.filter(c=>c.ids.includes(i)).length,warning:r.length<count||span<.35?'Insufficient points / spread':!edgeCount&&foot[i].some(edge)?'No reachable edge point':''}});

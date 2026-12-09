@@ -1652,7 +1652,7 @@ function installProjectionView0510(){
    const pts=a.result.points.filter(t=>t.projectors.includes(p.name)).map(t=>{const ref=refs.find(r=>r.name===iceName0528(o.name)+'_'+t.id),uv=iceM0528.raster(a.result.frame,p,t.local);if(!ref||!uv)throw Error('Point is not mapped: '+t.id);return {id:t.id,name:ref.name,uid:ref.uid,guess:[Math.round(uv[0]*(p.pxW-1)),Math.round(uv[1]*(p.pxH-1))],world:t.world}});
    return {name:p.name,uid:r[0].uid,resolution:r[0].resolution,points:pts}
   });
-  return {version:'0.5.31',name:o.name,identity:audit.identity,host:ep.host,port:ep.port,projectors}
+  const parents=[...new Set(refs.map(t=>audit.references.find(r=>r.uid===t.uid)?.parent))];if(parents.length!==1||!parents[0])throw Error('Reference parent mismatch — repeat Read calibration');return {version:'0.5.31',name:o.name,surfaceUid:parents[0],identity:audit.identity,host:ep.host,port:ep.port,projectors}
  }
  function iceRemoteClient0528(plan){
   const $=id=>document.getElementById(id),status=s=>{$('status').textContent=String(s)},num=id=>Number($(id).value);
@@ -1687,13 +1687,18 @@ function installProjectionView0510(){
    '            r["points"].append(a)',
    '    except Exception as e: r["error"]=str(e)',
    '    rows.append(r)',
-   'return json.dumps({"identity":[str(state.projectName),str(st.path),str(st.uid)],"projectors":rows})'
+   'refs=[]',
+   'for t in st.stageReferencePoints.allPoints():',
+   '    w=t.worldPos; par=t.trueParent',
+   '    refs.append({"uid":str(t.uid),"world":[float(w.x),float(w.y),float(w.z)],"parent":str(par.uid) if par is not None else ""})',
+   'return json.dumps({"identity":[str(state.projectName),str(st.path),str(st.uid)],"projectors":rows,"references":refs})'
   ].join('\n');
   async function verify(){
    const ss=await api('/api/session/status/session');if(ss.result?.isRunningSolo!==true)throw Error('Writes require Solo. Remote locked.');
    const v=await py(auditScript);if(JSON.stringify(v.identity)!==JSON.stringify(plan.identity))throw Error('Wrong Designer project / Stage; write blocked');
    const p=pj(),r=v.projectors.filter(q=>q.uid===p?.uid&&!q.error);if(r.length!==1||JSON.stringify(r[0].resolution)!==JSON.stringify(p.resolution))throw Error('Projector identity or raster changed');
    const refs=await api('/api/session/quickcal/referencepoints');if(!Array.isArray(refs.result)||!p.points.every(t=>refs.result.some(q=>String(q.uid)===t.uid)))throw Error('Reference points missing; reload calibration plan');
+   if(!plan.surfaceUid||!Array.isArray(v.references)||!p.points.every(t=>{const a=v.references.filter(q=>q.uid===t.uid);return a.length===1&&a[0].parent===plan.surfaceUid&&Array.isArray(a[0].world)&&a[0].world.length===3&&a[0].world.every((x,i)=>Number.isFinite(x)&&Math.abs(x-t.world[i])<=.001)}))throw Error('Reference world coordinates or parent changed; writes blocked');
    live=v;progress();return r[0]
   }
   function progress(){for(const op of $('pj').options){const p=plan.projectors.find(x=>x.uid===op.value),r=live?.projectors?.find(x=>x.uid===p?.uid);const n=p?.points.filter(t=>r?.points?.some(q=>q.uid===t.uid&&q.poses===1&&q.pixel)).length||0;op.textContent=p.name+' · '+(r?n:'?')+'/'+p.points.length}const p=pj(),r=live?.projectors?.find(x=>x.uid===p?.uid);for(const op of $('pt').options){const t=p?.points.find(t=>t.uid===op.value);op.textContent=(r?.points?.some(q=>q.uid===t?.uid&&q.poses===1&&q.pixel)?'✓ ': '○ ')+t.id+' · '+t.name}$('progress').textContent='Stored lineups only — verify physical alignment';}

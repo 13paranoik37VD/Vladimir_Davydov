@@ -1,0 +1,140 @@
+
+# Ice Calibration Studio 0.5.28; explicit readback before/after any write.
+def ice_vec0528(v):
+    return [float(v.x),float(v.y),float(v.z)]
+def ice_cal0528(p):
+    c=p.config
+    count=int(c.numReferencePointsForCurrentPose)
+    auto=bool(c.usingAutoCalibration())
+    rows=[]
+    for cp in list(c._points):
+        pt=cp.point
+        sp=list(cp.singlePosePoints)
+        row={'uid':uid(pt),'name':key(pt),'poses':len(sp)}
+        if len(sp)==1:
+            row['pixel']=xy(sp[0].rasterPos)
+        try:row['status']=int(c.getReferencePointStatus(pt))
+        except Exception:pass
+        rows.append(row)
+    return {'uid':uid(p),'name':key(p),'path':path(p),'resolution':xy(p.resolution),'lineups':count,'auto':auto,'required':int(c.nMinLineUps),'method':str(c.calibMethodUsed),'errors':ice_vec0528(c.calibrationErrors),'position':ice_vec0528(p.configPosition),'rotation':ice_vec0528(p.configRotation),'aim':ice_vec0528(p.configLookAt),'throw':float(p.configThrowRatio),'shift':xy(p.configLensShift),'screens':[path(s) for s in p.screens],'points':rows,'blend':int(p.autoSoftEdge),'snapshot':int(p.autoSoftEdgeSnapshotted),'blendMode':int(p.includeOrExclude),'blendList':[uid(x) for x in p.dseExclude]}
+def ice_refs0528():
+    return list(st.stageReferencePoints.allPoints())
+def ice_ref_row0528(r):
+    par=r.trueParent
+    return {'uid':uid(r),'name':key(r),'path':path(r),'world':ice_vec0528(r.worldPos),'parent':uid(par) if par is not None else '', 'used':bool(r.isInUse())}
+def ice_screen0528(q):
+    a=[s for s in st.displays if isinstance(s,Screen2) and uid(s)==q['surfaceUid'] and path(s).lower()==q['surfacePath'].lower()]
+    if len(a)!=1:raise ValueError('Ice Screen2 identity changed')
+    return a[0]
+if operation=='iceAudit0528':
+    rows=[];refs=[]
+    for p in st.projectors:
+        try:rows.append(ice_cal0528(p))
+        except Exception as e:rows.append({'name':key(p),'uid':uid(p),'path':path(p),'error':str(e)})
+    for r in ice_refs0528():
+        try:refs.append(ice_ref_row0528(r))
+        except Exception as e:refs.append({'name':key(r),'uid':uid(r),'error':str(e)})
+    return {'show0310':True,'status':'OK','identity':identity,'projectors':rows,'references':refs}
+if operation=='iceRefs0528':
+    import math
+    s=ice_screen0528(q)
+    def close(a,b,t=.0008):
+        return len(a)==len(b) and all(abs(x-y)<=t for x,y in zip(a,b))
+    if getattr(s,'parent',None) or not close(ice_vec0528(s.offset),q['position']) or not close(ice_vec0528(s.rotation),q['rotation']) or not close(ice_vec0528(s.scale),[1,1,1]):
+        raise ValueError('Ice surface transform differs from plan; no reference points written')
+    if not close(xy(s.resolution),q['resolution']):raise ValueError('Ice surface raster differs')
+    vertices=[ice_vec0528(v.pos) for v in s.mesh.verts]
+    if not vertices:raise ValueError('Ice mesh has no readable vertices')
+    refs=ice_refs0528()
+    allrefs=resourceManager.allResources(d3.ReferencePoint)
+    jobs=[];existing=[]
+    for t in q['points']:
+        if not any(close(v,t['local']) for v in vertices):raise ValueError('Missing actual mesh vertex: '+t['name'])
+        name=t['name'].lower()
+        matches=[r for r in refs if key(r)==name]
+        if len(matches)>1:raise ValueError('Duplicate stage reference: '+name)
+        if matches:
+            row=ice_ref_row0528(matches[0])
+            if not close(row['world'],t['world']) or row['parent']!=uid(s):raise ValueError('Existing reference differs: '+name+'; preserved')
+            existing.append(row);continue
+        resource='objects/referencepoint/'+name+'.apx'
+        if resourceManager.exists(resource) or any(key(r)==name for r in allrefs):raise ValueError('Reference resource exists outside stage: '+name+'; preserved')
+        jobs.append((t,resource))
+    if q['preview']:
+        return {'show0310':True,'status':'REFS_PREVIEW','surface':path(s),'existing':existing,'create':[t['name'] for t,r in jobs]}
+    if not jobs:return {'show0310':True,'status':'EXISTING','references':existing}
+    # Create only missing points. Never remove/modify pre-existing reference points.
+    created=[];pending=None
+    try:
+        for t,resource in jobs:
+            pending=resourceManager.loadOrCreate(resource,d3.ReferencePoint)
+            if not isinstance(pending,d3.ReferencePoint):raise ValueError('ReferencePoint resource class mismatch')
+            markDirty(pending);markDirty(st)
+            pending.trueParent=s
+            pending.offset=Vec(*t['local'])
+            st.addReferencePoint(pending)
+            row=ice_ref_row0528(pending)
+            if row['parent']!=uid(s) or not close(row['world'],t['world']):raise ValueError('Reference point world readback mismatch: '+t['name'])
+            save(pending);created.append(row);pending=None
+        save(st)
+    except Exception as e:
+        # Keep successfully created points for inspection; detach only the failed,
+        # newly created point if it is unused. Do not delete any APX resource.
+        rollback=''
+        if pending is not None:
+            try:
+                if not pending.isInUse() and any(uid(r)==uid(pending) for r in ice_refs0528()):st.removeReferencePoint(pending)
+                save(st)
+            except Exception as rb:rollback=str(rb)
+        return {'show0310':True,'status':'REFS_PARTIAL','message':str(e),'rollback':rollback,'references':existing+created,'pending':path(pending) if pending is not None else ''}
+    final=ice_refs0528()
+    for row in existing+created:
+        if len([r for r in final if uid(r)==row['uid'] and close(ice_vec0528(r.worldPos),row['world'])])!=1:
+            return {'show0310':True,'status':'REFS_PARTIAL','message':'Final stage reference readback mismatch','references':existing+created}
+    return {'show0310':True,'status':'APPLIED','references':existing+created}
+if operation=='iceBlend0528':
+    s=ice_screen0528(q)
+    group=[p for p in st.projectors if any(uid(t)==uid(s) for t in p.screens)]
+    requested=set(t['uid'] for t in q['jobs'])
+    if requested!=set(uid(p) for p in group):raise ValueError('Ice projector membership differs; no blend changes')
+    if any(len(list(p.screens))!=1 or getattr(p,'parent',None) or p.hasStackedProjectors() or p.isStackedProjector() for p in group):
+        raise ValueError('Mixed surfaces / stacked / parented projectors require manual blend')
+    byuid={uid(p):p for p in group}
+    old={uid(p):ice_cal0528(p) for p in group}
+    if any(r['snapshot'] or not r['auto'] or r['lineups']<max(4,r['required']) for r in old.values()):raise ValueError('Finish QuickCal on every projector and disable snapshot before applying blend')
+    if q['modeSource'] not in byuid:raise ValueError('Select a live projector explicitly set to Exclude')
+    mode=int(byuid[q['modeSource']].includeOrExclude)
+    if mode!=q['excludeMode']:raise ValueError('Exclude mode changed since audit')
+    allp=list(st.projectors)
+    if len(allp)>128:raise ValueError('Too many projectors for safe blend update')
+    jobs=[]
+    for t in q['jobs']:
+        i=t['uid'];inc=set(t['include'])
+        if i in inc or not inc.issubset(requested) or len(inc)>11:raise ValueError('Invalid blend neighbor list or 12-projector limit')
+        for other in inc:
+            if i not in next(j['include'] for j in q['jobs'] if j['uid']==other):raise ValueError('Asymmetric blend neighbor list')
+        exclude=[p for p in allp if uid(p)!=i and uid(p) not in inc]
+        jobs.append((byuid[i],exclude))
+    planned=[{'uid':uid(p),'name':key(p),'exclude':[uid(x) for x in ex]} for p,ex in jobs]
+    if q['preview']:return {'show0310':True,'status':'BLEND_PREVIEW','mode':mode,'before':list(old.values()),'planned':planned}
+    if q['expected']!=[{'uid':r['uid'],'blend':r['blend'],'blendMode':r['blendMode'],'blendList':r['blendList']} for r in old.values()]:raise ValueError('Blend changed since preview; no write')
+    touched=[]
+    def verify(p,mode,ex,enabled):
+        return int(p.includeOrExclude)==mode and set(uid(x) for x in p.dseExclude)==set(uid(x) for x in ex) and int(p.autoSoftEdge)==enabled
+    try:
+        for p,ex in jobs:
+            original=(p,int(p.includeOrExclude),list(p.dseExclude),int(p.autoSoftEdge));touched.append(original)
+            if verify(p,mode,ex,1):continue
+            markDirty(p);p.includeOrExclude=mode;p.dseExclude=ex;p.autoSoftEdge=1
+            if not verify(p,mode,ex,1):raise ValueError('Dynamic Blend readback mismatch: '+key(p))
+            save(p)
+        if any(not verify(p,mode,ex,1) for p,ex in jobs):raise ValueError('Final blend readback mismatch')
+    except Exception as e:
+        errors=[]
+        for p,oldmode,ex,enabled in reversed(touched):
+            try:
+                p.includeOrExclude=oldmode;p.dseExclude=ex;p.autoSoftEdge=enabled;save(p)
+                if not verify(p,oldmode,ex,enabled):raise ValueError('Rollback readback mismatch')
+            except Exception as rb:errors.append(key(p)+': '+str(rb))
+        return {'show0310':True,'status':'BLEND_ROLLBACK_FAILED' if errors else 'BLEND_RESTORED','message':str(e),'rollback':errors}
+    return {'show0310':True,'status':'APPLIED','mode':mode,'planned':planned,'after':[ice_cal0528(p) for p in group],'note':'Designer recalculates Dynamic Blend; visual check required'}

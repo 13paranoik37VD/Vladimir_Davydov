@@ -1,0 +1,198 @@
+
+ // Ice Calibration Studio integration. Planning has no side effects until Commit.
+ const iceM0528=iceMath0528();
+ function iceName0528(n){return String(n).replace(/[^A-Za-z0-9_-]/g,'_').replace(/^[^A-Za-z0-9]+/,'').slice(0,60)||'ICE'}
+ function iceFrame0528(o){return {pos:o.pos.slice(),u:rotate([1,0,0],o.rot),v:rotate([0,1,0],o.rot)}}
+ function iceEligible0528(o){return o.visible&&(o.type==='surface'||o.type==='model'&&project.ice0528?.surfaceId===o.id)&&Math.abs(rotate([0,0,1],o.rot)[1])>.99999}
+ function icePJs0528(o){return project.objects.filter(p=>p.visible&&p.type==='projector'&&(Array.isArray(p.targetIds058)?p.targetIds058.includes(o.id):project.target===o.id))}
+ function iceInput0528(o){
+  if(!o||!iceEligible0528(o))throw Error('Выбери горизонтальную проекционную поверхность.');
+  const wh=o.type==='model'?[project.ice0528.cfg.w,project.ice0528.cfg.h]:dimensions(o).map(n=>n*o.scale);
+  if(!wh.every(n=>Number.isFinite(n)&&n>=.1&&n<=500))throw Error('Некорректные размеры льда');
+  const ps=icePJs0528(o).map(p=>{const b=projectorBasis(p);if(!b)throw Error('Не настроено наведение '+p.name);return {id:p.id,name:p.name,pos:p.pos.slice(),aim:p.aim.slice(),f:b.f,r:b.r,u:b.u,throw:p.throw,shiftX:p.shiftX||0,shiftY:p.shiftY||0,roll:p.roll||0,pxW:p.pxW,pxH:p.pxH,targets:p.targetIds058||[o.id]}});
+  if(new Set(ps.map(p=>p.name.toLowerCase())).size!==ps.length)throw Error('Повторяющиеся имена проекторов');
+  return {o,wh,frame:iceFrame0528(o),ps}
+ }
+ function iceSignature0528(o){const i=iceInput0528(o);return JSON.stringify([o.id,o.name,i.wh,o.pos,o.rot,o.scale,resolution(o),i.ps.map(p=>[p.id,p.name,p.pos,p.aim,p.throw,p.shiftX,p.shiftY,p.roll,p.pxW,p.pxH,p.targets])])}
+ function iceLocked0528(o){const a=project.ice0528;return !!(a?.locked&&o&&(o.id===a.surfaceId||a.result.stats.some(s=>s.id===o.id)))}
+ function iceCurrent0528(){
+  const a=project.ice0528;if(!a)throw Error('Сначала сохрани калибровочный план.');
+  const o=project.objects.find(o=>o.id===a.surfaceId);
+  if(!o||o.type!=='model'||o.scale!==1||iceSignature0528(o)!==a.signature||JSON.stringify([o.vertices,o.uvs,o.faces])!==JSON.stringify([a.result.geometry.vertices,a.result.geometry.uvs,a.result.geometry.faces]))throw Error('Проектная геометрия изменилась. План устарел; не отправляй точки/Blend.');
+  return {a,o}
+ }
+ function iceCSV0528(a){
+  const quote=s=>'"'+String(s??'').replace(/"/g,'""')+'"',A=[-a.cfg.w/2,0],B=[a.cfg.w/2,0];
+  return '\ufeff'+[['ID','Type','Local X (m)','Local Y (m)','World X (m)','World Y (m)','World Z (m)','A distance (m)','B distance (m)','Projectors'],...[...a.points,...a.checks].map(t=>[t.id,t.kind,...t.local.map(x=>x.toFixed(3)),...t.world.map(x=>x.toFixed(3)),iceM0528.dist(t.local,A).toFixed(3),iceM0528.dist(t.local,B).toFixed(3),t.projectors.join('; ')])].map(r=>r.map(quote).join(',')).join('\r\n')
+ }
+ function iceSVG0528(a,labels=true){
+  const W=1000,H=Math.max(360,Math.round(880*a.cfg.h/a.cfg.w)+110),s=Math.min(880/a.cfg.w,(H-90)/a.cfg.h),x=p=>500+p[0]*s,y=p=>H/2-p[1]*s,points=p=>p.map(t=>x(t).toFixed(2)+','+y(t).toFixed(2)).join(' ');
+  let svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto;background:#fff;color:#15232c"><polygon points="'+points(a.poly)+'" fill="#eaf4fb" stroke="#1b374a" stroke-width="2"/>';
+  a.foot.forEach((p,i)=>{if(p.length<3)return;const cx=p.reduce((n,t)=>n+t[0],0)/p.length,cy=p.reduce((n,t)=>n+t[1],0)/p.length;svg+='<polygon points="'+points(p)+'" fill="#3c8ac8" fill-opacity=".08" stroke="#4689b4" stroke-width="1"/><text x="'+x([cx,cy])+'" y="'+y([cx,cy])+'" font-size="12" text-anchor="middle" fill="#355266">'+safe(a.stats[i].name)+'</text>'});
+  svg+='<path d="M'+x([-a.cfg.w/2,0])+' '+y([0,0])+' H'+x([a.cfg.w/2,0])+'" stroke="#59768a" stroke-dasharray="4 5"/><text x="'+(x([-a.cfg.w/2,0])-15)+'" y="'+(y([0,0])-7)+'" font-size="14">A</text><text x="'+(x([a.cfg.w/2,0])+7)+'" y="'+(y([0,0])-7)+'" font-size="14">B</text>';
+  for(const t of [...a.points,...a.checks]){const color=t.kind==='control'?'#23874f':t.projectors.length>1?'#e57c19':t.kind==='edge'?'#c73e49':'#235ca2';svg+='<circle cx="'+x(t.local)+'" cy="'+y(t.local)+'" r="'+(t.kind==='control'?3:4)+'" fill="'+color+'" stroke="#fff" stroke-width=".8"><title>'+safe(t.id+' '+t.projectors.join(', '))+'</title></circle>';if(labels)svg+='<text x="'+(x(t.local)+4)+'" y="'+(y(t.local)-5)+'" font-size="10" fill="#0c2536">'+safe(t.id)+'</text>'}
+  svg+='<text x="500" y="24" font-size="15" text-anchor="middle">'+a.cfg.w.toFixed(3)+' × '+a.cfg.h.toFixed(3)+' m · R '+a.cfg.radius+' m</text><text x="500" y="'+(H-15)+'" font-size="12" text-anchor="middle">P: lineup · C: independent check · orange: shared · red: edge · A/B: tape baseline</text></svg>';return svg
+ }
+ function iceMapHTML0528(a,n){
+  const rows=[...a.points,...a.checks].map(t=>'<tr><td>'+safe(t.id)+'</td><td>'+safe(t.kind)+'</td><td>'+t.local[0].toFixed(3)+'</td><td>'+t.local[1].toFixed(3)+'</td><td>'+t.world.map(x=>x.toFixed(3)).join(' / ')+'</td><td>'+iceM0528.dist(t.local,[-a.cfg.w/2,0]).toFixed(3)+'</td><td>'+iceM0528.dist(t.local,[a.cfg.w/2,0]).toFixed(3)+'</td><td>'+safe(t.projectors.join(', '))+'</td></tr>').join('');
+  return '<!doctype html><meta charset="utf-8"><title>Ice marker plan</title><style>body{font:14px Arial;margin:24px;color:#18303e}table{border-collapse:collapse;width:100%}td,th{padding:5px;border:1px solid #abb8bf;text-align:left}h2{break-before:page}tr{break-inside:avoid}@media print{body{margin:8mm}button{display:none}}@page{size:landscape}</style><button onclick="window.print()">Print / Save PDF</button><h1>'+safe(n)+' — Ice Calibration</h1><p>Проверь фактический контур льда и длину базовой линии A–B = '+a.cfg.w.toFixed(3)+' м. A/B — середины торцевых краёв; локальная ось Y подписана относительно ориентации Stage. Все размеры в метрах. Зелёные C — отдельные контрольные точки, не QuickCal.</p>'+iceSVG0528(a)+'<h2>Marker schedule</h2><table><thead><tr><th>ID</th><th>Kind</th><th>Local X</th><th>Local Y</th><th>World X/Y/Z</th><th>A (m)</th><th>B (m)</th><th>Projectors</th></tr></thead><tbody>'+rows+'</tbody></table><h2>Projector schedule</h2>'+a.stats.map(s=>'<p><b>'+safe(s.name)+'</b>: '+safe(a.points.filter(p=>p.projectors.includes(s.name)).map(p=>p.id).join(', '))+' | check: '+safe(a.checks.filter(p=>p.projectors.includes(s.name)).map(p=>p.id).join(', '))+'</p>').join('')
+ }
+ function iceError0528(a,tol=20){
+  const rows=a.result.seams.map(s=>{const errors=[];for(const id of s.checks){const k=a.measurements?.[id],x=k?.[s.a],y=k?.[s.b];if(Array.isArray(x)&&Array.isArray(y))errors.push({id,mm:iceM0528.dist(x,y)})}return {...s,errors,max:errors.length?Math.max(...errors.map(e=>e.mm)):null,pass:errors.length?errors.every(e=>e.mm<=tol):null}});
+  return {toleranceMm:tol,seams:rows,measured:rows.filter(r=>r.max!==null).length,failed:rows.filter(r=>r.pass===false).length}
+ }
+ async function iceSend0528(ep,q){
+  if(!localDesktop)throw Error('Для связи с Designer открой настольное приложение.');
+  const info=await fetch('/bridge/info',{cache:'no-store'}).then(r=>r.json());
+  const r=await fetch('/bridge/show/0310',{method:'POST',headers:{'X-D3PB-Token':info.token,'Content-Type':'application/json'},body:JSON.stringify({host:ep.host,port:ep.port,root:ep.root||'',...q})});
+  let v=await r.json();if(!r.ok||v.error)throw Error(v.error||r.status);
+  for(let i=0;i<8;i++){if(typeof v==='string'){try{v=JSON.parse(v);continue}catch{break}}if(!v||typeof v!=='object'||v.show0310||v.show037||v.show038||v.mesh036)break;const n=v.value??v.returnValue??v.result;if(n===undefined||n===v)break;v=n}
+  if(!v||typeof v.status!=='string')throw Error('Unexpected Designer response');
+  return v
+ }
+ async function iceProbe0528(ep){
+  const v=await iceSend0528(ep,{op:'probe'});if(v.status!=='OK'||!Array.isArray(v.identity)||!Array.isArray(v.stage))throw Error('Designer probe: '+JSON.stringify(v));
+  const audit=await iceSend0528(ep,{op:'iceAudit0528',identity:v.identity});if(audit.status!=='OK'||JSON.stringify(audit.identity)!==JSON.stringify(v.identity))throw Error('QuickCal audit: '+JSON.stringify(audit));
+  return {v,audit}
+ }
+ function iceSurfaceRemote0528(o,v){const m=v.stage.filter(s=>String(s.name).toLowerCase()===o.name.toLowerCase()&&s.kind==='surface');if(m.length!==1||!m[0].uid||!m[0].path)throw Error('Сначала Build / Sync в Designer: нужен подтверждённый Screen2 '+o.name);return {surfaceUid:m[0].uid,surfacePath:m[0].path}}
+ function iceRefNames0528(a,o){return a.result.points.map(t=>({name:iceName0528(o.name)+'_'+t.id,local:[...t.local,0],world:t.world.slice()}))}
+ function iceAuditMatches0528(a,o,audit){
+  const refs=iceRefNames0528(a,o);
+  const rows=refs.map(t=>{const q=audit.references.filter(r=>r.name===t.name.toLowerCase()&&!r.error);return q.length===1&&iceM0528.dist(q[0].world,t.world)<.001?{...t,uid:q[0].uid}:null});
+  return rows.every(r=>r&&r.uid)?rows:null
+ }
+ function iceTestMedia0528(o,a){
+  const [W,H]=resolution(o);if(![W,H].every(n=>Number.isInteger(n)&&n>0&&n<=8192)||W*H>32e6)throw Error('Test PNG: максимум 8192 px / 32 MP');
+  const kinds=['markers','grid','white','gray','rgb'],assets=[];
+  for(const k of kinds){const c=mediaCanvas(W,H),g=c.getContext('2d');g.fillStyle=k==='white'?'#fff':k==='gray'?'#808080':k==='rgb'?'#000':'#111';g.fillRect(0,0,W,H);
+   const px=p=>(p[0]/a.cfg.w+.5)*W,py=p=>(.5-p[1]/a.cfg.h)*H;
+   if(k==='rgb'){['#f00','#0f0','#00f','#fff'].forEach((col,i)=>{g.fillStyle=col;g.fillRect(i*W/4,0,W/4,H)})}
+   if(k==='markers'||k==='grid'){
+    g.strokeStyle='#eee';g.lineWidth=Math.max(1,W/1800);
+    for(let x=Math.ceil(-a.cfg.w/2);x<a.cfg.w/2;x++){g.beginPath();g.moveTo(px([x,0]),0);g.lineTo(px([x,0]),H);g.stroke()}
+    for(let y=Math.ceil(-a.cfg.h/2);y<a.cfg.h/2;y++){g.beginPath();g.moveTo(0,py([0,y]));g.lineTo(W,py([0,y]));g.stroke()}
+    g.strokeStyle='#f9c44d';g.lineWidth=Math.max(2,W/700);g.beginPath();a.poly.forEach((p,i)=>i?g.lineTo(px(p),py(p)):g.moveTo(px(p),py(p)));g.closePath();g.stroke();
+    if(k==='markers')for(const p of [...a.points,...a.checks]){const x=px(p.local),y=py(p.local),r=Math.max(6,W/300);g.strokeStyle=p.kind==='control'?'#5dff9d':'#ffb35b';g.lineWidth=Math.max(2,W/1400);g.beginPath();g.moveTo(x-r,y);g.lineTo(x+r,y);g.moveTo(x,y-r);g.lineTo(x,y+r);g.stroke();g.font=Math.max(10,W/230)+'px sans-serif';g.fillStyle=g.strokeStyle;g.fillText(p.id,Math.max(1,Math.min(W-50,x+4)),Math.max(12,y-4))}
+   }
+   const x=uvAsset0514(o,c,'ICE_'+k);const prior=mediaAssets().find(b=>b.data===x.data&&b.w===W&&b.h===H);if(!prior&&!assets.some(b=>b.data===x.data))assets.push(x)
+  }
+  uvLimit0514(assets);change(()=>project.media=[...mediaAssets(),...assets]);say('Calibration test media: '+assets.length+' новых PNG. Назначь в Timeline вручную.','good')
+ }
+ function openIce0528(){
+  const owner=project,existing=project.ice0528;
+  let sid=existing?.surfaceId||obj()?.id||project.target,manual=clone(existing?.manual||[]),excluded=clone(existing?.excluded||[]),draft=existing?clone(existing.result):null,cfg=existing?clone(existing.cfg):{radius:0,margin:.04,count:6,spacing:1},sig=existing?.signature||null,live=existing?.lastAudit||null,busy=false,log='';
+  let ep={host:'',port:80,root:''};try{Object.assign(ep,JSON.parse(localStorage.getItem('d3pb-endpoint')||'{}'));ep.root=localStorage.getItem('d3pb-mesh-root:'+ep.host)||''}catch{}
+  const own=()=>{if(project!==owner||!$('#modal').open)throw Error('Проект или окно изменилось');};
+  const source=()=>project.objects.find(o=>o.id===sid);
+  const status=s=>{log=s;if($('#iceStatus0528'))$('#iceStatus0528').textContent=s};
+  const locked=()=>!!project.ice0528?.locked;
+  const val=id=>Number($('#'+id).value);
+  function config(){const i=iceInput0528(source());cfg={w:i.wh[0],h:i.wh[1],radius:val('iceR0528'),margin:val('iceMargin0528')/100,count:Math.round(val('iceN0528')),spacing:val('iceSpacing0528')};return i}
+  function calculate(){own();if(locked())throw Error('Калибровка защищена. Для нового плана сначала создай копию или явно разблокируй.');const i=config();if(!i.ps.length)throw Error('Назначь проекторы на лёд');draft=iceM0528.plan(i.frame,i.ps,cfg,manual,excluded);if(draft.points.length>300)throw Error('Слишком много маркеров для одного переноса');sig=iceSignature0528(i.o);status('Рассчитано: '+draft.points.length+' P + '+draft.checks.length+' C');render()}
+  function ensureDraft(){if(!draft||!source()||sig!==iceSignature0528(source()))throw Error('Пересчитай план после изменения геометрии / проекторов.');return draft}
+  function commit(){
+   own();if(locked())throw Error('План защищён');const d=ensureDraft(),o=source();
+   if(d.stats.some(s=>s.warning)&&!confirm('В плане есть недостаточное покрытие / точки. Сохранить для дальнейшего проектирования?'))return;
+   if(!confirm('Сделать '+o.name+' единым метрическим OBJ (Screen2)? ID, позиция, UV-растр, медиа и ссылки сохраняются. Если в Designer уже есть другая сетка, используй копию проекта или новое имя; старый ресурс не заменяется.'))return;
+   change(()=>{Object.assign(o,clone(d.geometry),{type:'model',scale:1,exportRole0517:'surface',width:d.cfg.w,height:d.cfg.h});for(const p of icePJs0528(o))if(!Array.isArray(p.targetIds058))p.targetIds058=[o.id];project.target=o.id;selected=o.id;project.ice0528={schema:1,surfaceId:o.id,cfg:clone(d.cfg),manual:clone(manual),excluded:clone(excluded),result:clone(d),locked:false,measurements:{},lastAudit:null,signature:''};project.ice0528.signature=iceSignature0528(o)});
+   sig=project.ice0528.signature;status('План сохранён. Теперь Build / Sync → Screen2; при WAIT_REOPEN переоткрой Designer.');render()
+  }
+  function inputs(){
+   ep={host:$('#iceHost0528').value.trim(),port:Math.round(val('icePort0528')),root:ep.root};if(!/^\d{1,3}(\.\d{1,3}){3}$/.test(ep.host)||ep.host.split('.').some(n=>+n>255)||ep.port<1||ep.port>65535)throw Error('Введи IPv4 Designer и порт');return ep
+  }
+  function action(fn){return async()=>{if(busy)return;busy=true;const buttons=$$('#modalBody button');buttons.forEach(b=>b.disabled=true);try{own();await fn()}catch(e){status(e.message||String(e));say(e.message||String(e),'warn')}finally{busy=false;buttons.forEach(b=>{if(b.isConnected)b.disabled=false})}}}
+  function savedCurrent(){const q=iceCurrent0528();if(q.a.surfaceId!==sid||!draft||JSON.stringify([draft.cfg,draft.points,draft.checks])!==JSON.stringify([q.a.result.cfg,q.a.result.points,q.a.result.checks]))throw Error('Сначала Commit показанного плана. Операции Designer работают только с сохранённой геометрией.');return q}
+  async function getLive(){
+   const {a,o}=savedCurrent();const e=inputs(),r=await iceProbe0528(e);own();if(a.lastAudit?.identity&&JSON.stringify(a.lastAudit.identity)!==JSON.stringify(r.audit.identity)&&a.locked)throw Error('Designer project/Stage изменился. Защищённый план привязан к прежней сцене.');
+   iceSurfaceRemote0528(o,r.v);live={...r.audit,ep:{host:e.host,port:e.port},checkedAt:new Date().toISOString()};
+   change(()=>a.lastAudit=clone(live));return {...r,a,o,e}
+  }
+  async function audit(){const r=await getLive();status('QuickCal: '+r.audit.projectors.length+' projectors · '+r.audit.references.length+' reference points. Данные конфигурации не заменяют Design.');render()}
+  async function refs(){
+   const {a,o,e,v,audit}=await getLive();if(a.result.coverage<.999&&!confirm('Расчётное покрытие '+(a.result.coverage*100).toFixed(1)+'%. Есть непокрытые зоны. Продолжить только на тестовом проекте?'))return;if(a.result.stats.some(s=>s.count<a.cfg.count||s.span<.35))throw Error('Недостаточно хорошо распределённых точек. Исправь проект перед QuickCal.');
+   const payload={op:'iceRefs0528',identity:v.identity,...iceSurfaceRemote0528(o,v),position:o.pos,rotation:o.rot,resolution:resolution(o),points:iceRefNames0528(a,o)};
+   const preview=await iceSend0528(e,{...payload,preview:true});if(preview.status!=='REFS_PREVIEW')throw Error('Reference preflight: '+JSON.stringify(preview));
+   if(!confirm('Создать '+preview.create.length+' Reference Points на '+o.name+'? '+preview.existing.length+' совпадают. Существующие точки не изменяются. Используй копию Designer в Solo.'))return;
+   if(localDesktop)await saveReportDisk('Ice_reference_before_0528',{identity:v.identity,preview,plan:a.result.points});
+   // Protect immediately, even if an API call only partly succeeds.
+   change(()=>a.locked=true);
+   const missing=new Set(preview.create.map(n=>n.toLowerCase())),pending=payload.points.filter(t=>missing.has(t.name.toLowerCase())),batches=[];
+   if(pending.length){batches.push(pending.slice(0,1));for(let i=1;i<pending.length;i+=12)batches.push(pending.slice(i,i+12))}
+   for(let i=0;i<batches.length;i++){own();const r=await iceSend0528(e,{...payload,points:batches[i],preview:false});if(localDesktop)await saveReportDisk('Ice_reference_batch_0528',{identity:v.identity,batch:i+1,result:r});if(!['APPLIED','EXISTING'].includes(r.status))throw Error('Reference transfer: '+JSON.stringify(r)+' — Calibration Lock включён; проверь отчёт');status('Reference batch '+(i+1)+' / '+batches.length+' confirmed')}
+   const after=await iceProbe0528(e);own();if(JSON.stringify(after.audit.identity)!==JSON.stringify(v.identity)||!iceAuditMatches0528(a,o,after.audit))throw Error('Reference readback failed; не начинай lineup до проверки.');
+   live={...after.audit,ep:{host:e.host,port:e.port},checkedAt:new Date().toISOString()};change(()=>a.lastAudit=clone(live));status('Все P подтверждены по UID и координатам. Calibration Lock включён.');render()
+  }
+  function adjacency(a,text){
+   const lines=text.split(/\n/).map(x=>x.trim()).filter(Boolean),names=a.result.stats.map(x=>x.name),map=new Map();
+   for(const l of lines){const parts=l.split('=');if(parts.length!==2)throw Error('Формат PJ_01=PJ_02,PJ_03');const n=parts[0].trim(),inc=parts[1].split(',').map(x=>x.trim()).filter(Boolean);if(!names.includes(n)||map.has(n)||inc.includes(n)||inc.some(x=>!names.includes(x))||new Set(inc).size!==inc.length||inc.length>11)throw Error('Некорректный список / лимит 12: '+n);map.set(n,inc)}
+   if(map.size!==names.length||names.some(n=>map.get(n).some(m=>!map.get(m)?.includes(n))))throw Error('Нужны все проекторы и симметричные списки соседей');return map
+  }
+  async function blend(){
+   const adj=$('#iceAdj0528').value,modeName=$('#iceModeSource0528').value,{a,o,e,v,audit}=await getLive(),map=adjacency(a,adj);
+   const rows=a.result.stats.map(s=>{const q=audit.projectors.filter(p=>p.name===s.name.toLowerCase()&&!p.error);if(q.length!==1)throw Error('Не прочитан '+s.name);return {...q[0],local:s.name}});
+   if(rows.some(r=>!r.auto||r.lineups<Math.max(4,r.required)))throw Error('Не все проекторы откалиброваны QuickCal.');
+   const mode=rows.find(r=>r.local===modeName);if(!mode)throw Error('Выбери проектор, вручную установленный в Exclude.');
+   if(!confirm('Проверь реальные зоны перекрытия! Списки из проектной модели можно исправить вручную. '+mode.local+' установлен в Exclude в Designer? Будет применён прочитанный режим '+mode.blendMode+' ко всей группе.'))return;
+   const byName=new Map(rows.map(r=>[r.local,r.uid])),payload={op:'iceBlend0528',identity:v.identity,...iceSurfaceRemote0528(o,v),modeSource:mode.uid,excludeMode:mode.blendMode,jobs:rows.map(r=>({uid:r.uid,include:map.get(r.local).map(n=>byName.get(n))}))};
+   const prev=await iceSend0528(e,{...payload,preview:true});if(prev.status!=='BLEND_PREVIEW')throw Error('Blend preflight: '+JSON.stringify(prev));
+   if(!confirm('Применить Dynamic Blend к '+rows.length+' проекторов с проверенными списками? Сохранённые snapshots не меняются, но живые маски пересчитаются.'))return;
+   await saveReportDisk('Ice_blend_before_0528',{identity:v.identity,preview:prev});change(()=>a.locked=true);
+   const r=await iceSend0528(e,{...payload,preview:false,expected:prev.before.map(r=>({uid:r.uid,blend:r.blend,blendMode:r.blendMode,blendList:r.blendList}))});await saveReportDisk('Ice_blend_result_0528',{identity:v.identity,result:r});
+   if(r.status!=='APPLIED')throw Error('Blend: '+JSON.stringify(r));
+   status('Dynamic Blend применён по readback. Проверь белое / серое поле и контрольные C.');render()
+  }
+  function render(){
+   const choices=project.objects.filter(iceEligible0528);if(!choices.some(o=>o.id===sid)){sid=choices[0]?.id||'';draft=null;sig=null;manual=[];excluded=[]}
+   const o=source(),saved=project.ice0528,lock=locked(),isSaved=!!saved&&saved.surfaceId===sid;
+   const options=choices.map(o=>'<option value="'+safe(o.id)+'" '+(o.id===sid?'selected':'')+'>'+safe(o.name)+'</option>').join('');
+   const pjs=o?icePJs0528(o):[],table=draft?'<div style="max-height:200px;overflow:auto"><table style="width:100%;font-size:12px"><tr><th>Projector</th><th>P</th><th>Edge</th><th>Shared</th><th>Span</th><th>Control</th><th>Check</th></tr>'+draft.stats.map(s=>'<tr><td>'+safe(s.name)+'</td><td>'+s.count+'</td><td>'+s.edge+'</td><td>'+s.shared+'</td><td>'+Math.round(s.span*100)+'%</td><td>'+s.control+'</td><td>'+safe(s.warning||'OK')+'</td></tr>').join('')+'</table></div>':'';
+   const pts=draft?[...draft.points,...draft.checks]:[],control=saved?.result.checks||[],err=isSaved?iceError0528(saved):null;
+   const liveRows=live?.projectors||[],auditRows=liveRows.map(r=>'<tr><td>'+safe(r.name)+'</td><td>'+safe(r.error?'API error':r.lineups+'/'+r.required)+'</td><td>'+safe(r.method||'')+'</td><td>'+safe(r.errors?.map(n=>Number(n).toFixed(2)).join(' / ')||r.error||'')+'</td><td>'+safe(String(r.blendMode??''))+'</td></tr>').join('');
+   modal('Ice Calibration Studio · '+appVersion,
+   '<p class="note">Метрический OBJ · точки на краю льда (без борта), общие P и независимые C · QuickCal · контроль · Dynamic Blend. Сетка отражает расчётную оптику, а не физически измеренное покрытие.</p>'+
+   '<div class="section"><h3>1 · Arena / projectors</h3><div class="row"><select id="iceSurface0528" style="flex:1">'+options+'</select><button id="iceNew0528">+ Ice surface</button><button id="iceAssign0528">Assign visible PJ</button></div><p>'+pjs.length+' projectors → '+safe(o?.name||'нет поверхности')+'</p>'+
+   '<div class="formgrid"><div><label>Corner radius (m)</label><input id="iceR0528" type="number" step=".1" value="'+cfg.radius+'"></div><div><label>Raster safety margin (%)</label><input id="iceMargin0528" type="number" min="0" max="20" value="'+(cfg.margin*100)+'"></div><div><label>Target lineup points / projector</label><input id="iceN0528" type="number" min="4" max="15" value="'+cfg.count+'"></div><div><label>Candidate step (m)</label><input id="iceSpacing0528" type="number" step=".1" value="'+cfg.spacing+'"></div></div><div class="row"><button id="iceCalc0528" class="primary">Calculate points + mesh</button><button id="iceSave0528">Commit as Screen2 OBJ</button></div></div>'+
+   (draft?'<div class="section"><h3>2 · Marker map</h3><p><b>'+draft.points.length+' P · '+draft.checks.length+' C · '+draft.geometry.vertices.length+' vertices · '+(draft.coverage*100).toFixed(1)+'% estimated coverage</b></p>'+iceSVG0528(draft)+table+'<p class="note">6–12 P обычно; для плоского льда выбор алгоритма / фиксированного throw ratio проверяется в Designer. Не выравнивай C в QuickCal. Покрытие — численная оценка; маркеры на скруглённых участках привязаны к аппроксимированному контуру.</p><div class="row"><button id="iceObj0528">OBJ</button><button id="iceCsv0528">CSV</button><button id="iceMap0528">Print marker map</button><button id="iceJson0528">Plan JSON</button><button id="iceMedia0528">Test PNGs</button></div></div>':'')+
+   '<details class="section"><summary>3 · Measured points / tape calculator</summary><p class="note">A и B — середины торцов льда; +Y — сторона локальной оси Y (см. World XYZ). Две рулетки от A/B, либо введи координаты прямо.</p><div class="formgrid"><div><label>Distance A (m)</label><input id="iceDA0528" type="number" step=".001" value="0"></div><div><label>Distance B (m)</label><input id="iceDB0528" type="number" step=".001" value="0"></div><div><label>Side</label><select id="iceSide0528"><option value="1">+ local Y</option><option value="-1">− local Y</option></select></div><div><button id="iceMeasure0528">Compute XY</button></div><div><label>Local X (m)</label><input id="iceX0528" type="number" step=".001" value="0"></div><div><label>Local Y (m)</label><input id="iceY0528" type="number" step=".001" value="0"></div></div><div class="row"><button id="iceAdd0528">Add measured + recalc</button><select id="iceRemoveID0528">'+pts.map(t=>'<option value="'+safe(t.id)+'">'+safe(t.id+' '+t.local.map(n=>n.toFixed(2)).join(' / '))+'</option>').join('')+'</select><button id="iceRemove0528">Exclude + recalc</button></div></details>'+
+   '<div class="section"><h3>4 · Designer / QuickCal</h3><div class="formgrid"><div><label>Director IPv4</label><input id="iceHost0528" value="'+safe(ep.host)+'"></div><div><label>API port</label><input id="icePort0528" type="number" value="'+ep.port+'"></div></div><div class="row"><button id="iceAudit0528">Read calibration</button><button id="iceRefs0528">Transfer P (preview)</button><button id="iceRemote0528">Export tablet controller</button></div><p class="note">Создание ReferencePoint проверяет вершины существующего Screen2, координаты и UID. На r33.1.3 требуется первый живой тест. Controller — HTML для локальной сети; изменения QuickCal отправляются только по явной команде.</p><p><b>Calibration Lock: '+(lock?'ON':'OFF')+'</b> <button id="iceLock0528">'+(lock?'Unlock planning':'Lock calibration')+'</button></p>'+
+   (auditRows?'<div style="max-height:180px;overflow:auto"><table style="width:100%;font-size:12px"><tr><th>PJ</th><th>Lineups</th><th>Method</th><th>Errors (px / API)</th><th>Blend mode</th></tr>'+auditRows+'</table></div>':'')+'</div>'+
+   '<details class="section"><summary>5 · Seam verification / Dynamic Blend</summary><p class="note">Для каждой C измерь отклонение реального перекрестия от физической точки по двум локальным осям в миллиметрах, отдельно для каждого PJ. Это независимый тест, не RMS QuickCal.</p><div class="formgrid"><div><label>Control marker</label><select id="iceCheckID0528">'+control.map(t=>'<option value="'+safe(t.id)+'">'+safe(t.id)+'</option>').join('')+'</select></div><div><label>Projector</label><select id="iceCheckPJ0528"></select></div><div><label>ΔX (mm)</label><input id="iceDX0528" type="number" value="0"></div><div><label>ΔY (mm)</label><input id="iceDY0528" type="number" value="0"></div></div><div class="row"><button id="iceCheckSave0528">Save measurement</button><button id="iceCheckReport0528">Export seam report</button></div><p>'+ (err?err.measured+'/'+err.seams.length+' seams measured · '+err.failed+' exceed '+err.toleranceMm+' mm (default)':'No saved plan')+'</p>'+
+   '<label>Blend neighbours — review actual overlap, symmetric list, ≤11 neighbours each</label><textarea id="iceAdj0528" rows="5" style="width:100%">'+safe((draft?.neighbours||[]).map(r=>r.name+'='+r.include.join(',')).join('\n'))+'</textarea><label>Reference projector manually set to Exclude in Designer</label><select id="iceModeSource0528">'+(draft?.stats||[]).map(t=>'<option>'+safe(t.name)+'</option>').join('')+'</select><button id="iceBlend0528">Preview &amp; apply Dynamic Blend</button></details><pre id="iceStatus0528" style="white-space:pre-wrap;max-height:130px;overflow:auto">'+safe(log)+'</pre>',null,'Close');
+   const on=(id,fn)=>{const b=$('#'+id);if(b)b.onclick=action(fn)};
+   $('#iceSurface0528').onchange=()=>{if(lock){$('#iceSurface0528').value=sid;status('План защищён; используй копию.');return}sid=$('#iceSurface0528').value;draft=null;sig=null;manual=[];excluded=[];render()};
+   for(const id of ['iceR0528','iceMargin0528','iceN0528','iceSpacing0528']){$('#'+id).disabled=lock;$('#'+id).onchange=()=>{cfg={...cfg,radius:val('iceR0528'),margin:val('iceMargin0528')/100,count:Math.round(val('iceN0528')),spacing:val('iceSpacing0528')};if(!lock){draft=null;sig=null;status('Настройки изменились. Нажми Calculate.')}};}
+   on('iceNew0528',()=>{if(lock)throw Error('Сначала копия / unlock');modal('New ice surface','<div class="formgrid"><label>Name<input id="iceNewName0528" value="'+safe(uniqueSurface054('ICE'))+'"></label><label>Length (m)<input id="iceNewW0528" type="number" value="60"></label><label>Width (m)<input id="iceNewH0528" type="number" value="30"></label><label>Raster W<input id="iceNewPX0528" type="number" value="3840"></label><label>Raster H<input id="iceNewPY0528" type="number" value="1920"></label></div>',()=>{const n=validSurfaceName054($('#iceNewName0528').value),w=val('iceNewW0528'),h=val('iceNewH0528'),pxW=val('iceNewPX0528'),pxH=val('iceNewPY0528');if(project.objects.some(o=>o.name.toLowerCase()===n.toLowerCase())||![w,h].every(n=>n>=.1&&n<=500)||![pxW,pxH].every(n=>Number.isInteger(n)&&n>0&&n<=32768))throw Error('Invalid dimensions / duplicate name');const p=make('surface',n,{width:w,height:h,pxW,pxH,rot:[-90,0,0]});change(()=>{project.objects.push(p);project.target=p.id;selected=p.id});$('#modal').close();openIce0528();return false},'Create')});
+   on('iceAssign0528',()=>{if(lock||!o)throw Error('Выбери незаблокированный лёд');if(confirm('Назначить все видимые проекторы только на '+o.name+'? Другие цели этих проекторов будут заменены локально.')){change(()=>project.objects.filter(p=>p.visible&&p.type==='projector').forEach(p=>p.targetIds058=[o.id]));draft=null;sig=null;render()}});
+   on('iceCalc0528',calculate);on('iceSave0528',commit);
+   on('iceObj0528',()=>download(iceName0528(o.name)+'_calibration.obj',iceM0528.obj(ensureDraft().geometry),'text/plain'));
+   on('iceCsv0528',()=>download(iceName0528(o.name)+'_markers.csv',iceCSV0528(ensureDraft()),'text/csv'));
+   on('iceMap0528',()=>download(iceName0528(o.name)+'_marker_map.html',iceMapHTML0528(ensureDraft(),o.name),'text/html'));
+   on('iceJson0528',()=>download(iceName0528(o.name)+'_calibration.json',JSON.stringify({name:o.name,position:o.pos,rotation:o.rot,plan:ensureDraft()},null,2),'application/json'));
+   on('iceMedia0528',()=>{const {a,o}=savedCurrent();iceTestMedia0528(o,a.result);status('Тестовые PNG в Media Library')});
+   on('iceMeasure0528',()=>{const i=config(),p=iceM0528.measure([-i.wh[0]/2,0],[i.wh[0]/2,0],val('iceDA0528'),val('iceDB0528'),val('iceSide0528'));$('#iceX0528').value=p[0].toFixed(4);$('#iceY0528').value=p[1].toFixed(4);status('Measured local XY: '+p.map(n=>n.toFixed(4)).join(' / '))});
+   on('iceAdd0528',()=>{if(lock)throw Error('План защищён');const p=[val('iceX0528'),val('iceY0528')];if(!p.every(Number.isFinite))throw Error('Invalid XY');manual.push(p);try{calculate()}catch(e){manual.pop();throw e}});
+   on('iceRemove0528',()=>{if(lock)throw Error('План защищён');const id=$('#iceRemoveID0528').value,t=pts.find(t=>t.id===id);if(!t)throw Error('Нет точки');manual=manual.filter(p=>iceM0528.dist(p,t.local)>.001);excluded.push(t.local);calculate()});
+   on('iceAudit0528',audit);on('iceRefs0528',refs);on('iceBlend0528',blend);
+   on('iceRemote0528',async()=>{const {a,o,e,audit}=await getLive();const refs=iceAuditMatches0528(a,o,audit);if(!refs)throw Error('Сначала Transfer P и подтверждение всех координат.');change(()=>a.locked=true);const data=iceRemoteData0528(a,o,audit,refs,e);download(iceName0528(o.name)+'_QuickCal_Remote.html',iceRemoteHTML0528(data),'text/html');status('HTML экспортирован. Открой в браузере планшета на монтажной сети / как Designer plugin.');render()});
+   on('iceLock0528',()=>{if(!saved)throw Error('Сначала Commit');if(lock&&!confirm('Разблокировать план локально? QuickCal в Designer не сбрасывается. Рекомендуется работать на копии.'))return;change(()=>saved.locked=!lock);render()});
+   const cp=$('#iceCheckID0528'),pj=$('#iceCheckPJ0528');
+   function fillP(){const t=control.find(t=>t.id===cp.value);pj.innerHTML=(t?.projectors||[]).map(n=>'<option>'+safe(n)+'</option>').join('');fillV()}
+   function fillV(){const q=saved?.measurements?.[cp.value]?.[pj.value];$('#iceDX0528').value=q?.[0]??0;$('#iceDY0528').value=q?.[1]??0}
+   cp.onchange=fillP;pj.onchange=fillV;fillP();
+   on('iceCheckSave0528',()=>{const {a}=savedCurrent(),t=control.find(t=>t.id===cp.value),n=pj.value,xy=[val('iceDX0528'),val('iceDY0528')];if(!t?.projectors.includes(n)||xy.some(v=>!Number.isFinite(v)||Math.abs(v)>100000))throw Error('Invalid control measurement');change(()=>{a.measurements=a.measurements||{};a.measurements[t.id]={...a.measurements[t.id],[n]:xy}});status('Измерение сохранено');render()});
+   on('iceCheckReport0528',()=>{const {a}=savedCurrent();download('Ice_seam_report_0528.json',JSON.stringify({report:iceError0528(a),measurements:a.measurements,quickcal:a.lastAudit},null,2),'application/json')});
+  }
+  render()
+ }
+ function installIce0528(){
+  const previous=loadProject;
+  loadProject=function(raw){const src=JSON.parse(raw),p=previous(raw),a=src.ice0528;
+   if(a?.schema===1&&p.objects.some(o=>o.id===a.surfaceId&&o.type==='model')&&a.cfg&&a.result&&Array.isArray(a.result.points)&&a.result.points.length<=300&&Array.isArray(a.result.stats)&&a.result.stats.length<=64&&Array.isArray(a.result.checks)&&Array.isArray(a.result.geometry?.vertices)&&Array.isArray(a.result.geometry?.uvs)&&Array.isArray(a.result.geometry?.faces)&&typeof a.signature==='string'){p.ice0528=clone(a)}
+   return p
+  };
+  const oldPlane=targetPlane;targetPlane=function(id=project.target){const o=project.objects.find(x=>x.id===id),a=project.ice0528;if(o?.type==='model'&&a?.surfaceId===id){const f=iceFrame0528(o);return {t:o,u:f.u,v:f.v,n:cross(f.u,f.v),w:a.cfg.w*o.scale,h:a.cfg.h*o.scale}}return oldPlane(id)};
+  const button=document.createElement('button');button.id='iceStudio0528';button.textContent='Ice Calibration';button.title='Ice Calibration Studio · OBJ, QuickCal, Blend';button.onclick=openIce0528;
+  const host=$('.global-tools')||$('header');if(host&&!$('#iceStudio0528'))host.append(button);
+  const old=renderInspector;renderInspector=function(){old.apply(this,arguments);const o=obj(),el=$('#inspector');if(!o||!el||!iceEligible0528(o)&&!iceLocked0528(o))return;const d=document.createElement('div');d.innerHTML=block('Ice Calibration','<button id="iceInspector0528" class="wide">Open Ice Calibration Studio</button>'+(iceLocked0528(o)?'<p class="note">Calibration Lock ON — pose sync protected.</p>':''));el.prepend(d);$('#iceInspector0528').onclick=openIce0528};
+ }

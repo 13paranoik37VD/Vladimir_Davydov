@@ -1,0 +1,42 @@
+
+    elif op=='iceAudit0528':
+        pass
+    elif op in ('iceRefs0528','iceBlend0528'):
+        q['surfaceUid']=valid_text(d['surfaceUid'],120)
+        q['surfacePath']=valid_text(d['surfacePath'],512)
+        if not re.fullmatch(r'objects/screen2/[^/\\\x00-\x1f]+\.apx',q['surfacePath'],re.I):raise ValueError('Invalid ice surface path')
+        q['preview']=d.get('preview') is True
+        def v(xs,n,lo=-100000,hi=100000):
+            if not isinstance(xs,list) or len(xs)!=n:raise ValueError('Invalid vector')
+            return [number(x,lo,hi) for x in xs]
+        if op=='iceRefs0528':
+            q['position']=v(d['position'],3);q['rotation']=v(d['rotation'],3)
+            q['resolution']=v(d['resolution'],2,1,1000000)
+            a=d['points']
+            if not isinstance(a,list) or not 1<=len(a)<=300:raise ValueError('Invalid reference point count')
+            q['points']=[]
+            for t in a:
+                n=valid_text(t['name'],100)
+                if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_-]{0,80}_P[0-9]{3,4}',n,re.I):raise ValueError('Invalid reference point name')
+                local=v(t['local'],3);world=v(t['world'],3)
+                if abs(local[2])>.000001:raise ValueError('Reference point is not on local ice plane')
+                q['points'].append({'name':n,'local':local,'world':world})
+            if len(set(t['name'].lower() for t in q['points']))!=len(q['points']):raise ValueError('Duplicate reference point name')
+        else:
+            q['modeSource']=valid_text(d['modeSource'],120);q['excludeMode']=integer(d['excludeMode'],0,10)
+            a=d['jobs']
+            if not isinstance(a,list) or not 1<=len(a)<=64:raise ValueError('Invalid blend jobs')
+            q['jobs']=[]
+            for t in a:
+                inc=t['include']
+                if not isinstance(inc,list) or len(inc)>11:raise ValueError('Invalid blend neighbors')
+                q['jobs'].append({'uid':valid_text(t['uid'],120),'include':[valid_text(x,120) for x in inc]})
+            if len(set(t['uid'] for t in q['jobs']))!=len(q['jobs']):raise ValueError('Duplicate blend job')
+            q['expected']=[]
+            if not q['preview']:
+                a=d['expected']
+                if not isinstance(a,list) or len(a)!=len(q['jobs']):raise ValueError('Missing blend snapshot')
+                for t in a:
+                    inc=t['blendList']
+                    if not isinstance(inc,list) or len(inc)>128:raise ValueError('Invalid old blend list')
+                    q['expected'].append({'uid':valid_text(t['uid'],120),'blend':integer(t['blend'],0,10),'blendMode':integer(t['blendMode'],0,10),'blendList':[valid_text(x,120) for x in inc]})

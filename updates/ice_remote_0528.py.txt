@@ -63,7 +63,53 @@ def ice_validate_refs0530(s,stage,q):
         world=ice_vec0528(mat.transform(Vec(*matches[0])))
         if not ice_close0530(world,t['world']):
             raise ValueError('World vertex mismatch '+t['name']+': actual '+str(world)+' expected '+str(t['world'])+'; transform '+str(actual)+'; no reference points written')
+
+    if q['points']:
+        # UV correspondence can be inspected without changing the imported mesh.
+        uvrows=[]
+        try:
+            for t in q['points']:
+                vv=[v for v in s.mesh.verts if ice_close0530(ice_vec0528(v.pos),t['local'])]
+                if vv:
+                    uvrows.append({'name':t['name'],'local':t['local'],'uv':xy(vv[0].texCoord)})
+        except Exception as e:
+            actual['uvReadError']=str(e)
+        actual['uvSamples']=uvrows
     return actual
+
+
+if operation=='icePose0531':
+    s=ice_screen0528(q)
+    try:
+        actual=ice_validate_refs0530(s,st,q)
+        return {'show0310':True,'status':'EXISTING','transform':actual,'verifiedVertices':len(q['points'])}
+    except ValueError as e:
+        reason=str(e)
+    # Never move existing points or calibrated surfaces. Only correct the
+    # specific observed X-angle convention on canonical horizontal ice.
+    if not ice_stage_parent0530(s,st) or not ice_close0530(ice_vec0528(s.offset),q['position']) or not ice_close0530(ice_vec0528(s.scale),[1,1,1]) or not ice_close0530(xy(s.resolution),q['resolution']):
+        raise ValueError('Ice pose differs beyond the supported rotation correction: '+reason)
+    old=ice_vec0528(s.rotation);new=q['rotation']
+    if not (abs(abs(new[0])-90)<.00001 and abs(new[1])<.00001 and abs(new[2])<.00001 and ice_close0530(old,[-new[0],0,0])):
+        raise ValueError('Unsupported ice rotation: '+reason)
+    if any(ice_ref_row0528(t)['parent']==uid(s) for t in ice_refs0528()):
+        raise ValueError('Existing ice Reference Points; pose preserved')
+    if any(any(uid(x)==uid(s) for x in p.screens) and ice_cal_locked0528(p) for p in st.projectors):
+        raise ValueError('Existing QuickCal; ice pose preserved')
+    if q['preview']:
+        return {'show0310':True,'status':'POSE_PREVIEW','before':old,'desired':new,'reason':reason}
+    try:
+        markDirty(s);s.rotation=Vec(*new)
+        actual=ice_validate_refs0530(s,st,q)
+        save(s)
+    except Exception as e:
+        try:
+            s.rotation=Vec(*old);save(s)
+            if not ice_close0530(ice_vec0528(s.rotation),old):raise ValueError('Rotation rollback differs')
+        except Exception as rb:
+            return {'show0310':True,'status':'POSE_ROLLBACK_FAILED','message':str(e),'rollback':str(rb)}
+        return {'show0310':True,'status':'POSE_RESTORED','message':str(e)}
+    return {'show0310':True,'status':'APPLIED','transform':actual,'verifiedVertices':len(q['points'])}
 
 if operation=='iceRefs0528':
     s=ice_screen0528(q)
@@ -120,7 +166,7 @@ if operation=='iceBlend0528':
     group=[p for p in st.projectors if any(uid(t)==uid(s) for t in p.screens)]
     requested=set(t['uid'] for t in q['jobs'])
     if requested!=set(uid(p) for p in group):raise ValueError('Ice projector membership differs; no blend changes')
-    if any(len(list(p.screens))!=1 or getattr(p,'parent',None) or p.hasStackedProjectors() or p.isStackedProjector() for p in group):
+    if any(len(list(p.screens))!=1 or not ice_stage_parent0530(p,st) or p.hasStackedProjectors() or p.isStackedProjector() for p in group):
         raise ValueError('Mixed surfaces / stacked / parented projectors require manual blend')
     byuid={uid(p):p for p in group}
     old={uid(p):ice_cal0528(p) for p in group}

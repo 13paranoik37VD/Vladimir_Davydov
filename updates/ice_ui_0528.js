@@ -90,6 +90,69 @@
   const val=id=>Number($('#'+id).value);
   function config(){const i=iceInput0528(source());cfg={w:i.wh[0],h:i.wh[1],radius:val('iceR0528'),margin:val('iceMargin0528')/100,count:Math.round(val('iceN0528')),spacing:val('iceSpacing0528')};return i}
   function calculate(){own();if(locked())throw Error('Калибровка защищена. Для нового плана сначала создай копию или явно разблокируй.');const i=config();if(!i.ps.length)throw Error('Назначь проекторы на лёд');draft=iceM0528.plan(i.frame,i.ps,cfg,manual,excluded);if(draft.points.length>300)throw Error('Слишком много маркеров для одного переноса');sig=iceSignature0528(i.o);status('Рассчитано: '+draft.points.length+' P + '+draft.checks.length+' C');render()}
+
+  function autoLayout0529(){
+   own();if(locked())throw Error('Calibration Lock: расстановка защищена. Для новой геометрии используй копию проекта.');
+   const input=config(),o=input.o,existing=icePJs0528(o),isNew=!existing.length,wh=input.wh,initialSignature=iceSignature0528(o);
+   if(existing.some(p=>iceLocked0528(p)||(Array.isArray(p.targetIds058)&&p.targetIds058.some(id=>id!==o.id))))throw Error('Auto Layout: сначала назначь проекторы только на выбранный лёд. Защищённые объекты не перемещаются.');
+   const initialCount=existing.length||14,mean=existing.length?existing.reduce((s,p)=>s+Math.max(0,p.pos[1]-o.pos[1]),0)/existing.length:16;
+   let settings={count:initialCount,cols:0,orientation:'auto',mode:'throw',height:Math.max(.1,mean||16),overlap:Math.max(.15,2*cfg.margin+.03),zoom:false};
+   let previousProfile=null,remember=false;
+   const options=(n,c)=>'<option value="0">Auto (best grid)</option>'+Array.from({length:n},(_,i)=>i+1).filter(i=>n%i===0).map(i=>'<option value="'+i+'" '+(i===c?'selected':'')+'>'+i+' × '+n/i+'</option>').join('');
+   function form(){
+    modal('Ice Auto Layout · '+appVersion,
+    '<p><b>'+safe(o.name)+'</b> · '+wh.map(v=>v.toFixed(2)).join(' × ')+' m · '+(isNew?'создание новой группы':existing.length+' существующих проекторов')+'</p>'+
+    (isNew?'<label>Количество проекторов (1–64)</label><input id="iceLayoutCount0529" type="number" min="1" max="64" value="'+settings.count+'">'+profileFields():'<p class="note">ID, имена, профили, разрешения, Feeds и медиа существующих проекторов сохраняются. Меняются Position, Aim, Roll; Lens Shift обнуляется. Локальная ручная калибровка сбрасывается только после Apply.</p>')+
+    '<div class="formgrid"><div><label>Grid (columns × rows)</label><select id="iceLayoutCols0529">'+options(settings.count,settings.cols)+'</select></div><div><label>Orientation</label><select id="iceLayoutOrient0529"><option value="auto">Auto</option><option value="landscape">Landscape</option><option value="portrait">Portrait</option></select></div><div><label>Linear overlap (%)</label><input id="iceLayoutOverlap0529" type="number" min="0" max="45" step="1" value="'+(settings.overlap*100).toFixed(1)+'"></div><div><label>Mounting mode</label><select id="iceLayoutMode0529"><option value="throw">Keep Throw / calculate height</option><option value="height">Fixed height (above ice)</option></select></div><div><label>Fixed height (m above ice)</label><input id="iceLayoutHeight0529" type="number" min=".1" max="500" step=".1" value="'+settings.height.toFixed(2)+'"></div></div><label><input id="iceLayoutZoom0529" type="checkbox" '+(settings.zoom?'checked':'')+'> Fixed height: adjust Throw within lens range</label><p class="note">Перекрытие увеличивается при необходимости для запаса QuickCal. Расчёт вертикального подвеса — предварительная геометрия, не проверка допустимости реального риггинга. Без препятствий, теней и фотометрии.</p>',
+    ()=>{
+     if(project!==owner||locked()||iceSignature0528(o)!==initialSignature)throw Error('Сцена изменилась. Открой Auto Layout заново.');
+     settings={count:isNew?val('iceLayoutCount0529'):existing.length,cols:val('iceLayoutCols0529'),orientation:$('#iceLayoutOrient0529').value,mode:$('#iceLayoutMode0529').value,height:val('iceLayoutHeight0529'),overlap:val('iceLayoutOverlap0529')/100,zoom:$('#iceLayoutZoom0529').checked};
+     if(!Number.isInteger(settings.count)||settings.count<1||settings.count>64||(isNew&&project.objects.length+settings.count>1500))throw Error('Количество: 1–64; лимит объектов 1500');
+     let ps;
+     if(isNew){
+      const d=getProfileFields();previousProfile=d;remember=$('#pjRemember').checked;
+      const used=new Set(project.objects.map(x=>x.name.toLowerCase()));let k=1;
+      ps=Array.from({length:settings.count},()=>{let name;do{name='PJ_'+String(k++).padStart(2,'0')}while(used.has(name.toLowerCase()));used.add(name.toLowerCase());return make('projector',name,{...clone(d),targetIds058:[o.id],pos:[o.pos[0],o.pos[1]+Math.max(.1,settings.height||16),o.pos[2]],aim:o.pos.slice()})});
+     }else ps=existing.slice().sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
+     const layout=iceLayoutObjects0529(ps,cfg,input.frame,settings),prepared=layout.result.map(p=>{const b=projectorBasis(p);if(!b)throw Error('Invalid projector orientation: '+p.name);return {id:p.id,name:p.name,pos:p.pos,aim:p.aim,f:b.f,r:b.r,u:b.u,throw:p.throw,shiftX:p.shiftX,shiftY:p.shiftY,roll:p.roll,pxW:p.pxW,pxH:p.pxH,targets:[o.id]}});
+     const candidate=iceM0528.plan(input.frame,prepared,cfg,manual,excluded),coverage=iceLayoutCoverage0529(candidate);
+     if(candidate.points.length>300)throw Error('Слишком много маркеров. Уменьши число точек.');
+     const pct=x=>(x*100).toFixed(1)+'%',heights=layout.units.map(q=>q.height),th=layout.units.map(q=>q.throw),range=x=>Math.min(...x).toFixed(2)+(Math.max(...x)-Math.min(...x)>.0001?'–'+Math.max(...x).toFixed(2):'');
+     const incomplete=coverage.safe<.99999||coverage.edge<.99999||candidate.stats.some(s=>s.count<cfg.count||s.span<.35)||candidate.seams.some(s=>s.points.length<2);
+     $('#modal').close();
+     modal('Auto Layout · preview',
+      '<p><b>'+layout.c+' × '+layout.r+' · '+(layout.portrait?'Portrait':'Landscape')+'</b> · '+layout.result.length+' PJ</p>'+
+      '<div class="stats"><div class="stat"><small>Coverage (sampled)</small><b>'+pct(coverage.raw)+'</b></div><div class="stat"><small>Safe coverage</small><b>'+pct(coverage.safe)+'</b></div><div class="stat"><small>Safe perimeter</small><b>'+pct(coverage.edge)+'</b></div><div class="stat"><small>Linear overlap ≥</small><b>'+pct(layout.overlap)+'</b></div></div>'+
+      '<p>Высота от льда: <b>'+range(heights)+' м</b> · Throw: <b>'+range(th)+'</b> · минимальный кадр: '+layout.tw.toFixed(2)+' × '+layout.th.toFixed(2)+' м · общая зона: '+layout.gw.toFixed(2)+' × '+layout.gh.toFixed(2)+' м.</p>'+
+      '<p>Калибровка: '+candidate.points.length+' P · '+candidate.checks.length+' C · '+candidate.seams.length+' общих зон.</p>'+
+      (incomplete?'<p style="color:#e8a56a"><b>Недостаточное покрытие / опорные точки.</b> Измени высоту, оптику, число проекторов или схему. Применение только для дальнейшего проектирования.</p>':'<p class="note">Расчётное покрытие и периметр проверены на сетке выборки. На монтаже обязательно проверь физические ограничения и QuickCal.</p>')+
+      iceSVG0528(candidate)+
+      '<div style="max-height:180px;overflow:auto"><table style="width:100%;font-size:12px"><tr><th>PJ</th><th>XYZ (m)</th><th>Throw</th><th>Roll</th></tr>'+layout.result.map(p=>'<tr><td>'+safe(p.name)+'</td><td>'+p.pos.map(x=>x.toFixed(2)).join(' / ')+'</td><td>'+p.throw.toFixed(3)+'</td><td>'+p.roll.toFixed(1)+'°</td></tr>').join('')+'</table></div><button id="iceLayoutBack0529">← Adjust parameters</button>',
+      ()=>{
+       if(project!==owner||locked()||iceSignature0528(o)!==initialSignature)throw Error('Сцена изменилась. Auto Layout отменён.');
+       if(incomplete&&!confirm('Покрытие или точки недостаточны. Применить расчётную расстановку только для теста?'))return false;
+       if(!isNew&&!confirm('Переместить '+existing.length+' существующих проекторов? Ручная локальная калибровка этих проекторов будет сброшена. В Designer ничего не записывается.'))return false;
+       change(()=>{
+        if(isNew){for(const p of layout.result)project.objects.push(p);if(remember&&previousProfile?.profile){const d=previousProfile,p=d.profile;project.pjCatalog??=[];project.pjCatalog.push({id:uid(),brand:p.brand,model:p.model,w:d.pxW,h:d.pxH,lm:d.lumens,lenses:[[p.lens,p.min,p.max]]})}}
+        else for(const q of layout.result){const p=project.objects.find(p=>p.id===q.id);Object.assign(p,{pos:q.pos,aim:q.aim,roll:q.roll,throw:q.throw,shiftX:0,shiftY:0,targetIds058:[o.id],calibration:defaultCal()})}
+        project.target=o.id;selected=o.id;projectionSelection=new Set(layout.result.map(p=>p.id))
+       });
+       draft=candidate;sig=iceSignature0528(o);live=null;
+       status('Auto Layout: '+layout.c+' × '+layout.r+' · safe coverage '+pct(coverage.safe)+' · '+candidate.points.length+' P. Проверь карту и Commit as Screen2 OBJ.');
+       $('#modal').close();render();return false
+      },'Apply layout + points');
+     $('#iceLayoutBack0529').onclick=()=>{$('#modal').close();form()};
+     $('#modalCancel').onclick=()=>{$('#modal').close();render()};
+     return false
+    },'Preview layout');
+    $('#iceLayoutOrient0529').value=settings.orientation;$('#iceLayoutMode0529').value=settings.mode;
+    if(isNew){bindProfileFields();if(previousProfile){const d=previousProfile;setProfileFields({brand:d.profile.brand,model:d.profile.model,lens:d.profile.lens,w:d.pxW,h:d.pxH,lm:d.lumens,min:d.profile.min,max:d.profile.max,throw:d.throw});$('#pjRemember').checked=remember}$('#iceLayoutCount0529').onchange=()=>{const n=val('iceLayoutCount0529');settings.cols=0;$('#iceLayoutCols0529').innerHTML=options(Number.isInteger(n)&&n>=1&&n<=64?n:1,0)}}
+    const mode=()=>{$('#iceLayoutHeight0529').disabled=$('#iceLayoutMode0529').value!=='height';$('#iceLayoutZoom0529').disabled=$('#iceLayoutMode0529').value!=='height'};$('#iceLayoutMode0529').onchange=mode;mode();
+    $('#modalCancel').onclick=()=>{$('#modal').close();render()};
+   }
+   form()
+  }
+
   function ensureDraft(){if(!draft||!source()||sig!==iceSignature0528(source()))throw Error('Пересчитай план после изменения геометрии / проекторов.');return draft}
   function commit(){
    own();if(locked())throw Error('План защищён');const d=ensureDraft(),o=source();
@@ -151,7 +214,7 @@
    const liveRows=live?.projectors||[],auditRows=liveRows.map(r=>'<tr><td>'+safe(r.name)+'</td><td>'+safe(r.error?'API error':r.lineups+'/'+r.required)+'</td><td>'+safe(r.method||'')+'</td><td>'+safe(r.errors?.map(n=>Number(n).toFixed(2)).join(' / ')||r.error||'')+'</td><td>'+safe(String(r.blendMode??''))+'</td></tr>').join('');
    modal('Ice Calibration Studio · '+appVersion,
    '<p class="note">Метрический OBJ · точки на краю льда (без борта), общие P и независимые C · QuickCal · контроль · Dynamic Blend. Сетка отражает расчётную оптику, а не физически измеренное покрытие.</p>'+
-   '<div class="section"><h3>1 · Arena / projectors</h3><div class="row"><select id="iceSurface0528" style="flex:1">'+options+'</select><button id="iceNew0528">+ Ice surface</button><button id="iceAssign0528">Assign visible PJ</button></div><p>'+pjs.length+' projectors → '+safe(o?.name||'нет поверхности')+'</p>'+
+   '<div class="section"><h3>1 · Arena / projectors</h3><div class="row"><select id="iceSurface0528" style="flex:1">'+options+'</select><button id="iceNew0528">+ Ice surface</button><button id="iceAssign0528">Assign visible PJ</button></div><div class="row"><button id="iceAutoLayout0529" class="primary">'+(pjs.length?'Auto Layout · расставить '+pjs.length+' PJ':'+ Projectors · Auto Layout')+'</button></div><p>'+pjs.length+' projectors → '+safe(o?.name||'нет поверхности')+'</p>'+
    '<div class="formgrid"><div><label>Corner radius (m)</label><input id="iceR0528" type="number" step=".1" value="'+cfg.radius+'"></div><div><label>Raster safety margin (%)</label><input id="iceMargin0528" type="number" min="0" max="20" value="'+(cfg.margin*100)+'"></div><div><label>Target lineup points / projector</label><input id="iceN0528" type="number" min="4" max="15" value="'+cfg.count+'"></div><div><label>Candidate step (m)</label><input id="iceSpacing0528" type="number" step=".1" value="'+cfg.spacing+'"></div></div><div class="row"><button id="iceCalc0528" class="primary">Calculate points + mesh</button><button id="iceSave0528">Commit as Screen2 OBJ</button></div></div>'+
    (draft?'<div class="section"><h3>2 · Marker map</h3><p><b>'+draft.points.length+' P · '+draft.checks.length+' C · '+draft.geometry.vertices.length+' vertices · '+(draft.coverage*100).toFixed(1)+'% estimated coverage</b></p>'+iceSVG0528(draft)+table+'<p class="note">6–12 P обычно; для плоского льда выбор алгоритма / фиксированного throw ratio проверяется в Designer. Не выравнивай C в QuickCal. Покрытие — численная оценка; маркеры на скруглённых участках привязаны к аппроксимированному контуру.</p><div class="row"><button id="iceObj0528">OBJ</button><button id="iceCsv0528">CSV</button><button id="iceMap0528">Print marker map</button><button id="iceJson0528">Plan JSON</button><button id="iceMedia0528">Test PNGs</button></div></div>':'')+
    '<details class="section"><summary>3 · Measured points / tape calculator</summary><p class="note">A и B — середины торцов льда; +Y — сторона локальной оси Y (см. World XYZ). Две рулетки от A/B, либо введи координаты прямо.</p><div class="formgrid"><div><label>Distance A (m)</label><input id="iceDA0528" type="number" step=".001" value="0"></div><div><label>Distance B (m)</label><input id="iceDB0528" type="number" step=".001" value="0"></div><div><label>Side</label><select id="iceSide0528"><option value="1">+ local Y</option><option value="-1">− local Y</option></select></div><div><button id="iceMeasure0528">Compute XY</button></div><div><label>Local X (m)</label><input id="iceX0528" type="number" step=".001" value="0"></div><div><label>Local Y (m)</label><input id="iceY0528" type="number" step=".001" value="0"></div></div><div class="row"><button id="iceAdd0528">Add measured + recalc</button><select id="iceRemoveID0528">'+pts.map(t=>'<option value="'+safe(t.id)+'">'+safe(t.id+' '+t.local.map(n=>n.toFixed(2)).join(' / '))+'</option>').join('')+'</select><button id="iceRemove0528">Exclude + recalc</button></div></details>'+
@@ -164,7 +227,7 @@
    for(const id of ['iceR0528','iceMargin0528','iceN0528','iceSpacing0528']){$('#'+id).disabled=lock;$('#'+id).onchange=()=>{cfg={...cfg,radius:val('iceR0528'),margin:val('iceMargin0528')/100,count:Math.round(val('iceN0528')),spacing:val('iceSpacing0528')};if(!lock){draft=null;sig=null;status('Настройки изменились. Нажми Calculate.')}};}
    on('iceNew0528',()=>{if(lock)throw Error('Сначала копия / unlock');modal('New ice surface','<div class="formgrid"><label>Name<input id="iceNewName0528" value="'+safe(uniqueSurface054('ICE'))+'"></label><label>Length (m)<input id="iceNewW0528" type="number" value="60"></label><label>Width (m)<input id="iceNewH0528" type="number" value="30"></label><label>Raster W<input id="iceNewPX0528" type="number" value="3840"></label><label>Raster H<input id="iceNewPY0528" type="number" value="1920"></label></div>',()=>{const n=validSurfaceName054($('#iceNewName0528').value),w=val('iceNewW0528'),h=val('iceNewH0528'),pxW=val('iceNewPX0528'),pxH=val('iceNewPY0528');if(project.objects.some(o=>o.name.toLowerCase()===n.toLowerCase())||![w,h].every(n=>n>=.1&&n<=500)||![pxW,pxH].every(n=>Number.isInteger(n)&&n>0&&n<=32768))throw Error('Invalid dimensions / duplicate name');const p=make('surface',n,{width:w,height:h,pxW,pxH,rot:[-90,0,0]});change(()=>{project.objects.push(p);project.target=p.id;selected=p.id});$('#modal').close();openIce0528();return false},'Create')});
    on('iceAssign0528',()=>{if(lock||!o)throw Error('Выбери незаблокированный лёд');if(confirm('Назначить все видимые проекторы только на '+o.name+'? Другие цели этих проекторов будут заменены локально.')){change(()=>project.objects.filter(p=>p.visible&&p.type==='projector').forEach(p=>p.targetIds058=[o.id]));draft=null;sig=null;render()}});
-   on('iceCalc0528',calculate);on('iceSave0528',commit);
+   on('iceAutoLayout0529',autoLayout0529);on('iceCalc0528',calculate);on('iceSave0528',commit);
    on('iceObj0528',()=>download(iceName0528(o.name)+'_calibration.obj',iceM0528.obj(ensureDraft().geometry),'text/plain'));
    on('iceCsv0528',()=>download(iceName0528(o.name)+'_markers.csv',iceCSV0528(ensureDraft()),'text/csv'));
    on('iceMap0528',()=>download(iceName0528(o.name)+'_marker_map.html',iceMapHTML0528(ensureDraft(),o.name),'text/html'));

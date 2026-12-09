@@ -1679,6 +1679,7 @@ function installProjectionView0510(){
    'for p in st.projectors:',
    '    r={"uid":str(p.uid),"resolution":[float(p.resolution.x),float(p.resolution.y)],"points":[]}',
    '    try:',
+   '        r["canMethod"]=hasattr(p.config,"calibMethod") and hasattr(p.config,"fixThrowRatio") and hasattr(d3,"CalibMethod") and hasattr(d3.CalibMethod,"IterLM") and hasattr(d3.CalibMethod,"Auto")',
    '        for cp in p.config._points:',
    '            ps=list(cp.singlePosePoints)',
    '            a={"uid":str(cp.point.uid),"poses":len(ps)}',
@@ -1719,7 +1720,7 @@ function installProjectionView0510(){
   function pinch(){const [a,b]=[...fingers.values()];return {d:Math.max(.001,Math.hypot(a[0]-b[0],a[1]-b[1])),mid:[(a[0]+b[0])/2,(a[1]+b[1])/2]}}
   canvas.addEventListener('pointerdown',e=>{if(busy)return;e.preventDefault();canvas.setPointerCapture(e.pointerId);const q=pointer(e);fingers.set(e.pointerId,q);
    if(fingers.size===2){if(drag?.kind==='move'){ $('x').value=drag.old[0];$('y').value=drag.old[1];staged=false;}const k=pinch();drag={kind:'pinch',z:zoom,d:k.d,anchor:rasterAt(...k.mid)};paint();return}
-   if(fingers.size!==1)return;drag={kind:armed&&point()?'move':'pan',old:[num('x'),num('y')],start:q,pan:pan.slice(),moved:false};});
+   if(fingers.size!==1)return;drag={kind:armed&&point()?'move':'pan',pj:pj()?.uid,pt:point()?.uid,old:[num('x'),num('y')],start:q,pan:pan.slice(),moved:false};});
   canvas.addEventListener('pointermove',e=>{if(!fingers.has(e.pointerId)||!drag)return;e.preventDefault();const q=pointer(e);fingers.set(e.pointerId,q);
    if(drag.kind==='pinch'&&fingers.size===2){const k=pinch();zoom=clamp(drag.z*k.d/drag.d,1,8);pan=drag.anchor.map((v,i)=>v-(k.mid[i]-.5)/zoom);setZoom(zoom);return}
    if(fingers.size!==1||drag.kind==='pinch')return;
@@ -1728,13 +1729,13 @@ function installProjectionView0510(){
    if(drag.kind==='pan'){pan=drag.pan.map((v,i)=>v-(q[i]-drag.start[i])/zoom);clampPan();paint()}});
   function endPointer(e,cancel=false){if(!fingers.has(e.pointerId))return;const d=drag;fingers.delete(e.pointerId);if(fingers.size)return;drag=null;
    if(d?.kind==='move'&&cancel){$('x').value=d.old[0];$('y').value=d.old[1];staged=false;paint();return}
-   if(d?.kind==='move'&&d.moved&&armed&&staged){task(async()=>{await apply()})()}}
+   if(d?.kind==='move'&&d.moved&&armed&&staged){if(d.pj!==pj()?.uid||d.pt!==point()?.uid){showPoint();status('Selection changed — gesture discarded');return}task(async()=>{await apply()})()}}
   canvas.addEventListener('pointerup',e=>endPointer(e));canvas.addEventListener('pointercancel',e=>endPointer(e,true));canvas.addEventListener('lostpointercapture',e=>endPointer(e,true));
   $('zoom').oninput=()=>setZoom(Number($('zoom').value));$('zoomReset').onclick=()=>{zoom=1;pan=[.5,.5];setZoom(1)};$('recenter').onclick=()=>{const p=pj();if(p){pan=[num('x')/Math.max(1,p.resolution[0]-1),num('y')/Math.max(1,p.resolution[1]-1)];clampPan();paint()}};
   $('fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();else status('Fullscreen API not available; use browser full-screen / landscape')}catch(e){status(e.message)}};
-  function enable(){for(const b of document.querySelectorAll('button[data-write]'))b.disabled=busy||!armed;for(const b of document.querySelectorAll('button:not([data-write])'))b.disabled=busy;$('arm').disabled=busy;for(const id of ['pj','pt','host','port','x','y','step','method'])$(id).disabled=busy}
+  function enable(){for(const b of document.querySelectorAll('button[data-write]'))b.disabled=busy||!armed;for(const b of document.querySelectorAll('button:not([data-write])'))b.disabled=busy;$('arm').disabled=busy;$('setMethod').disabled=busy||!armed||live?.projectors?.find(q=>q.uid===pj()?.uid)?.canMethod!==true;for(const id of ['pj','pt','host','port','x','y','step','method'])$(id).disabled=busy}
   function task(fn){return async()=>{if(busy)return;busy=true;enable();try{await fn()}catch(e){armed=false;$('arm').checked=false;status('STOP: '+(e.message||e)+' — reconnect / check Designer before retry')}finally{busy=false;enable()}}}
-  async function read(){let version='unknown';try{const v=(await api('/api/session/status/project')).result?.version;if(v)version='r'+[v.major,v.minor,v.hotfix].join('.')}catch{}$('version').textContent='Designer '+version;const r=await verify();showPoint();const p=pj(),a=await api('/api/session/quickcal/projectorcalibration?uid='+encodeURIComponent(p.uid));$('stats').textContent=JSON.stringify(a.info||a.result||{},null,2);$('methodInfo').textContent='Selected: '+(a.info?.selectedCalibrationMethod||'unknown')+' · Used: '+(a.info?.usedCalibrationMethod||'unknown')+' · Fixed optics: '+String(a.info?.fixedThrowRatio??'unknown');status('Connected. '+p.name+' / '+r.points.length+' stored points.')}
+  async function read(){let version='unknown';try{const v=(await api('/api/session/status/project')).result?.version;if(v)version='r'+[v.major,v.minor,v.hotfix].join('.')}catch{}$('version').textContent='Designer '+version;const r=await verify();showPoint();const p=pj();let a={};try{a=await api('/api/session/quickcal/projectorcalibration?uid='+encodeURIComponent(p.uid))}catch(e){a={info:{warning:'Calibration summary API unavailable: '+e.message}}}$('stats').textContent=JSON.stringify(a.info||a.result||{},null,2);$('methodInfo').textContent='Selected: '+(a.info?.selectedCalibrationMethod||'unknown')+' · Used: '+(a.info?.usedCalibrationMethod||'unknown')+' · Fixed optics: '+String(a.info?.fixedThrowRatio??'unknown');status('Connected. '+p.name+' / '+r.points.length+' stored points.')}
   async function apply(dx=0,dy=0){
    if(!armed||!point()||selected!==point().uid)throw Error('Select point and arm writes');
    const p=pj(),t=point(),x=Math.round(num('x')+dx),y=Math.round(num('y')+dy);
@@ -1762,7 +1763,7 @@ function installProjectionView0510(){
   }
 
   async function setMethod(){
-   if(!armed)throw Error('Enable writes first');const p=pj(),before=await verify(),m=$('method').value;
+   if(!armed)throw Error('Enable writes first');const p=pj(),before=await verify(),m=$('method').value;if(before.canMethod!==true)throw Error('Method API unavailable; use Designer UI');
    if(before.points.some(q=>q.poses>0))throw Error('Existing lineups preserved. Change method manually in Designer if needed, or test on a fresh projector.');
    if(!['IterLM','Auto'].includes(m)||!confirm('Set '+m+(m==='IterLM'?' with fixed throw ratio/lens shift':' with automatic optics')+' for '+p.name+'? Verify actual lens settings first.'))return;
    const script=[

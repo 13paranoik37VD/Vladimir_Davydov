@@ -379,7 +379,7 @@ function open0310(prefill={}){
   for(const o of raw){const n=key(o.name);if(!n||names.has(n))throw Error('Повторяющееся имя Stage: '+o.name);names.add(n);const k=kind(o);
    if(!k){unsupported.push({name:o.name,type:o.type});continue}
    const expected=resolution(o).slice();
-   if(complex(o)){meshes.push({name:o.name,kind:k,expected,body:{...Object.fromEntries(fields.filter(x=>o[x]!==undefined).map(x=>[x,clone(o[x])])),...(cubeUVMode0520(o)?{uvExport0515:cubeUVMode0520(o)}:{}),meshRole0517:k}});continue}
+   if(complex(o)){meshes.push({name:o.name,kind:k,expected,body:{...Object.fromEntries(fields.filter(x=>o[x]!==undefined).map(x=>[x,clone(o[x])])),...(cubeUVMode0520(o)?{uvExport0515:cubeUVMode0520(o)}:{}),...(iceDesign0531(o)?{rot:iceRotation0531(o)}:{}),meshRole0517:k}});continue}
    const q={id:o.id,name:o.name,kind:k,pos:o.pos.slice(),rot:o.rot.slice(),resolution:expected};
    if(k==='projector'){q.aim=o.aim.slice();q.throw=o.throw;q.shift=[o.shiftX||0,o.shiftY||0];q.roll=o.roll||0;const t=pjTargets058(o)[0],k=t&&kind(t);if(t?.visible&&['led','surface'].includes(k)){q.target=t.id;q.targetKind=k;q.targetName=t.name}}
    else q.size=dimensions(o).map(v=>v*o.scale);
@@ -537,6 +537,7 @@ function open0310(prefill={}){
   const names=project.objects.filter(o=>o.visible&&o.type==='projector'&&group.ids.includes(o.id)).map(o=>o.name);
   if(!names.length)return;
   if(project.objects.some(o=>names.includes(o.name)&&iceLocked0528(o))){out({operation:'blend',status:'PRESERVED',message:'Ice Calibration Lock: use Ice Calibration Studio for Dynamic Blend'});return}
+  const audit=await send(p,{op:'projectorAudit051',identity:v.identity});if(audit.status!=='OK'||!sameIdentity(audit.identity,v.identity)||names.some(n=>{const a=audit.projectors?.filter(r=>key(r.name)===key(n));return a?.length!==1||a[0].error||a[0].calibrationProtected!==false})){out({operation:'blend',status:'PRESERVED',message:'Live QuickCal protected or audit unavailable; use Ice Calibration Studio'});return}
   $('#progress310').textContent='Dynamic Blend…';
   const setting=id=>{const x=$(id).value.trim();if(!x)return null;const n=Number(x);if(!Number.isFinite(n)||n<.1||n>5)throw Error('Gamma / curve power must be 0.1–5');return n};
   const r=await send(p,{op:'blend050',identity:v.identity,names,enabled:true,gamma:setting('#gamma050'),power:setting('#power050')});out({operation:'blend',...r});
@@ -553,6 +554,13 @@ function open0310(prefill={}){
    assertOpen();if(iceLocked0528(o)){out({operation:'sync',status:'PRESERVED',screen:o.name,message:'Ice Calibration Lock'});continue}const a=inv.stage.filter(r=>key(r.name)===key(o.name)&&r.kind!=='projector');
    if(a.length!==1){out({operation:'sync',status:'SKIPPED',screen:o.name,message:'Screen missing or ambiguous'});continue}const r=a[0];
    if(protectedPaths.has(String(r.path).toLowerCase())){out({operation:'sync',status:'PRESERVED',screen:o.name,message:'Target of QuickCal-protected projector'});continue}
+   if(iceDesign0531(o)){
+    const a=project.ice0528,payload={op:'icePose0531',identity:v.identity,surfaceUid:r.uid,surfacePath:r.path,position:o.pos,rotation:iceRotation0531(o),resolution:resolution(o),points:iceRefNames0528(a,o)};
+    iceCurrent0528();const pre=await send(p,{...payload,preview:true});out({operation:'icePose0531',screen:o.name,...pre});
+    if(pre.status==='EXISTING')continue;if(pre.status!=='POSE_PREVIEW')throw Error('Ice pose verification stopped: '+JSON.stringify(pre));
+    if(!confirm('Исправить ориентацию '+o.name+' в Designer? Сначала будет проверена каждая вершина. Существующие Reference Points и калибровка защищены.'))throw Error('Ice orientation correction declined');
+    const result=await send(p,{...payload,preview:false});out({operation:'icePose0531',screen:o.name,...result});if(!['APPLIED','EXISTING'].includes(result.status))throw Error('Ice orientation correction stopped: '+JSON.stringify(result));continue
+   }
    if(near(r.position,o.pos)&&near(r.rotation,o.rot)){out({operation:'sync',status:'EXISTING',screen:o.name,position:r.position,rotation:r.rotation});continue}
    if(!r.position||!r.rotation||r.parent||!near(r.resolution,resolution(o))){out({operation:'sync',status:'SKIPPED',screen:o.name,message:'Transform cannot be safely updated'});continue}
    const value=await send(p,{op:'syncPose050',identity:v.identity,uid:r.uid,path:r.path,kind:r.kind,oldPosition:r.position,oldRotation:r.rotation,position:o.pos,rotation:o.rot,resolution:resolution(o)});
@@ -1644,11 +1652,11 @@ function installProjectionView0510(){
    const pts=a.result.points.filter(t=>t.projectors.includes(p.name)).map(t=>{const ref=refs.find(r=>r.name===iceName0528(o.name)+'_'+t.id),uv=iceM0528.raster(a.result.frame,p,t.local);if(!ref||!uv)throw Error('Point is not mapped: '+t.id);return {id:t.id,name:ref.name,uid:ref.uid,guess:[Math.round(uv[0]*(p.pxW-1)),Math.round(uv[1]*(p.pxH-1))],world:t.world}});
    return {name:p.name,uid:r[0].uid,resolution:r[0].resolution,points:pts}
   });
-  return {version:'0.5.28',name:o.name,identity:audit.identity,host:ep.host,port:ep.port,projectors}
+  return {version:'0.5.31',name:o.name,identity:audit.identity,host:ep.host,port:ep.port,projectors}
  }
  function iceRemoteClient0528(plan){
   const $=id=>document.getElementById(id),status=s=>{$('status').textContent=String(s)},num=id=>Number($(id).value);
-  let live=null,busy=false,armed=false,selected=null;
+  let live=null,busy=false,armed=false,selected=null,zoom=1,pan=[.5,.5],drag=null,staged=false;const fingers=new Map();
   $('title').textContent=plan.name+' · Ice QuickCal';$('identity').textContent=plan.identity.join(' / ');$('host').value=plan.host;$('port').value=plan.port;
   for(const p of plan.projectors){const op=document.createElement('option');op.value=p.uid;op.textContent=p.name;$('pj').append(op)}
   const pj=()=>plan.projectors.find(p=>p.uid===$('pj').value),point=()=>pj()?.points.find(p=>p.uid===$('pt').value);
@@ -1685,17 +1693,48 @@ function installProjectionView0510(){
    const v=await py(auditScript);if(JSON.stringify(v.identity)!==JSON.stringify(plan.identity))throw Error('Wrong Designer project / Stage; write blocked');
    const p=pj(),r=v.projectors.filter(q=>q.uid===p?.uid&&!q.error);if(r.length!==1||JSON.stringify(r[0].resolution)!==JSON.stringify(p.resolution))throw Error('Projector identity or raster changed');
    const refs=await api('/api/session/quickcal/referencepoints');if(!Array.isArray(refs.result)||!p.points.every(t=>refs.result.some(q=>String(q.uid)===t.uid)))throw Error('Reference points missing; reload calibration plan');
-   live=v;return r[0]
+   live=v;progress();return r[0]
   }
+  function progress(){for(const op of $('pj').options){const p=plan.projectors.find(x=>x.uid===op.value),r=live?.projectors?.find(x=>x.uid===p?.uid);const n=p?.points.filter(t=>r?.points?.some(q=>q.uid===t.uid&&q.poses===1&&q.pixel)).length||0;op.textContent=p.name+' · '+(r?n:'?')+'/'+p.points.length}const p=pj(),r=live?.projectors?.find(x=>x.uid===p?.uid);for(const op of $('pt').options){const t=p?.points.find(t=>t.uid===op.value);op.textContent=(r?.points?.some(q=>q.uid===t?.uid&&q.poses===1&&q.pixel)?'✓ ': '○ ')+t.id+' · '+t.name}$('progress').textContent='Stored lineups only — verify physical alignment';}
   function showPoint(){
    const p=pj(),t=point(),r=live?.projectors?.find(q=>q.uid===p?.uid),m=r?.points?.find(q=>q.uid===t?.uid&&q.poses===1&&q.pixel);
-   selected=t?.uid||null;const a=m?.pixel||t?.guess||[0,0];$('x').value=Math.round(a[0]);$('y').value=Math.round(a[1]);$('position').textContent=m?'Read from single-pose QuickCal':'Design estimate only — visually verify first';$('world').textContent=t?t.world.map(x=>Number(x).toFixed(3)).join(' / ')+' m':'—';paint()
+   selected=t?.uid||null;staged=false;const a=m?.pixel||t?.guess||[0,0];$('x').value=Math.round(a[0]);$('y').value=Math.round(a[1]);$('position').textContent=m?'Read from single-pose QuickCal':'Design estimate only — visually verify first';$('world').textContent=t?t.world.map(x=>Number(x).toFixed(3)).join(' / ')+' m':'—';if(p){pan=[a[0]/Math.max(1,p.resolution[0]-1),a[1]/Math.max(1,p.resolution[1]-1)];clampPan()}progress();paint()
   }
   function fillPoints(){const p=pj();$('pt').replaceChildren();for(const t of p?.points||[]){const o=document.createElement('option');o.value=t.uid;o.textContent=t.id+' · '+t.name;$('pt').append(o)}showPoint()}
-  function paint(){const p=pj(),x=num('x'),y=num('y'),c=$('raster'),g=c.getContext('2d'),w=c.width,h=c.height;g.fillStyle='#142333';g.fillRect(0,0,w,h);g.strokeStyle='#395669';g.lineWidth=1;for(let i=1;i<8;i++){g.beginPath();g.moveTo(i*w/8,0);g.lineTo(i*w/8,h);g.moveTo(0,i*h/8);g.lineTo(w,i*h/8);g.stroke()}if(!p||!Number.isFinite(x)||!Number.isFinite(y))return;const a=x/(p.resolution[0]-1)*w,b=y/(p.resolution[1]-1)*h;g.strokeStyle='#ffd07c';g.lineWidth=2;g.beginPath();g.moveTo(a-18,b);g.lineTo(a+18,b);g.moveTo(a,b-18);g.lineTo(a,b+18);g.stroke();g.beginPath();g.arc(a,b,10,0,Math.PI*2);g.stroke()}
-  function enable(){for(const b of document.querySelectorAll('button[data-write]'))b.disabled=busy||!armed;for(const b of document.querySelectorAll('button:not([data-write])'))b.disabled=busy;$('arm').disabled=busy}
+
+  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+  function clampPan(){const m=.5/zoom;pan=pan.map(v=>clamp(v,m,1-m))}
+  function setZoom(z){zoom=clamp(z,1,8);clampPan();$('zoom').value=String(zoom);$('zoomLabel').textContent=zoom.toFixed(1)+'×';paint()}
+  function screen(u,v){return [(u-pan[0])*zoom+.5,(v-pan[1])*zoom+.5]}
+  function rasterAt(x,y){return [clamp((x-.5)/zoom+pan[0],0,1),clamp((y-.5)/zoom+pan[1],0,1)]}
+  function pointer(e){const b=$('raster').getBoundingClientRect();return [(e.clientX-b.left)/b.width,(e.clientY-b.top)/b.height]}
+  function paint(){const p=pj(),x=num('x'),y=num('y'),c=$('raster'),g=c.getContext('2d'),w=c.width,h=c.height;g.fillStyle='#142333';g.fillRect(0,0,w,h);g.strokeStyle='#395669';g.lineWidth=1;
+   for(let i=0;i<=16;i++){const a=screen(i/16,i/16);g.beginPath();g.moveTo(a[0]*w,0);g.lineTo(a[0]*w,h);g.moveTo(0,a[1]*h);g.lineTo(w,a[1]*h);g.stroke()}
+   if(!p||!Number.isFinite(x)||!Number.isFinite(y))return;
+   const r=live?.projectors?.find(q=>q.uid===p.uid);
+   for(const t of p.points){if(t.uid===point()?.uid)continue;const m=r?.points?.find(q=>q.uid===t.uid&&q.poses===1&&q.pixel);const a=m?.pixel||t.guess,[u,v]=screen(a[0]/Math.max(1,p.resolution[0]-1),a[1]/Math.max(1,p.resolution[1]-1));g.fillStyle=m?'#69dcad':'#7295ae';g.beginPath();g.arc(u*w,v*h,4,0,Math.PI*2);g.fill();g.font='12px system-ui';g.fillText(t.id,u*w+6,v*h-5)}
+   const [u,v]=screen(x/Math.max(1,p.resolution[0]-1),y/Math.max(1,p.resolution[1]-1)),a=u*w,b=v*h;g.strokeStyle=staged?'#fff':'#ffd07c';g.lineWidth=2;g.beginPath();g.moveTo(a-18,b);g.lineTo(a+18,b);g.moveTo(a,b-18);g.lineTo(a,b+18);g.stroke();g.beginPath();g.arc(a,b,10,0,Math.PI*2);g.stroke()}
+  function previewAt(q){const p=pj();if(!p)return;const [x,y]=rasterAt(...q);$('x').value=Math.round(x*(p.resolution[0]-1));$('y').value=Math.round(y*(p.resolution[1]-1));staged=true;$('position').textContent='Preview — release to write / Send to confirm';paint()}
+  const canvas=$('raster');
+  function pinch(){const [a,b]=[...fingers.values()];return {d:Math.max(.001,Math.hypot(a[0]-b[0],a[1]-b[1])),mid:[(a[0]+b[0])/2,(a[1]+b[1])/2]}}
+  canvas.addEventListener('pointerdown',e=>{if(busy)return;e.preventDefault();canvas.setPointerCapture(e.pointerId);const q=pointer(e);fingers.set(e.pointerId,q);
+   if(fingers.size===2){if(drag?.kind==='move'){ $('x').value=drag.old[0];$('y').value=drag.old[1];staged=false;}const k=pinch();drag={kind:'pinch',z:zoom,d:k.d,anchor:rasterAt(...k.mid)};paint();return}
+   if(fingers.size!==1)return;drag={kind:armed&&point()?'move':'pan',old:[num('x'),num('y')],start:q,pan:pan.slice(),moved:false};});
+  canvas.addEventListener('pointermove',e=>{if(!fingers.has(e.pointerId)||!drag)return;e.preventDefault();const q=pointer(e);fingers.set(e.pointerId,q);
+   if(drag.kind==='pinch'&&fingers.size===2){const k=pinch();zoom=clamp(drag.z*k.d/drag.d,1,8);pan=drag.anchor.map((v,i)=>v-(k.mid[i]-.5)/zoom);setZoom(zoom);return}
+   if(fingers.size!==1||drag.kind==='pinch')return;
+   if(Math.hypot(q[0]-drag.start[0],q[1]-drag.start[1])>.008)drag.moved=true;
+   if(drag.kind==='move'&&drag.moved)previewAt(q);
+   if(drag.kind==='pan'){pan=drag.pan.map((v,i)=>v-(q[i]-drag.start[i])/zoom);clampPan();paint()}});
+  function endPointer(e,cancel=false){if(!fingers.has(e.pointerId))return;const d=drag;fingers.delete(e.pointerId);if(fingers.size)return;drag=null;
+   if(d?.kind==='move'&&cancel){$('x').value=d.old[0];$('y').value=d.old[1];staged=false;paint();return}
+   if(d?.kind==='move'&&d.moved&&armed&&staged){task(async()=>{await apply()})()}}
+  canvas.addEventListener('pointerup',e=>endPointer(e));canvas.addEventListener('pointercancel',e=>endPointer(e,true));canvas.addEventListener('lostpointercapture',e=>endPointer(e,true));
+  $('zoom').oninput=()=>setZoom(Number($('zoom').value));$('zoomReset').onclick=()=>{zoom=1;pan=[.5,.5];setZoom(1)};$('recenter').onclick=()=>{const p=pj();if(p){pan=[num('x')/Math.max(1,p.resolution[0]-1),num('y')/Math.max(1,p.resolution[1]-1)];clampPan();paint()}};
+  $('fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();else status('Fullscreen API not available; use browser full-screen / landscape')}catch(e){status(e.message)}};
+  function enable(){for(const b of document.querySelectorAll('button[data-write]'))b.disabled=busy||!armed;for(const b of document.querySelectorAll('button:not([data-write])'))b.disabled=busy;$('arm').disabled=busy;for(const id of ['pj','pt','host','port','x','y','step','method'])$(id).disabled=busy}
   function task(fn){return async()=>{if(busy)return;busy=true;enable();try{await fn()}catch(e){armed=false;$('arm').checked=false;status('STOP: '+(e.message||e)+' — reconnect / check Designer before retry')}finally{busy=false;enable()}}}
-  async function read(){const r=await verify();showPoint();const p=pj(),a=await api('/api/session/quickcal/projectorcalibration?uid='+encodeURIComponent(p.uid));$('stats').textContent=JSON.stringify(a.info||a.result||{},null,2);status('Connected. '+p.name+' / '+r.points.length+' stored points.')}
+  async function read(){let version='unknown';try{const v=(await api('/api/session/status/project')).result?.version;if(v)version='r'+[v.major,v.minor,v.hotfix].join('.')}catch{}$('version').textContent='Designer '+version;const r=await verify();showPoint();const p=pj(),a=await api('/api/session/quickcal/projectorcalibration?uid='+encodeURIComponent(p.uid));$('stats').textContent=JSON.stringify(a.info||a.result||{},null,2);$('methodInfo').textContent='Selected: '+(a.info?.selectedCalibrationMethod||'unknown')+' · Used: '+(a.info?.usedCalibrationMethod||'unknown')+' · Fixed optics: '+String(a.info?.fixedThrowRatio??'unknown');status('Connected. '+p.name+' / '+r.points.length+' stored points.')}
   async function apply(dx=0,dy=0){
    if(!armed||!point()||selected!==point().uid)throw Error('Select point and arm writes');
    const p=pj(),t=point(),x=Math.round(num('x')+dx),y=Math.round(num('y')+dy);
@@ -1705,7 +1744,7 @@ function installProjectionView0510(){
    await api('/api/session/quickcal/lineupcurrentpose',{projector:{uid:p.uid,name:p.name},referencePoint:{uid:t.uid,name:t.name},position:{x,y}});
    const after=await verify(),q=after.points.find(r=>r.uid===t.uid&&r.poses===1&&r.pixel);
    if(!q||Math.hypot(q.pixel[0]-x,q.pixel[1]-y)>1.5)throw Error('Lineup readback differs — do not repeat blindly');
-   $('x').value=Math.round(q.pixel[0]);$('y').value=Math.round(q.pixel[1]);$('position').textContent='Confirmed in Designer · visually align to real '+t.id;paint();status('Lineup saved: '+p.name+' / '+t.id+' = '+x+', '+y+' px');
+   staged=false;$('x').value=Math.round(q.pixel[0]);$('y').value=Math.round(q.pixel[1]);$('position').textContent='Confirmed in Designer · visually align to real '+t.id;paint();status('Lineup saved: '+p.name+' / '+t.id+' = '+x+', '+y+' px');
   }
   async function mode(on){
    if(!armed)throw Error('Arm writes first');await verify();const p=pj();
@@ -1721,6 +1760,36 @@ function installProjectionView0510(){
    ].join('\n');
    const r=await py(script);if(r.ok!==true)throw Error('Output mode not confirmed');status((on?'Requested QuickCal editor':'Requested normal content')+' — verify the physical output.');
   }
+
+  async function setMethod(){
+   if(!armed)throw Error('Enable writes first');const p=pj(),before=await verify(),m=$('method').value;
+   if(before.points.some(q=>q.poses>0))throw Error('Existing lineups preserved. Change method manually in Designer if needed, or test on a fresh projector.');
+   if(!['IterLM','Auto'].includes(m)||!confirm('Set '+m+(m==='IterLM'?' with fixed throw ratio/lens shift':' with automatic optics')+' for '+p.name+'? Verify actual lens settings first.'))return;
+   const script=[
+    'import d3, json',
+    'st=state.stage',
+    'assert [str(state.projectName),str(st.path),str(st.uid)]==json.loads('+JSON.stringify(JSON.stringify(plan.identity))+')',
+    'a=[p for p in st.projectors if str(p.uid)=='+JSON.stringify(p.uid)+']',
+    'assert len(a)==1',
+    'c=a[0].config',
+    'assert not any(len(list(cp.singlePosePoints)) for cp in c._points)',
+    'assert hasattr(c,"calibMethod") and hasattr(c,"fixThrowRatio") and hasattr(d3,"CalibMethod")',
+    'old=c.calibMethod; oldfix=c.fixThrowRatio',
+    'wanted=getattr(d3.CalibMethod,'+JSON.stringify(m)+')',
+    'fixed='+(m==='IterLM'?'True':'False'),
+    'try:',
+    '    c.calibMethod=wanted; c.fixThrowRatio=fixed',
+    '    assert int(c.calibMethod)==int(wanted) and bool(c.fixThrowRatio)==fixed',
+    '    c.saveOnDelete()',
+    'except Exception:',
+    '    c.calibMethod=old; c.fixThrowRatio=oldfix; c.saveOnDelete()',
+    '    raise',
+    'return json.dumps({"ok":True,"method":str(c.calibMethod),"fixed":bool(c.fixThrowRatio)})'
+   ].join('\n');
+   const r=await py(script);if(r.ok!==true)throw Error('Method change not confirmed');await read();status('Method confirmed: '+r.method+' · fixed optics '+r.fixed);
+  }
+  $('setMethod').onclick=task(setMethod);
+
   $('connect').onclick=task(read);$('pj').onchange=()=>{armed=false;$('arm').checked=false;fillPoints();enable()};$('pt').onchange=showPoint;$('x').oninput=paint;$('y').oninput=paint;
   for(const id of ['host','port'])$(id).onchange=()=>{armed=false;live=null;$('arm').checked=false;showPoint();enable()};
   $('arm').onchange=()=>{armed=$('arm').checked&&!!live;if(!armed)$('arm').checked=false;enable();status(armed?'WRITE ENABLED: every nudge changes QuickCal. Setup only, one operator.':'Read only.')}
@@ -1732,7 +1801,7 @@ function installProjectionView0510(){
  }
  function iceRemoteHTML0528(data){
   const p=JSON.stringify(data).replace(/</g,'\\u003c');
-  return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="disguise-plugin-window-size" content="700,850"><title>Ice QuickCal Remote</title><style>body{font:16px system-ui;background:#111b26;color:#e5edf5;margin:0;padding:16px;max-width:760px;margin:auto}h1{font-size:23px;margin:0}section{border:1px solid #35495b;border-radius:12px;padding:12px;margin:10px 0}label{display:block;color:#a6bbc9;font-size:13px;margin:7px 0}button,input,select{font:inherit;color:#edf5ff;background:#263849;border:1px solid #5b778a;border-radius:8px;padding:11px;max-width:100%;box-sizing:border-box}input,select{width:100%}input[type=checkbox]{width:auto}button{touch-action:manipulation;min-height:44px}button:disabled{opacity:.35}button[data-write]{border-color:#d69955}.row{display:flex;gap:8px;align-items:center}.row>*{flex:1;min-width:0}.arrows{display:grid;grid-template-columns:repeat(3,70px);gap:8px;justify-content:center}canvas{width:100%;background:#142333;border-radius:6px}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}.note{font-size:13px;color:#b1c3cf}</style></head><body><h1 id="title"></h1><p id="identity" class="note"></p><section><div class="row"><label>Director IPv4<input id="host"></label><label>Port<input type="number" id="port"></label></div><button id="connect">Connect / refresh (read only)</button><label><input id="arm" type="checkbox"> Enable live QuickCal writes (Solo only)</label></section><section><label>Projector<select id="pj"></select></label><div class="row"><button id="prev">◀</button><label>Reference point<select id="pt"></select></label><button id="next">▶</button></div><p id="world" class="note"></p><p id="position" class="note"></p><canvas id="raster" width="480" height="270"></canvas><div class="row"><label>X pixel<input id="x" type="number"></label><label>Y pixel<input id="y" type="number"></label></div><button data-write id="send">Send position / lineup</button><label>Step<select id="step"><option>1</option><option selected>5</option><option>10</option><option>25</option></select></label><div class="arrows"><span></span><button data-write id="up">↑</button><span></span><button data-write id="left">←</button><button data-write id="down">↓</button><button data-write id="right">→</button></div></section><section><div class="row"><button data-write id="lineup">QuickCal mode</button><button data-write id="content">Content mode</button></div><p class="note">Output mode uses Designer GUI editor API; verify actual output. Never use on a live show. Move real light to the numbered physical marker, not to the raster preview.</p></section><section><pre id="status"></pre><pre id="stats"></pre></section><script>('+iceRemoteClient0528.toString()+')('+p+');</scr'+'ipt></body></html>'
+  return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="disguise-plugin-window-size" content="700,850"><title>Ice QuickCal Remote</title><style>body{font:16px system-ui;background:#111b26;color:#e5edf5;margin:0;padding:16px;max-width:760px;margin:auto}h1{font-size:23px;margin:0}section{border:1px solid #35495b;border-radius:12px;padding:12px;margin:10px 0}label{display:block;color:#a6bbc9;font-size:13px;margin:7px 0}button,input,select{font:inherit;color:#edf5ff;background:#263849;border:1px solid #5b778a;border-radius:8px;padding:11px;max-width:100%;box-sizing:border-box}input,select{width:100%}input[type=checkbox]{width:auto}button{touch-action:manipulation;min-height:44px}button:disabled{opacity:.35}button[data-write]{border-color:#d69955}.row{display:flex;gap:8px;align-items:center}.row>*{flex:1;min-width:0}.arrows{display:grid;grid-template-columns:repeat(3,70px);gap:8px;justify-content:center}canvas{width:100%;height:auto;max-height:42dvh;aspect-ratio:16/10;display:block;background:#142333;border-radius:6px;touch-action:none;user-select:none}body{max-width:1100px;padding:8px}section{margin:5px 0;padding:8px}.arrows{grid-template-columns:repeat(3,minmax(54px,90px))}.compact{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:center}@media(max-width:600px){.compact{grid-template-columns:1fr}canvas{max-height:37dvh}}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}.note{font-size:13px;color:#b1c3cf}</style></head><body><div class="row"><h1 id="title"></h1><button id="fullscreen">Full screen</button></div><p id="version" class="note">Designer version unknown</p><details open><summary>Connection / safety</summary><p id="identity" class="note"></p><div class="row"><label>Director IPv4<input id="host"></label><label>Port<input type="number" id="port"></label></div><button id="connect">Connect / refresh (read only)</button><label><input id="arm" type="checkbox"> Enable live QuickCal writes (Solo only)</label></details><section><label>Projector<select id="pj"></select></label><div class="row"><button id="prev">◀</button><label>Reference point<select id="pt"></select></label><button id="next">▶</button></div><p id="progress" class="note"></p><p id="world" class="note"></p><p id="position" class="note"></p><canvas id="raster" width="800" height="500"></canvas><div class="row"><label>Zoom <span id="zoomLabel">1×</span><input id="zoom" type="range" min="1" max="8" step="0.1" value="1"></label><button id="recenter">Center point</button><button id="zoomReset">Fit</button></div><div class="compact"><div class="row"><label>X pixel<input id="x" type="number"></label><label>Y pixel<input id="y" type="number"></label></div><button data-write id="send">Send position / lineup</button><label>Step<select id="step"><option>1</option><option selected>5</option><option>10</option><option>25</option></select></label><div class="arrows"><span></span><button data-write id="up">↑</button><span></span><button data-write id="left">←</button><button data-write id="down">↓</button><button data-write id="right">→</button></div></div></section><section><div class="row"><button data-write id="lineup">QuickCal mode</button><button data-write id="content">Content mode</button></div><p class="note">Output mode uses Designer GUI editor API; verify actual output. Never use on a live show. Move real light to the numbered physical marker, not to the raster preview.</p><details><summary>Calibration method</summary><p id="methodInfo" class="note"></p><select id="method"><option value="IterLM">Planar / IterLM · fixed optics</option><option value="Auto">Auto</option></select><button data-write id="setMethod">Apply method (before lineups)</button></details></section><section><pre id="status"></pre><details><summary>API details</summary><pre id="stats"></pre></details></section><script>('+iceRemoteClient0528.toString()+')('+p+');</scr'+'ipt></body></html>'
  }
 
 
@@ -1793,6 +1862,14 @@ function installProjectionView0510(){
  // Ice Calibration Studio integration. Planning has no side effects until Commit.
  const iceM0528=iceMath0528();
  function iceName0528(n){return String(n).replace(/[^A-Za-z0-9_-]/g,'_').replace(/^[^A-Za-z0-9]+/,'').slice(0,60)||'ICE'}
+
+ function iceDesign0531(o){return !!(o&&o.type==='model'&&project.ice0528?.surfaceId===o.id)}
+ function iceRotation0531(o){
+  if(!iceDesign0531(o))return o.rot.slice();
+  const [x,y,z]=o.rot;if(Math.abs(Math.abs(x)-90)>1e-6||Math.abs(y)>1e-6||Math.abs(z)>1e-6)throw Error('Ice rotation: automatic transfer currently supports X ±90°, Y/Z 0°. Other orientations require world-vertex verification.');
+  return [-x,0,0]
+ }
+
  function iceFrame0528(o){return {pos:o.pos.slice(),u:rotate([1,0,0],o.rot),v:rotate([0,1,0],o.rot)}}
  function iceEligible0528(o){return o.visible&&(o.type==='surface'||o.type==='model'&&project.ice0528?.surfaceId===o.id)&&Math.abs(rotate([0,0,1],o.rot)[1])>.99999}
  function icePJs0528(o){return project.objects.filter(p=>p.visible&&p.type==='projector'&&(Array.isArray(p.targetIds058)?p.targetIds058.includes(o.id):project.target===o.id))}
@@ -1854,7 +1931,8 @@ function installProjectionView0510(){
  async function iceProbe0528(ep){
   const v=await iceSend0528(ep,{op:'probe'});if(v.status!=='OK'||!Array.isArray(v.identity)||!Array.isArray(v.stage))throw Error('Designer probe: '+JSON.stringify(v));
   const audit=await iceSend0528(ep,{op:'iceAudit0528',identity:v.identity});if(audit.status!=='OK'||JSON.stringify(audit.identity)!==JSON.stringify(v.identity))throw Error('QuickCal audit: '+JSON.stringify(audit));
-  return {v,audit}
+  let capabilities=null;try{capabilities=await iceSend0528(ep,{op:'iceCapabilities0531'})}catch(e){capabilities={status:'UNAVAILABLE',message:e.message}}
+  return {v,audit:{...audit,capabilities}}
  }
  function iceSurfaceRemote0528(o,v){const m=v.stage.filter(s=>String(s.name).toLowerCase()===o.name.toLowerCase()&&s.kind==='surface');if(m.length!==1||!m[0].uid||!m[0].path)throw Error('Сначала Build / Sync в Designer: нужен подтверждённый Screen2 '+o.name);return {surfaceUid:m[0].uid,surfacePath:m[0].path}}
  function iceRefNames0528(a,o){return a.result.points.map(t=>({name:iceName0528(o.name)+'_'+t.id,local:[...t.local,0],world:t.world.slice()}))}
@@ -1865,9 +1943,10 @@ function installProjectionView0510(){
  }
  function iceTestMedia0528(o,a){
   const [W,H]=resolution(o);if(![W,H].every(n=>Number.isInteger(n)&&n>0&&n<=8192)||W*H>32e6)throw Error('Test PNG: максимум 8192 px / 32 MP');
-  const kinds=['markers','grid','white','gray','rgb'],assets=[];
+  const kinds=['markers','grid','white','gray','rgb','uv_orientation'],assets=[];
   for(const k of kinds){const c=mediaCanvas(W,H),g=c.getContext('2d');g.fillStyle=k==='white'?'#fff':k==='gray'?'#808080':k==='rgb'?'#000':'#111';g.fillRect(0,0,W,H);
    const px=p=>(p[0]/a.cfg.w+.5)*W,py=p=>(.5-p[1]/a.cfg.h)*H;
+   if(k==='uv_orientation'){const size=Math.max(20,Math.round(W/40));g.font='bold '+size+'px sans-serif';g.textAlign='center';for(const [x,y,col,label] of [[.13,.14,'#dc4141','A / TOP LEFT'],[.87,.14,'#36ac62','B / TOP RIGHT'],[.13,.86,'#327bd1','A / BOTTOM LEFT'],[.87,.86,'#daa82e','B / BOTTOM RIGHT']]){g.fillStyle=col;g.fillRect((x-.12)*W,(y-.09)*H,.24*W,.18*H);g.fillStyle='#fff';g.fillText(label,x*W,y*H)}g.fillStyle='#fff';g.fillText('LOCAL +X → / +Y ↑',W/2,H/2)}
    if(k==='rgb'){['#f00','#0f0','#00f','#fff'].forEach((col,i)=>{g.fillStyle=col;g.fillRect(i*W/4,0,W/4,H)})}
    if(k==='markers'||k==='grid'){
     g.strokeStyle='#eee';g.lineWidth=Math.max(1,W/1800);
@@ -1973,12 +2052,14 @@ function installProjectionView0510(){
    iceSurfaceRemote0528(o,r.v);live={...r.audit,ep:{host:e.host,port:e.port},checkedAt:new Date().toISOString()};
    change(()=>a.lastAudit=clone(live));return {...r,a,o,e}
   }
-  async function audit(){const r=await getLive();status('QuickCal: '+r.audit.projectors.length+' projectors · '+r.audit.references.length+' reference points. Данные конфигурации не заменяют Design.');render()}
+  async function audit(){const r=await getLive();const c=r.audit.capabilities,ver=c?.version;status('Designer '+(ver?'r'+[ver.major,ver.minor,ver.hotfix].join('.'):'version unknown')+' · API '+JSON.stringify(c?.capabilities||{})+'\nQuickCal: '+r.audit.projectors.length+' projectors · '+r.audit.references.length+' reference points. Данные конфигурации не заменяют Design.');render()}
   async function refs(){
    const {a,o,e,v,audit}=await getLive();if(a.result.coverage<.999&&!confirm('Расчётное покрытие '+(a.result.coverage*100).toFixed(1)+'%. Есть непокрытые зоны. Продолжить только на тестовом проекте?'))return;if(a.result.stats.some(s=>s.count<a.cfg.count||s.span<.35))throw Error('Недостаточно хорошо распределённых точек. Исправь проект перед QuickCal.');
-   const payload={op:'iceRefs0528',identity:v.identity,...iceSurfaceRemote0528(o,v),position:o.pos,rotation:o.rot,resolution:resolution(o),points:iceRefNames0528(a,o)};
+   const payload={op:'iceRefs0528',identity:v.identity,...iceSurfaceRemote0528(o,v),position:o.pos,rotation:iceRotation0531(o),resolution:resolution(o),points:iceRefNames0528(a,o)};
    const preview=await iceSend0528(e,{...payload,preview:true});if(preview.status!=='REFS_PREVIEW')throw Error('Reference preflight: '+JSON.stringify(preview));
-   if(!confirm('Проверено мировых вершин: '+preview.verifiedVertices+'. Создать '+preview.create.length+' Reference Points на '+o.name+'? '+preview.existing.length+' совпадают. Существующие точки не изменяются. Используй копию Designer в Solo.'))return;
+   const uv=preview.transform?.uvSamples||[];if(uv.length){const variants=[[false,false],[false,true],[true,false],[true,true]].map(([fu,fv])=>({flipU:fu,flipV:fv,max:Math.max(...uv.map(t=>Math.hypot(t.uv[0]-(fu?.5-t.local[0]/a.cfg.w:.5+t.local[0]/a.cfg.w),t.uv[1]-(fv?.5-t.local[1]/a.cfg.h:.5+t.local[1]/a.cfg.h))))})).sort((a,b)=>a.max-b.max);preview.uvDiagnostic=variants[0];}else preview.uvDiagnostic={unavailable:true};
+   await saveReportDisk('Ice_UV_preflight_0531',{identity:v.identity,preview});
+   if(!confirm('Проверено мировых вершин: '+preview.verifiedVertices+'. UV: '+(preview.uvDiagnostic.unavailable?'unknown':JSON.stringify(preview.uvDiagnostic))+'. Проверить изображение через Test PNGs. Создать '+preview.create.length+' Reference Points на '+o.name+'? '+preview.existing.length+' совпадают. Существующие точки не изменяются. Используй копию Designer в Solo.'))return;
    if(localDesktop)await saveReportDisk('Ice_reference_before_0528',{identity:v.identity,preview,plan:a.result.points});
    // Protect immediately, even if an API call only partly succeeds.
    change(()=>a.locked=true);
@@ -2020,7 +2101,7 @@ function installProjectionView0510(){
    '<div class="formgrid"><div><label>Corner radius (m)</label><input id="iceR0528" type="number" step=".1" value="'+cfg.radius+'"></div><div><label>Raster safety margin (%)</label><input id="iceMargin0528" type="number" min="0" max="20" value="'+(cfg.margin*100)+'"></div><div><label>Target lineup points / projector</label><input id="iceN0528" type="number" min="4" max="15" value="'+cfg.count+'"></div><div><label>Candidate step (m)</label><input id="iceSpacing0528" type="number" step=".1" value="'+cfg.spacing+'"></div></div><div class="row"><button id="iceCalc0528" class="primary">Calculate points + mesh</button><button id="iceSave0528">Commit as Screen2 OBJ</button></div></div>'+
    (draft?'<div class="section"><h3>2 · Marker map</h3><p><b>'+draft.points.length+' P · '+draft.checks.length+' C · '+draft.geometry.vertices.length+' vertices · '+(draft.coverage*100).toFixed(1)+'% estimated coverage</b></p>'+'<div class="row"><label>Map rotation<select id="iceMapAngle0530"><option value="0">0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option></select></label><label>Projector filter<select id="iceMapPJ0530"><option value="">All PJ</option>'+draft.stats.map(t=>'<option value="'+safe(t.name)+'">'+safe(t.name)+'</option>').join('')+'</select></label></div><div id="iceMapView0530">'+iceSVG0528(draft,true,mapAngle,mapFilter)+'</div>'+table+'<p class="note">6–12 P обычно; для плоского льда выбор алгоритма / фиксированного throw ratio проверяется в Designer. Не выравнивай C в QuickCal. Покрытие — численная оценка; маркеры на скруглённых участках привязаны к аппроксимированному контуру.</p><div class="row"><button id="iceObj0528">OBJ</button><button id="iceCsv0528">CSV</button><button id="iceMap0528">Print marker map</button><button id="iceJson0528">Plan JSON</button><button id="iceMedia0528">Test PNGs</button></div></div>':'')+
    '<details class="section"><summary>3 · Measured points / tape calculator</summary><p class="note">A и B — середины торцов льда; +Y — сторона локальной оси Y (см. World XYZ). Две рулетки от A/B, либо введи координаты прямо.</p><div class="formgrid"><div><label>Distance A (m)</label><input id="iceDA0528" type="number" step=".001" value="0"></div><div><label>Distance B (m)</label><input id="iceDB0528" type="number" step=".001" value="0"></div><div><label>Side</label><select id="iceSide0528"><option value="1">+ local Y</option><option value="-1">− local Y</option></select></div><div><button id="iceMeasure0528">Compute XY</button></div><div><label>Local X (m)</label><input id="iceX0528" type="number" step=".001" value="0"></div><div><label>Local Y (m)</label><input id="iceY0528" type="number" step=".001" value="0"></div></div><div class="row"><button id="iceAdd0528">Add measured + recalc</button><select id="iceRemoveID0528">'+pts.map(t=>'<option value="'+safe(t.id)+'">'+safe(t.id+' '+t.local.map(n=>n.toFixed(2)).join(' / '))+'</option>').join('')+'</select><button id="iceRemove0528">Exclude + recalc</button></div></details>'+
-   '<div class="section"><h3>4 · Designer / QuickCal</h3><div class="formgrid"><div><label>Director IPv4</label><input id="iceHost0528" value="'+safe(ep.host)+'"></div><div><label>API port</label><input id="icePort0528" type="number" value="'+ep.port+'"></div></div><div class="row"><button id="iceAudit0528">Read calibration</button><button id="iceRefs0528">Transfer P (preview)</button><button id="iceRemote0528">Export tablet controller</button></div><p class="note">Создание ReferencePoint проверяет вершины существующего Screen2, координаты и UID. На r33.1.3 требуется первый живой тест. Controller — HTML для локальной сети; изменения QuickCal отправляются только по явной команде.</p><p><b>Calibration Lock: '+(lock?'ON':'OFF')+'</b> <button id="iceLock0528">'+(lock?'Unlock planning':'Lock calibration')+'</button></p>'+
+   '<div class="section"><h3>4 · Designer / QuickCal</h3><div class="formgrid"><div><label>Director IPv4</label><input id="iceHost0528" value="'+safe(ep.host)+'"></div><div><label>API port</label><input id="icePort0528" type="number" value="'+ep.port+'"></div></div><div class="row"><button id="iceAudit0528">Read calibration</button><button id="iceRefs0528">Transfer P (preview)</button><button id="iceRemote0528">Export tablet controller</button></div><p class="note">Создание ReferencePoint проверяет вершины существующего Screen2, координаты и UID. API и версия определяются при Read calibration; неизвестные возможности блокируются. Controller — HTML для локальной сети; изменения QuickCal отправляются только по явной команде.</p><p><b>Calibration Lock: '+(lock?'ON':'OFF')+'</b> <button id="iceLock0528">'+(lock?'Unlock planning':'Lock calibration')+'</button></p>'+
    (auditRows?'<div style="max-height:180px;overflow:auto"><table style="width:100%;font-size:12px"><tr><th>PJ</th><th>Lineups</th><th>Method</th><th>Errors (px / API)</th><th>Blend mode</th></tr>'+auditRows+'</table></div>':'')+'</div>'+
    '<details class="section"><summary>5 · Seam verification / Dynamic Blend</summary><p class="note">Для каждой C измерь отклонение реального перекрестия от физической точки по двум локальным осям в миллиметрах, отдельно для каждого PJ. Это независимый тест, не RMS QuickCal.</p><div class="formgrid"><div><label>Control marker</label><select id="iceCheckID0528">'+control.map(t=>'<option value="'+safe(t.id)+'">'+safe(t.id)+'</option>').join('')+'</select></div><div><label>Projector</label><select id="iceCheckPJ0528"></select></div><div><label>ΔX (mm)</label><input id="iceDX0528" type="number" value="0"></div><div><label>ΔY (mm)</label><input id="iceDY0528" type="number" value="0"></div></div><div class="row"><button id="iceCheckSave0528">Save measurement</button><button id="iceCheckReport0528">Export seam report</button></div><p>'+ (err?err.measured+'/'+err.seams.length+' seams measured · '+err.failed+' exceed '+err.toleranceMm+' mm (default)':'No saved plan')+'</p>'+
    '<label>Blend neighbours — review actual overlap, symmetric list, ≤11 neighbours each</label><textarea id="iceAdj0528" rows="5" style="width:100%">'+safe((draft?.neighbours||[]).map(r=>r.name+'='+r.include.join(',')).join('\n'))+'</textarea><label>Reference projector manually set to Exclude in Designer</label><select id="iceModeSource0528">'+(draft?.stats||[]).map(t=>'<option>'+safe(t.name)+'</option>').join('')+'</select><button id="iceBlend0528">Preview &amp; apply Dynamic Blend</button></details><pre id="iceStatus0528" style="white-space:pre-wrap;max-height:130px;overflow:auto">'+safe(log)+'</pre>',null,'Close');

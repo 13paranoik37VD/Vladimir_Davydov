@@ -35,21 +35,44 @@ if operation=='iceAudit0528':
         try:refs.append(ice_ref_row0528(r))
         except Exception as e:refs.append({'name':key(r),'uid':uid(r),'error':str(e)})
     return {'show0310':True,'status':'OK','identity':identity,'projectors':rows,'references':refs}
-if operation=='iceRefs0528':
-    import math
-    s=ice_screen0528(q)
-    def close(a,b,t=.0008):
-        return len(a)==len(b) and all(abs(x-y)<=t for x,y in zip(a,b))
-    if getattr(s,'parent',None) or not close(ice_vec0528(s.offset),q['position']) or not close(ice_vec0528(s.rotation),q['rotation']) or not close(ice_vec0528(s.scale),[1,1,1]):
-        raise ValueError('Ice surface transform differs from plan; no reference points written')
-    if not close(xy(s.resolution),q['resolution']):raise ValueError('Ice surface raster differs')
+
+def ice_close0530(a,b,t=.0008):
+    return len(a)==len(b) and all(abs(x-y)<=t for x,y in zip(a,b))
+def ice_stage_parent0530(obj,stage):
+    par=getattr(obj,'parent',None)
+    return not par or uid(par)==uid(stage)
+def ice_validate_refs0530(s,stage,q):
+    # Local Euler angles can have equivalent representations. The world
+    # position of every actual imported marker vertex is the decisive check.
+    parent=getattr(s,'parent',None)
+    if not ice_stage_parent0530(s,stage):
+        raise ValueError('Ice surface has non-stage parent: '+str(path(parent))+'; no reference points written')
+    actual={'position':ice_vec0528(s.offset),'rotation':ice_vec0528(s.rotation),'scale':ice_vec0528(s.scale),'parent':path(parent) if parent else None}
+    if not ice_close0530(actual['scale'],[1,1,1]):
+        raise ValueError('Ice surface scale differs: '+str(actual)+'; no reference points written')
+    if not ice_close0530(xy(s.resolution),q['resolution']):
+        raise ValueError('Ice surface raster differs: '+str(xy(s.resolution))+' expected '+str(q['resolution']))
     vertices=[ice_vec0528(v.pos) for v in s.mesh.verts]
     if not vertices:raise ValueError('Ice mesh has no readable vertices')
+    mat=s.world
+    if not ice_close0530(ice_vec0528(mat.transform(Vec(0,0,0))),q['position']):
+        raise ValueError('Ice world origin differs: '+str(actual)+' expected '+str(q['position']))
+    for t in q['points']:
+        matches=[v for v in vertices if ice_close0530(v,t['local'])]
+        if not matches:raise ValueError('Missing actual mesh vertex: '+t['name']+' expected '+str(t['local'])+'; no reference points written')
+        world=ice_vec0528(mat.transform(Vec(*matches[0])))
+        if not ice_close0530(world,t['world']):
+            raise ValueError('World vertex mismatch '+t['name']+': actual '+str(world)+' expected '+str(t['world'])+'; transform '+str(actual)+'; no reference points written')
+    return actual
+
+if operation=='iceRefs0528':
+    s=ice_screen0528(q)
+    close=ice_close0530
+    actual=ice_validate_refs0530(s,st,q)
     refs=ice_refs0528()
     allrefs=resourceManager.allResources(d3.ReferencePoint)
     jobs=[];existing=[]
     for t in q['points']:
-        if not any(close(v,t['local']) for v in vertices):raise ValueError('Missing actual mesh vertex: '+t['name'])
         name=t['name'].lower()
         matches=[r for r in refs if key(r)==name]
         if len(matches)>1:raise ValueError('Duplicate stage reference: '+name)
@@ -61,7 +84,7 @@ if operation=='iceRefs0528':
         if resourceManager.exists(resource) or any(key(r)==name for r in allrefs):raise ValueError('Reference resource exists outside stage: '+name+'; preserved')
         jobs.append((t,resource))
     if q['preview']:
-        return {'show0310':True,'status':'REFS_PREVIEW','surface':path(s),'existing':existing,'create':[t['name'] for t,r in jobs]}
+        return {'show0310':True,'status':'REFS_PREVIEW','surface':path(s),'transform':actual,'verifiedVertices':len(q['points']),'existing':existing,'create':[t['name'] for t,r in jobs]}
     if not jobs:return {'show0310':True,'status':'EXISTING','references':existing}
     # Create only missing points. Never remove/modify pre-existing reference points.
     created=[];pending=None

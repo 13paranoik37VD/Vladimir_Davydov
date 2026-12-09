@@ -102,8 +102,9 @@
    ep={host:$('#iceHost0528').value.trim(),port:Math.round(val('icePort0528')),root:ep.root};if(!/^\d{1,3}(\.\d{1,3}){3}$/.test(ep.host)||ep.host.split('.').some(n=>+n>255)||ep.port<1||ep.port>65535)throw Error('Введи IPv4 Designer и порт');return ep
   }
   function action(fn){return async()=>{if(busy)return;busy=true;const buttons=$$('#modalBody button');buttons.forEach(b=>b.disabled=true);try{own();await fn()}catch(e){status(e.message||String(e));say(e.message||String(e),'warn')}finally{busy=false;buttons.forEach(b=>{if(b.isConnected)b.disabled=false})}}}
+  function savedCurrent(){const q=iceCurrent0528();if(q.a.surfaceId!==sid||!draft||JSON.stringify([draft.cfg,draft.points,draft.checks])!==JSON.stringify([q.a.result.cfg,q.a.result.points,q.a.result.checks]))throw Error('Сначала Commit показанного плана. Операции Designer работают только с сохранённой геометрией.');return q}
   async function getLive(){
-   const {a,o}=iceCurrent0528();const e=inputs(),r=await iceProbe0528(e);own();if(a.lastAudit?.identity&&JSON.stringify(a.lastAudit.identity)!==JSON.stringify(r.audit.identity)&&a.locked)throw Error('Designer project/Stage изменился. Защищённый план привязан к прежней сцене.');
+   const {a,o}=savedCurrent();const e=inputs(),r=await iceProbe0528(e);own();if(a.lastAudit?.identity&&JSON.stringify(a.lastAudit.identity)!==JSON.stringify(r.audit.identity)&&a.locked)throw Error('Designer project/Stage изменился. Защищённый план привязан к прежней сцене.');
    iceSurfaceRemote0528(o,r.v);live={...r.audit,ep:{host:e.host,port:e.port},checkedAt:new Date().toISOString()};
    change(()=>a.lastAudit=clone(live));return {...r,a,o,e}
   }
@@ -116,8 +117,9 @@
    if(localDesktop)await saveReportDisk('Ice_reference_before_0528',{identity:v.identity,preview,plan:a.result.points});
    // Protect immediately, even if an API call only partly succeeds.
    change(()=>a.locked=true);
-   const r=await iceSend0528(e,{...payload,preview:false});if(localDesktop)await saveReportDisk('Ice_reference_result_0528',{identity:v.identity,result:r});
-   if(!['APPLIED','EXISTING'].includes(r.status))throw Error('Reference transfer: '+JSON.stringify(r)+' — Calibration Lock включён; проверь отчёт');
+   const missing=new Set(preview.create.map(n=>n.toLowerCase())),pending=payload.points.filter(t=>missing.has(t.name.toLowerCase())),batches=[];
+   if(pending.length){batches.push(pending.slice(0,1));for(let i=1;i<pending.length;i+=12)batches.push(pending.slice(i,i+12))}
+   for(let i=0;i<batches.length;i++){own();const r=await iceSend0528(e,{...payload,points:batches[i],preview:false});if(localDesktop)await saveReportDisk('Ice_reference_batch_0528',{identity:v.identity,batch:i+1,result:r});if(!['APPLIED','EXISTING'].includes(r.status))throw Error('Reference transfer: '+JSON.stringify(r)+' — Calibration Lock включён; проверь отчёт');status('Reference batch '+(i+1)+' / '+batches.length+' confirmed')}
    const after=await iceProbe0528(e);own();if(JSON.stringify(after.audit.identity)!==JSON.stringify(v.identity)||!iceAuditMatches0528(a,o,after.audit))throw Error('Reference readback failed; не начинай lineup до проверки.');
    live={...after.audit,ep:{host:e.host,port:e.port},checkedAt:new Date().toISOString()};change(()=>a.lastAudit=clone(live));status('Все P подтверждены по UID и координатам. Calibration Lock включён.');render()
   }
@@ -159,7 +161,7 @@
    '<label>Blend neighbours — review actual overlap, symmetric list, ≤11 neighbours each</label><textarea id="iceAdj0528" rows="5" style="width:100%">'+safe((draft?.neighbours||[]).map(r=>r.name+'='+r.include.join(',')).join('\n'))+'</textarea><label>Reference projector manually set to Exclude in Designer</label><select id="iceModeSource0528">'+(draft?.stats||[]).map(t=>'<option>'+safe(t.name)+'</option>').join('')+'</select><button id="iceBlend0528">Preview &amp; apply Dynamic Blend</button></details><pre id="iceStatus0528" style="white-space:pre-wrap;max-height:130px;overflow:auto">'+safe(log)+'</pre>',null,'Close');
    const on=(id,fn)=>{const b=$('#'+id);if(b)b.onclick=action(fn)};
    $('#iceSurface0528').onchange=()=>{if(lock){$('#iceSurface0528').value=sid;status('План защищён; используй копию.');return}sid=$('#iceSurface0528').value;draft=null;sig=null;manual=[];excluded=[];render()};
-   for(const id of ['iceR0528','iceMargin0528','iceN0528','iceSpacing0528'])$('#'+id).onchange=()=>{cfg={...cfg,radius:val('iceR0528'),margin:val('iceMargin0528')/100,count:Math.round(val('iceN0528')),spacing:val('iceSpacing0528')};if(!lock){draft=null;sig=null;status('Настройки изменились. Нажми Calculate.')}};
+   for(const id of ['iceR0528','iceMargin0528','iceN0528','iceSpacing0528']){$('#'+id).disabled=lock;$('#'+id).onchange=()=>{cfg={...cfg,radius:val('iceR0528'),margin:val('iceMargin0528')/100,count:Math.round(val('iceN0528')),spacing:val('iceSpacing0528')};if(!lock){draft=null;sig=null;status('Настройки изменились. Нажми Calculate.')}};}
    on('iceNew0528',()=>{if(lock)throw Error('Сначала копия / unlock');modal('New ice surface','<div class="formgrid"><label>Name<input id="iceNewName0528" value="'+safe(uniqueSurface054('ICE'))+'"></label><label>Length (m)<input id="iceNewW0528" type="number" value="60"></label><label>Width (m)<input id="iceNewH0528" type="number" value="30"></label><label>Raster W<input id="iceNewPX0528" type="number" value="3840"></label><label>Raster H<input id="iceNewPY0528" type="number" value="1920"></label></div>',()=>{const n=validSurfaceName054($('#iceNewName0528').value),w=val('iceNewW0528'),h=val('iceNewH0528'),pxW=val('iceNewPX0528'),pxH=val('iceNewPY0528');if(project.objects.some(o=>o.name.toLowerCase()===n.toLowerCase())||![w,h].every(n=>n>=.1&&n<=500)||![pxW,pxH].every(n=>Number.isInteger(n)&&n>0&&n<=32768))throw Error('Invalid dimensions / duplicate name');const p=make('surface',n,{width:w,height:h,pxW,pxH,rot:[-90,0,0]});change(()=>{project.objects.push(p);project.target=p.id;selected=p.id});$('#modal').close();openIce0528();return false},'Create')});
    on('iceAssign0528',()=>{if(lock||!o)throw Error('Выбери незаблокированный лёд');if(confirm('Назначить все видимые проекторы только на '+o.name+'? Другие цели этих проекторов будут заменены локально.')){change(()=>project.objects.filter(p=>p.visible&&p.type==='projector').forEach(p=>p.targetIds058=[o.id]));draft=null;sig=null;render()}});
    on('iceCalc0528',calculate);on('iceSave0528',commit);
@@ -167,7 +169,7 @@
    on('iceCsv0528',()=>download(iceName0528(o.name)+'_markers.csv',iceCSV0528(ensureDraft()),'text/csv'));
    on('iceMap0528',()=>download(iceName0528(o.name)+'_marker_map.html',iceMapHTML0528(ensureDraft(),o.name),'text/html'));
    on('iceJson0528',()=>download(iceName0528(o.name)+'_calibration.json',JSON.stringify({name:o.name,position:o.pos,rotation:o.rot,plan:ensureDraft()},null,2),'application/json'));
-   on('iceMedia0528',()=>{const {a,o}=iceCurrent0528();iceTestMedia0528(o,a.result);status('Тестовые PNG в Media Library')});
+   on('iceMedia0528',()=>{const {a,o}=savedCurrent();iceTestMedia0528(o,a.result);status('Тестовые PNG в Media Library')});
    on('iceMeasure0528',()=>{const i=config(),p=iceM0528.measure([-i.wh[0]/2,0],[i.wh[0]/2,0],val('iceDA0528'),val('iceDB0528'),val('iceSide0528'));$('#iceX0528').value=p[0].toFixed(4);$('#iceY0528').value=p[1].toFixed(4);status('Measured local XY: '+p.map(n=>n.toFixed(4)).join(' / '))});
    on('iceAdd0528',()=>{if(lock)throw Error('План защищён');const p=[val('iceX0528'),val('iceY0528')];if(!p.every(Number.isFinite))throw Error('Invalid XY');manual.push(p);try{calculate()}catch(e){manual.pop();throw e}});
    on('iceRemove0528',()=>{if(lock)throw Error('План защищён');const id=$('#iceRemoveID0528').value,t=pts.find(t=>t.id===id);if(!t)throw Error('Нет точки');manual=manual.filter(p=>iceM0528.dist(p,t.local)>.001);excluded.push(t.local);calculate()});
@@ -178,8 +180,8 @@
    function fillP(){const t=control.find(t=>t.id===cp.value);pj.innerHTML=(t?.projectors||[]).map(n=>'<option>'+safe(n)+'</option>').join('');fillV()}
    function fillV(){const q=saved?.measurements?.[cp.value]?.[pj.value];$('#iceDX0528').value=q?.[0]??0;$('#iceDY0528').value=q?.[1]??0}
    cp.onchange=fillP;pj.onchange=fillV;fillP();
-   on('iceCheckSave0528',()=>{const {a}=iceCurrent0528(),t=control.find(t=>t.id===cp.value),n=pj.value,xy=[val('iceDX0528'),val('iceDY0528')];if(!t?.projectors.includes(n)||xy.some(v=>!Number.isFinite(v)||Math.abs(v)>100000))throw Error('Invalid control measurement');change(()=>{a.measurements=a.measurements||{};a.measurements[t.id]={...a.measurements[t.id],[n]:xy}});status('Измерение сохранено');render()});
-   on('iceCheckReport0528',()=>{const {a}=iceCurrent0528();download('Ice_seam_report_0528.json',JSON.stringify({report:iceError0528(a),measurements:a.measurements,quickcal:a.lastAudit},null,2),'application/json')});
+   on('iceCheckSave0528',()=>{const {a}=savedCurrent(),t=control.find(t=>t.id===cp.value),n=pj.value,xy=[val('iceDX0528'),val('iceDY0528')];if(!t?.projectors.includes(n)||xy.some(v=>!Number.isFinite(v)||Math.abs(v)>100000))throw Error('Invalid control measurement');change(()=>{a.measurements=a.measurements||{};a.measurements[t.id]={...a.measurements[t.id],[n]:xy}});status('Измерение сохранено');render()});
+   on('iceCheckReport0528',()=>{const {a}=savedCurrent();download('Ice_seam_report_0528.json',JSON.stringify({report:iceError0528(a),measurements:a.measurements,quickcal:a.lastAudit},null,2),'application/json')});
   }
   render()
  }

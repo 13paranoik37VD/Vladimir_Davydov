@@ -5,7 +5,7 @@
   const eps=1e-7, add=(a,b)=>a.map((x,i)=>x+b[i]),sub=(a,b)=>a.map((x,i)=>x-b[i]),mul=(a,n)=>a.map(x=>x*n),dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0),dist=(a,b)=>Math.hypot(...sub(a,b)),round=x=>Math.round(x*1e8)/1e8,orient=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
   const area=p=>Math.abs(p.reduce((s,a,i)=>s+a[0]*p[(i+1)%p.length][1]-a[1]*p[(i+1)%p.length][0],0))/2;
   const centre=p=>p[0].map((_,i)=>p.reduce((s,a)=>s+a[i],0)/p.length);
-  const inside=(p,q)=>p.length>=3&&p.every((a,i)=>orient(a,p[(i+1)%p.length],q)>=-eps);
+  const inside=(p,q)=>p.length>=3&&p.every((a,i)=>orient(a,p[(i+1)%p.length],q)>=-eps*Math.max(1,dist(a,p[(i+1)%p.length])));
   function clean(p){return p.filter((a,i)=>dist(a,p[(i+p.length-1)%p.length])>eps)}
   function clip(p,f){
    if(!p.length)return [];const out=[];
@@ -45,7 +45,7 @@
    for(const p of points){
     if(!inside(poly,p))throw Error('Point outside ice');
     if(v.some(q=>dist(p,q)<1e-6))continue;
-    const matched=[];for(let i=0;i<faces.length;i++){const t=faces[i];if(t.every((a,k)=>orient(v[a],v[t[(k+1)%3]],p)>=-eps))matched.push(i)}
+    const matched=[];for(let i=0;i<faces.length;i++){const t=faces[i];if(t.every((a,k)=>orient(v[a],v[t[(k+1)%3]],p)>=-eps*Math.max(1,dist(v[a],v[t[(k+1)%3]]))))matched.push(i)}
     if(!matched.length)throw Error('Cannot insert calibration vertex');
     const k=v.length;v.push(p.slice());
     for(const i of matched.reverse()){const t=faces[i];faces.splice(i,1);for(let n=0;n<3;n++){const q=face(t[n],t[(n+1)%3],k);if(q)faces.push(q)}}
@@ -97,7 +97,7 @@
    for(let i=0;i<ps.length;i++){if(controls.some(c=>c.ids.includes(i)))continue;const r=forPJ(i),opts=cand.filter(c=>c.ids.includes(i)&&valid(c,r)&&!controls.includes(c));opts.sort((a,b)=>{const score=c=>Math.min(...r.map(q=>dist(q.p,c.p)),Math.max(w,h))*(1+.1*c.ids.length);return score(b)-score(a)});if(opts[0])controls.push(opts[0])}
    const ids=(c,i,role)=>({id:(role==='control'?'C':'P')+String(i+1).padStart(3,'0'),local:c.p,world:world(f,c.p).map(round),projectors:c.ids.map(k=>names[k]),kind:role==='control'?'control':c.edge?'edge':c.ids.length>1?'shared':c.manual?'measured':'internal',manual:c.manual});
    const points=selected.map((c,i)=>ids(c,i,'lineup')),checks=controls.map((c,i)=>ids(c,i,'control'));
-   const stats=ps.map((j,i)=>{const r=forPJ(i),a=area(safe[i]),span=a?area(hull(r.map(c=>c.p)))/a:0,edgeCount=r.filter(c=>c.edge).length;return {name:j.name,id:j.id,count:r.length,edge:edgeCount,shared:r.filter(c=>c.ids.length>1).length,span,area:area(foot[i]),control:controls.filter(c=>c.ids.includes(i)).length,warning:r.length<count||span<.35?'Insufficient points / spread':!edgeCount&&foot[i].some(edge)?'No reachable edge point':''}});
+   const stats=ps.map((j,i)=>{const r=forPJ(i),a=area(safe[i]),span=a?Math.min(1,area(hull(r.map(c=>c.p)))/a):0,edgeCount=r.filter(c=>c.edge).length;return {name:j.name,id:j.id,count:r.length,edge:edgeCount,shared:r.filter(c=>c.ids.length>1).length,span,area:area(foot[i]),control:controls.filter(c=>c.ids.includes(i)).length,warning:r.length<count||span<.35?'Insufficient points / spread':!edgeCount&&foot[i].some(edge)?'No reachable edge point':''}});
    const neighbours=ps.map((j,i)=>({name:j.name,id:j.id,include:ps.filter((k,l)=>l!==i&&area(intersection(foot[i],foot[l]))>1e-5).map(k=>k.name)}));
    const seams=pairs.map(({i,j,area:a})=>({a:names[i],b:names[j],area:a,points:points.filter(p=>p.projectors.includes(names[i])&&p.projectors.includes(names[j])).map(p=>p.id),checks:checks.filter(p=>p.projectors.includes(names[i])&&p.projectors.includes(names[j])).map(p=>p.id)}));
    let covered=0,total=0;for(let x=0;x<100;x++)for(let y=0;y<50;y++){const p=[(x+.5)*w/100-w/2,(y+.5)*h/50-h/2];if(inside(poly,p)){total++;if(foot.some(q=>inside(q,p)))covered++}}

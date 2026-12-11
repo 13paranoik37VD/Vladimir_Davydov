@@ -1,5 +1,5 @@
 import json, math, re, base64, ntpath, threading
-SHOW_VERSION='0.5.32'
+SHOW_VERSION='0.5.33'
 SHOW_UPDATE_LOCK=threading.Lock()
 from d3pb_show037 import REMOTE as OLD, valid_text, integer, number, name, show037
 # Fixed, typed remote operations only. No user-supplied code.

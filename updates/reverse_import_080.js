@@ -79,7 +79,7 @@
   return p
  }
  function importedWriteGuard080(p,q){
-  if(p?.technicalImport080&&!['probe','version','technicalRead080','feedInventory0534','iceAudit0528','iceCapabilities0531','projectorAudit051','topology050'].includes(q.op))throw Error('Импортированный технический проект: запись в Designer заблокирована до отдельной приёмки обратного Build/Sync.');
+  if(p?.technicalImport080&&!['probe','version','technicalRead080','feedInventory0534','iceAudit0528','iceCapabilities0531','projectorAudit051','topology050','inventory050'].includes(q.op))throw Error('Импортированный технический проект: запись в Designer заблокирована до отдельной приёмки обратного Build/Sync.');
  }
  function importedReport080(p){
   const t=p.technicalImport080;if(!t)return;

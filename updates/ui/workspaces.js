@@ -144,8 +144,9 @@ function overviews02(){
    const pack=packFeeds(),s=project.server,used=pack.outs.filter(o=>o.items.length).length;
    left.innerHTML='<h2>Источники</h2>';
    const byId=new Map(project.objects.map(o=>[o.id,o]));
-   for(const o of project.objects.filter(isFeedSource)){
-    const row=button(left,o.name,()=>{selected=o.id;deck(kind)});row.classList.toggle('now',o.id===selected)
+   for(const [label,group] of [['Проекторы',project.objects.filter(o=>isFeedSource(o)&&o.type==='projector')],['LED-экраны',project.objects.filter(o=>isFeedSource(o)&&o.type!=='projector')]]){
+    const heading=document.createElement('h3');heading.textContent=label+' · '+group.length;left.append(heading);
+    for(const o of group){const row=button(left,o.name+' · '+resolution(o).join('×'),()=>{selected=o.id;deck(kind)});row.classList.toggle('now',o.id===selected)}
    }
    work.innerHTML='<h2>Видеовыходы　<span>'+used+' из '+pack.outs.length+'</span></h2><p>Виртуальный план · выбери два выхода для обмена содержимым.</p>';
    const servers=document.createElement('div');servers.className='hyServers';work.append(servers);

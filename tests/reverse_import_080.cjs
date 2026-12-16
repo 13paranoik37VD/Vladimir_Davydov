@@ -12,7 +12,7 @@ const mesh={topology:'INDEX_TRIPLES',triangleCount:1,vertices:[{position:[0,0,0]
 const res=(uid,name)=>({uid,name,path:'objects/'+uid+'.apx'});
 const led={...res('led','LED'),kind:'led',resolution:[2560,1080],parent:res('p0','parent'),mesh};
 const surface={...res('surface','Screen2'),kind:'surface',resolution:[1920,1080],mesh};
-const pj={...res('pj','PJ'),kind:'projector',resolution:[1920,1200],position:[0,10,5],aim:[0,0,0],rotation:[-30,0,5],shift:[0,10],throw:1.5,screens:[surface],calibrationProtected:true};
+const pj={...res('pj','PJ'),kind:'projector',resolution:[1920,1200],position:[0,10,5],aim:[0,0,0],rotation:[-30,0,5],shift:[0,.1],throw:1.5,screens:[surface],calibrationProtected:true};
 const head=(head,resolution)=>({head,name:head?'Ext '+head:'GUI',resolution});
 const rect=(uid,source,head,screenRect,rect)=>({uid,sourceUid:source.uid,sourcePath:source.path,head,screenRect,rect,outputRect:rect,rotation:0,maskPath:'',contentMode:0});
 const a=rect('r1',led,1,[0,0,1280,1080],[0,0,1280,1080]);
@@ -27,7 +27,7 @@ assert.equal(p.objects.length,3);assert.equal(p.feedLayout.length,3);
 assert.deepEqual(p.objects[0].pos,[1,2,3]);assert.deepEqual(p.objects[0].vertices,[[0,0,0],[1,0,0],[0,1,0]]);
 assert.deepEqual(p.objects[0].faces,[[[0,0],[1,1],[2,2]]]);
 assert.equal(p.objects[0].exportRole0517,'led');assert.equal(p.objects[1].exportRole0517,'surface');
-assert.deepEqual(p.objects[2].targetIds058,[p.objects[1].id]);assert.equal(p.objects[2].roll,5);
+assert.deepEqual(p.objects[2].targetIds058,[p.objects[1].id]);assert.equal(p.objects[2].roll,5);assert.equal(p.objects[2].shiftY,10);
 assert.deepEqual(p.feedLayout.map(x=>[x.sx,x.w,x.out]),[[0,1280,0],[1280,1280,1],[0,1920,2]]);
 assert.equal(p.feedRaster080,'1.1=1280x1080; 1.2=1280x1080; 1.3=1920x1200');
 assert.equal(p.technicalImport080.snapshot.machines[0].feed.rects.length,5);

@@ -163,6 +163,15 @@ if operation=='iceRefs0528':
     return {'show0310':True,'status':'APPLIED','references':existing+created}
 if operation=='iceBlend0528':
     s=ice_screen0528(q)
+    transform=ice_validate_refs0530(s,st,q)
+    referenceRows=[]
+    for point in q['points']:
+        matches=[r for r in ice_refs0528() if key(r)==point['name'].lower()]
+        if len(matches)!=1:raise ValueError('Missing or ambiguous reference point')
+        row=ice_ref_row0528(matches[0])
+        if row['parent']!=uid(s) or not ice_close0530(row['world'],point['world']):raise ValueError('Reference point parent or coordinates changed')
+        referenceRows.append(row)
+    plannedRefUids=set(r['uid'] for r in referenceRows)
     group=[p for p in st.projectors if any(uid(t)==uid(s) for t in p.screens)]
     requested=set(t['uid'] for t in q['jobs'])
     if requested!=set(uid(p) for p in group):raise ValueError('Ice projector membership differs; no blend changes')
@@ -179,13 +188,28 @@ if operation=='iceBlend0528':
     jobs=[]
     for t in q['jobs']:
         i=t['uid'];inc=set(t['include'])
+        if len(inc)!=len(t['include']):raise ValueError('Duplicate blend neighbor')
+        wanted=set(t['pointUids'])
+        if not wanted or not wanted.issubset(plannedRefUids):raise ValueError('Unknown planned lineup')
+        actual=set(r['uid'] for r in old[i]['points'] if r.get('poses')==1 and len(r.get('pixel',[]))==2)
+        if not wanted.issubset(actual):raise ValueError('Planned QuickCal lineups incomplete')
+
         if i in inc or not inc.issubset(requested) or len(inc)>11:raise ValueError('Invalid blend neighbor list or 12-projector limit')
         for other in inc:
             if i not in next(j['include'] for j in q['jobs'] if j['uid']==other):raise ValueError('Asymmetric blend neighbor list')
         exclude=[p for p in allp if uid(p)!=i and uid(p) not in inc]
         jobs.append((byuid[i],exclude))
     planned=[{'uid':uid(p),'name':key(p),'exclude':[uid(x) for x in ex]} for p,ex in jobs]
-    if q['preview']:return {'show0310':True,'status':'BLEND_PREVIEW','mode':mode,'before':list(old.values()),'planned':planned}
+    import hashlib,json
+    def immutable_calibration(row):
+        return {k:row[k] for k in ('uid','path','resolution','lineups','auto','required','method','position','rotation','aim','throw','shift','screens','points','snapshot')}
+    frozen={i:immutable_calibration(r) for i,r in old.items()}
+    meshVertices=[ice_vec0528(v.pos)+xy(v.texCoord) for v in s.mesh.verts]
+    proof={'identity':identity,'surface':uid(s),'transform':transform,'meshVertices':meshVertices,'references':sorted(referenceRows,key=lambda r:r['uid']),'projectors':sorted([(uid(p),path(p)) for p in allp]),'calibration':frozen,'oldBlend':sorted([(r['uid'],r['blend'],r['blendMode'],r['blendList']) for r in old.values()]),'plan':planned}
+    digest=hashlib.sha256(json.dumps(proof,sort_keys=True,separators=(',',':'),ensure_ascii=True,allow_nan=False).encode('ascii')).hexdigest()
+    if q['preview']:return {'show0310':True,'status':'BLEND_PREVIEW','mode':mode,'before':list(old.values()),'planned':planned,'digest':digest,'verifiedReferences':len(referenceRows)}
+    if q['expectedDigest']!=digest:raise ValueError('Geometry, lineups, neighbors or Blend changed since preview; no write')
+
     if q['expected']!=[{'uid':r['uid'],'blend':r['blend'],'blendMode':r['blendMode'],'blendList':r['blendList']} for r in old.values()]:raise ValueError('Blend changed since preview; no write')
     touched=[]
     def verify(p,mode,ex,enabled):
@@ -198,6 +222,8 @@ if operation=='iceBlend0528':
             if not verify(p,mode,ex,1):raise ValueError('Dynamic Blend readback mismatch: '+key(p))
             save(p)
         if any(not verify(p,mode,ex,1) for p,ex in jobs):raise ValueError('Final blend readback mismatch')
+        if any(immutable_calibration(ice_cal0528(p))!=frozen[uid(p)] for p in group):raise ValueError('Calibration changed during Blend; stop and restore Blend settings')
+
     except Exception as e:
         errors=[]
         for p,oldmode,ex,enabled in reversed(touched):
@@ -205,5 +231,8 @@ if operation=='iceBlend0528':
                 p.includeOrExclude=oldmode;p.dseExclude=ex;p.autoSoftEdge=enabled;save(p)
                 if not verify(p,oldmode,ex,enabled):raise ValueError('Rollback readback mismatch')
             except Exception as rb:errors.append(key(p)+': '+str(rb))
+        try:
+            if any(immutable_calibration(ice_cal0528(p))!=frozen[uid(p)] for p in group):errors.append('Calibration changed; manual inspection required')
+        except Exception as rb:errors.append(str(rb))
         return {'show0310':True,'status':'BLEND_ROLLBACK_FAILED' if errors else 'BLEND_RESTORED','message':str(e),'rollback':errors}
     return {'show0310':True,'status':'APPLIED','mode':mode,'planned':planned,'after':[ice_cal0528(p) for p in group],'note':'Designer recalculates Dynamic Blend; visual check required'}

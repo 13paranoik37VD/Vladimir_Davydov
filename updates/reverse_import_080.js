@@ -40,8 +40,8 @@
     if(vertices.some(v=>!technicalVector080(v,3))){row('Stage','PARTIAL',name,'Геометрия вне диапазона редактора');continue}
     o=make('model',name,{pos,rot:[0,0,0],scale:1,vertices,uvs:r.mesh.vertices.map(v=>v.uv),faces:r.mesh.faces.map(f=>f.map(i=>[i,i])),hasUV:true,mapped:true,pxW:r.resolution[0],pxH:r.resolution[1],exportRole0517:r.kind});
     row('Stage','IMPORTED',name,'Мировые вершины и UV; исходная иерархия сохранена отдельно')
-   }else if(r.kind==='projector'&&technicalVector080(r.position,3)&&technicalVector080(r.aim,3)&&Math.hypot(...r.aim.map((v,i)=>v-r.position[i]))>1e-6&&technicalVector080(r.rotation,3)&&Math.abs(r.rotation[2])<=360&&technicalVector080(r.shift,2,150)&&Number.isFinite(r.throw)&&r.throw>=.1&&r.throw<=20){
-    o=make('projector',name,{pos:r.position.slice(),aim:r.aim.slice(),rot:r.rotation.slice(),roll:r.rotation[2],throw:r.throw,shiftX:r.shift[0],shiftY:r.shift[1],pxW:r.resolution[0],pxH:r.resolution[1],targetIds058:[]});
+   }else if(r.kind==='projector'&&technicalVector080(r.position,3)&&technicalVector080(r.aim,3)&&Math.hypot(...r.aim.map((v,i)=>v-r.position[i]))>1e-6&&technicalVector080(r.rotation,3)&&Math.abs(r.rotation[2])<=360&&technicalVector080(r.shift,2,1.5)&&Number.isFinite(r.throw)&&r.throw>=.1&&r.throw<=20){
+    o=make('projector',name,{pos:r.position.slice(),aim:r.aim.slice(),rot:r.rotation.slice(),roll:r.rotation[2],throw:r.throw,shiftX:r.shift[0]*100,shiftY:r.shift[1]*100,pxW:r.resolution[0],pxH:r.resolution[1],targetIds058:[]});
     row('Stage','PARTIAL',name,'Положение и оптика; QuickCal, warp и Blend не восстанавливались')
    }else{row('Stage','UNSUPPORTED',name,'Недоступны проверенные грани, UV, мировые координаты или параметры проектора; без фиктивной плоскости');continue}
    p.objects.push(o);links.set(r.uid,{id:o.id,path:r.path,kind:r.kind})

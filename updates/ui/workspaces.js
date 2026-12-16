@@ -165,7 +165,7 @@ function overviews02(){
       editLayout(list=>list.splice(0,list.length,...next),'Виртуальная раскладка изменена');deck(kind)
      });
      cell.className=picked===n?'now':output.items.length?'':'vacant';
-     cell.innerHTML='<small>Выход '+(n%s.outputs+1)+'</small><b></b><small>'+s.width+' × '+s.height+'</small>';
+     cell.innerHTML='<small>Выход '+(n%s.outputs+1)+'</small><b></b><small>'+(output.raster||[s.width,s.height]).join(' × ')+'</small>';
      cell.querySelector('b').textContent=output.items.map(t=>byId.get(t.id)?.name).join(', ')||'Свободен'
     }
    }

@@ -1,7 +1,7 @@
 {
-  "version": "0.6.0",
-  "ref": "601f829fd33b10a216528ae99be29ea75c498bb3",
-  "pythonSha256": "96733e6aef3450b407332c56ba0e18e2d9101afab18c6d6dc9cebcaff1ace0d6",
-  "jsSha256": "caf661af60c5d824be7c7f551beba925aa751916182ac173108cbd94adf2e101",
+  "version": "0.6.1",
+  "ref": "ceb517983a41597853bbc76c1d8730fc76c1983b",
+  "pythonSha256": "39a6f05ebc49e9296ee51e8d4cae1712250e0751cfe07957c9eb429dbba06393",
+  "jsSha256": "30389bf149d43dd46c9b94bc30fd757294892144734163ccbc536a9d855bbf05",
   "nativeSha256": "fb68edbf01bfc87a74b490395a9ccd3f5e56d9571ae86655c809b7efaeb430a0"
 }

@@ -6,14 +6,18 @@ import math
 errors=[]
 limits={'vertices':50000,'rects':12000}
 def txt080(x):
-    return x.decode('utf-8','replace') if isinstance(x,bytes) else str(x)
+    if isinstance(x,bytes):return x.decode('utf-8','replace')
+    try:
+        if isinstance(x,unicode):return x
+    except NameError:pass
+    return str(x)
 def v3080(v):
     a=[float(v.x),float(v.y),float(v.z)]
-    if not all(math.isfinite(x) for x in a):raise ValueError('Non-finite vector')
+    if not all(not math.isnan(x) and not math.isinf(x) for x in a):raise ValueError('Non-finite vector')
     return a
 def v2080(v):
     a=[float(v.x),float(v.y)]
-    if not all(math.isfinite(x) for x in a):raise ValueError('Non-finite vector')
+    if not all(not math.isnan(x) and not math.isinf(x) for x in a):raise ValueError('Non-finite vector')
     return a
 def identity080():
     s=state.stage
@@ -28,14 +32,21 @@ def bounded080(items,n,where):
     if len(a)>n:problem080(where,'Limit: '+str(n))
     return a[:n]
 def resource080(o):
-    return {'uid':uid(o),'path':path(o),'name':txt080(o.name)}
+    row={'uid':uid(o),'path':path(o)}
+    row['name']=txt080(getattr(o,'name',None) or row['path'].rsplit('/',1)[-1])
+    return row
+def rectangle080(r):
+    a=v2080(r.pos)+v2080(r.size)
+    return a
 def rect080(r):
     row={'uid':uid(r),'head':int(r.head),'rotation':int(r.rotationIndex)}
-    field080(row,'rect',lambda:list(rect(r.rect)))
-    field080(row,'screenRect',lambda:list(rect(r.screenRect)))
+    field080(row,'rect',lambda:rectangle080(r.rect))
+    field080(row,'screenRect',lambda:rectangle080(r.screenRect))
     field080(row,'sourceUid',lambda:uid(r.referenceDisplay) if r.referenceDisplay else '')
     field080(row,'sourcePath',lambda:path(r.referenceDisplay) if r.referenceDisplay else '')
+    field080(row,'outputRect',lambda:rectangle080(r.outputRect()))
     field080(row,'locked',lambda:bool(r.lock_sizes))
+    field080(row,'contentMode',lambda:int(r.contentMode))
     field080(row,'maskPath',lambda:path(r.mask) if r.mask else '')
     return row
 def scene080(f):
@@ -58,7 +69,12 @@ def mesh080(o):
         try:z['uv']=v2080(v.texCoord)
         except Exception as e:problem080(path(o)+'/UV',e)
         out.append(z)
-    return {'vertices':out,'topology':'NOT_READ','note':'Face indices and complete UV topology require API verification'}
+    result={'vertices':out,'topology':'NOT_READ','note':'Face indices require API verification'}
+    # Mesh.triangles is documented, but Triangle's vertex accessors are not
+    # documented in the public reference. Do not fabricate indices.
+    try:result['triangleCount']=len(o.mesh.triangles)
+    except Exception as e:problem080(path(o)+'/triangles',e)
+    return result
 def display080(o,kind):
     row=resource080(o);row['kind']=kind
     field080(row,'resolution',lambda:v2080(o.resolution))
@@ -73,11 +89,15 @@ def display080(o,kind):
         for k,fn in [('position',lambda:v3080(o.offset)),('rotation',lambda:v3080(o.rotation)),('scale',lambda:v3080(o.scale)),('parent',lambda:resource080(o.parent) if o.parent else None),('mesh',lambda:mesh080(o))]:field080(row,k,fn)
     return row
 def mapping080(m):
-    row=resource080(m);row['kind']='FeedProjection'
+    row=resource080(m);row['kind']=type(m).__name__
+    if isinstance(m,FeedProjection):row['kind']='FeedProjection'
     field080(row,'resolution',lambda:v2080(m.resolution))
     field080(row,'screens',lambda:[resource080(x) for x in m.screens])
     field080(row,'maskPath',lambda:path(m.mask) if m.mask else '')
-    field080(row,'feed',lambda:scene080(m.feed_scene))
+    field080(row,'mode',lambda:int(m.mode))
+    field080(row,'filtering',lambda:int(m.filtering))
+    field080(row,'clipOutsideRegion',lambda:bool(m.clipOutsideRegion))
+    if isinstance(m,FeedProjection):field080(row,'feed',lambda:scene080(m.feed_scene))
     return row
 def machine080(m):
     row=resource080(m)
@@ -98,7 +118,11 @@ for group,kind in [(st.ledScreens,'led'),(st.surfaces,'surface'),(st.projectors,
         except Exception as e:problem080('Stage/'+kind,e)
 mappings=[]
 try:
-    for m in bounded080(resourceManager.allResources(FeedProjection),1500,'Mapping'):
+    try:projections=resourceManager.allResources(d3.Projection)
+    except Exception as e:
+        problem080('Mapping base class',e)
+        projections=resourceManager.allResources(FeedProjection)
+    for m in bounded080(projections,1500,'Mapping'):
         try:mappings.append(mapping080(m))
         except Exception as e:problem080('Mapping',e)
 except Exception as e:problem080('Mapping resources',e)
@@ -109,4 +133,4 @@ for m in bounded080(resourceManager.allResources(d3.Machine),32,'Machine'):
 active={}
 field080(active,'feed',lambda:scene080(state.feed))
 if identity080()!=before:raise ValueError('Designer project/Stage changed during read')
-return {'show0310':True,'status':'PARTIAL' if errors else 'OK','identity':before,'stage':stage,'mappings':mappings,'machines':machines,'activeFeed':active.get('feed'),'errors':errors,'limitations':['FeedProjection resources only; other Mapping types not enumerated','Mesh face indices not read','FeedRect units and direction retained as native fields; not converted','No Timeline, Tracks, clips, video, audio or texture files read']}
+return {'show0310':True,'status':'PARTIAL' if errors else 'OK','identity':before,'stage':stage,'mappings':mappings,'machines':machines,'activeFeed':active.get('feed'),'errors':errors,'limitations':['Mapping inventory: common Projection fields and detailed FeedProjection; other type-specific settings not reconstructed','Mesh face indices not read','FeedRect units and direction retained as native fields; not converted','No Timeline, Tracks, clips, video, audio or texture files read']}

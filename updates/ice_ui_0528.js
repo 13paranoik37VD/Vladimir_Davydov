@@ -38,7 +38,20 @@
   const keep=tiles.filter(t=>!ids.has(t.id)&&t.id!==surfaceId),taken=new Set(keep.filter(t=>t.out!==null).map(t=>t.out)),free=Array.from({length:cfg.count*cfg.outputs},(_,i)=>i).filter(i=>!taken.has(i));
   if(free.length<group.length)throw Error('Не хватает выделенных выходов: нужно '+group.length+', свободно '+free.length+'. Увеличь количество серверов/выходов.');
   const ordered=group.slice().sort((a,b)=>a.name.localeCompare(b.name,'en',{numeric:true,sensitivity:'base'}));
-  const assignments=ordered.map((p,i)=>{if(![p.pxW,p.pxH].every(n=>Number.isSafeInteger(n)&&n>0)||p.pxW>cfg.width||p.pxH>cfg.height)throw Error('Растр '+p.name+' превышает настроенный растр выхода');return {id:p.id,name:p.name,w:p.pxW,h:p.pxH,out:free[i],server:Math.floor(free[i]/cfg.outputs)+1,output:free[i]%cfg.outputs+1}});
+  // Reserve exact native matches first, then use unconfigured outputs.
+  const available=new Set(free),assigned=new Map();
+  for(const p of ordered){
+   if(![p.pxW,p.pxH].every(n=>Number.isSafeInteger(n)&&n>0))throw Error('Растр '+p.name);
+   const out=free.find(i=>available.has(i)&&cfg.rasters?.[i]?.[0]===p.pxW&&cfg.rasters[i][1]===p.pxH);
+   if(out!==undefined){assigned.set(p.id,out);available.delete(out)}
+  }
+  const assignments=ordered.map(p=>{
+   let out=assigned.get(p.id);
+   if(out===undefined&&p.pxW<=cfg.width&&p.pxH<=cfg.height)out=free.find(i=>available.has(i)&&!cfg.rasters?.[i]);
+   if(out===undefined)throw Error('Нет свободного выхода с растром '+p.pxW+'×'+p.pxH+' для '+p.name);
+   available.delete(out);
+   return {id:p.id,name:p.name,w:p.pxW,h:p.pxH,out,server:Math.floor(out/cfg.outputs)+1,output:out%cfg.outputs+1}
+  });
   return {keep,assignments};
  }
 
@@ -128,7 +141,7 @@
   return out+'<circle cx="'+px+'" cy="'+py+'" r="4.5" fill="#b82735" stroke="#fff"/><circle cx="'+fx+'" cy="'+fy+'" r="2" fill="#1260a0"/></svg>'
  }
  function iceFieldHTML0533(a,n,angle=0,mx=false,my=false,order='install'){
-  const rows=iceFieldRows0533(a,order),m=iceFieldM0533,kind={E:'Край · P',S:'Общая · P',P:'Опорная · P',C:'Контроль · C'},chunk=(r,n)=>Array.from({length:Math.ceil(r.length/n)},(_,i)=>r.slice(i*n,i*n+n)),title=s=>'<header><b>'+safe(n)+'</b><span>'+safe(s)+' · 0.5.33</span></header>';
+  const rows=iceFieldRows0533(a,order),m=iceFieldM0533,kind={E:'Край · P',S:'Общая · P',P:'Опорная · P',C:'Контроль · C'},chunk=(r,n)=>Array.from({length:Math.ceil(r.length/n)},(_,i)=>r.slice(i*n,i*n+n)),title=s=>'<header><b>'+safe(n)+'</b><span>'+safe(s)+' · 0.5.34</span></header>';
   const groups=[['Опорные точки P',rows.filter(r=>r.kind!=='C'),'fieldP'],['Контрольные точки C — не для QuickCal',rows.filter(r=>r.kind==='C'),'fieldC']];
   const instruction='<p><b>Сначала закрепи базы:</b> A и B — середины торцов, S+ и S− — стороны, подписанные на схеме. Сверь фактические размеры, направление и положение площадки с проектом. Проложи прямую A–B. От A отмерь расстояние вдоль этой линии, затем под 90° отложи поперечное смещение в указанную сторону. Для проверки измерь прямые расстояния от самих меток A и B. Не путай эти диагонали с продольными размерами.</p>';
   const legend='<div class="legend"><span>Красный: край P</span><span>Оранжевый: общий P</span><span>Синий: опорный P</span><span>Зелёный: контроль C</span></div>';
@@ -203,7 +216,8 @@
   const val=id=>Number($('#'+id).value);
   function config(){const i=iceInput0528(source());cfg={w:i.wh[0],h:i.wh[1],radius:val('iceR0528'),margin:val('iceMargin0528')/100,count:Math.round(val('iceN0528')),spacing:val('iceSpacing0528')};return i}
   function allocateFeeds0532(){
-   own();const o=source();if(!o)throw Error('Выбери лёд');const cfg=project.server,group=icePJs0528(o),proposal=iceFeedAllocation0532(cfg,group,sourceTiles(),o.id);
+   own();const o=source();if(!o)throw Error('Выбери лёд');const cfg=project.server,group=icePJs0528(o),prefs=JSON.parse(localStorage.getItem('d3pb-build058:'+projectID300(project))||'{}');
+   const proposal=iceFeedAllocation0532({...cfg,rasters:feedRasters0534(cfg,prefs.headSizes058||'')},group,sourceTiles(),o.id);
    if(!confirm('Локальный план отдельных выходов (Designer не изменяется):\n'+proposal.assignments.map(a=>a.name+' → S'+a.server+'.'+a.output+' · '+a.w+'×'+a.h).join('\n')+'\nПереназначить только эту группу? Остальные источники сохраняются.'))return;
    const byId=new Map(group.map(p=>[p.id,p])),next=[...proposal.keep,...proposal.assignments.map(a=>newTile(byId.get(a.id),0,0,a.w,a.h,a.out,0,0))];
    if(next.some(t=>proposal.assignments.some(a=>a.id===t.id)&&placementIssue(t,next)))throw Error('Feed layout conflict; ничего не изменено');

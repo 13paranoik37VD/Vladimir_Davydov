@@ -1,0 +1,20 @@
+const fs=require('node:fs'),assert=require('node:assert/strict');
+const js=fs.readFileSync('updates/show0310.js','utf8');
+const read=new Function('technicalDiff070',js.slice(js.indexOf(' async function readTechnical080('),js.indexOf(' function openTechnicalSnapshot070('))+';return readTechnical080')(()=>[]);
+(async()=>{
+const identity=['project','stage','uid'],inventory={status:'OK',identity,machines:[{uid:'m'}]};
+const detail={status:'OK',identity,stage:[{name:'LED',kind:'led'}],mappings:[{name:'Map'}],machines:[{uid:'m',feed:{rects:[{rect:[0,0,1,1],screenRect:[0,0,1920,1080]}]}}],errors:[],limitations:['no media']};
+const calls=[],send=async q=>{calls.push(q);return q.op==='technicalRead080'?detail:inventory};
+const result=await read(send,{objects:[]});
+assert.deepEqual(calls.map(q=>q.op),['feedInventory0534','technicalRead080','feedInventory0534']);
+assert.deepEqual(calls[1].identity,identity);
+assert.equal(result.scope,'technical-read-only');
+assert.deepEqual(result.mappings,detail.mappings);
+assert.deepEqual(result.machines,detail.machines);
+const partial=await read(async q=>q.op==='technicalRead080'?{...detail,status:'PARTIAL',errors:[{where:'mesh',message:'unavailable'}]}:inventory,{objects:[]});
+assert.equal(partial.status,'PARTIAL');assert.equal(partial.errors.length,1);
+await assert.rejects(read(async q=>q.op==='technicalRead080'?{...detail,identity:['other','stage','uid']}:inventory,{objects:[]}));
+await assert.rejects(read(async q=>q.op==='technicalRead080'?{...detail,mappings:null}:inventory,{objects:[]}));
+let n=0;await assert.rejects(read(async q=>q.op==='technicalRead080'?detail:++n===1?inventory:{...inventory,machines:[]},{objects:[]}));
+console.log('Technical read 080: 10 assertions passed');
+})().catch(e=>{console.error(e);process.exitCode=1});

@@ -223,7 +223,14 @@
    if(next.some(t=>proposal.assignments.some(a=>a.id===t.id)&&placementIssue(t,next)))throw Error('Feed layout conflict; ничего не изменено');
    change(()=>{project.feedLayout=next});status('Feed plan: '+group.length+' PJ на отдельных выходах. Проверь Feed workspace, затем Build / Sync → Feeds only. Геометрия и QuickCal не изменены.');render()
   }
-  function calculate(){own();if(locked())throw Error('Калибровка защищена. Для нового плана сначала создай копию или явно разблокируй.');const i=config();if(!i.ps.length)throw Error('Назначь проекторы на лёд');draft=iceM0528.plan(i.frame,i.ps,cfg,manual,excluded);if(draft.points.length>300)throw Error('Слишком много маркеров для одного переноса');sig=iceSignature0528(i.o);status('Рассчитано: '+draft.points.length+' P + '+draft.checks.length+' C');render()}
+  function calculate(refresh=true){
+   own();if(locked())throw Error('Калибровка защищена. Для нового плана сначала создай копию или явно разблокируй.');
+   const i=config();if(!i.ps.length)throw Error('Назначь проекторы на лёд');
+   const next=iceM0528.plan(i.frame,i.ps,cfg,manual,excluded);
+   if(next.points.length>300)throw Error('Слишком много маркеров для одного переноса');
+   sig=iceSignature0528(i.o);draft=next;
+   status('Рассчитано: '+draft.points.length+' P + '+draft.checks.length+' C');if(refresh)render()
+  }
 
   function autoLayout0529(){
    own();if(locked())throw Error('Calibration Lock: расстановка защищена. Для новой геометрии используй копию проекта.');
@@ -289,11 +296,18 @@
 
   function ensureDraft(){if(!draft||!source()||sig!==iceSignature0528(source()))throw Error('Пересчитай план после изменения геометрии / проекторов.');return draft}
   function commit(){
-   own();if(locked())throw Error('План защищён');const d=ensureDraft(),o=source();
-   if(d.stats.some(s=>s.warning)&&!confirm('В плане есть недостаточное покрытие / точки. Сохранить для дальнейшего проектирования?'))return;
-   if(!confirm('Сделать '+o.name+' единым метрическим OBJ (Screen2)? ID, позиция, UV-растр, медиа и ссылки сохраняются. Если в Designer уже есть другая сетка, используй копию проекта или новое имя; старый ресурс не заменяется.'))return;
+   own();if(locked())throw Error('План защищён');
+   const o=source();if(!o)throw Error('Выбери поверхность для преобразования.');
+   if(!draft||sig!==iceSignature0528(o))calculate(false);
+   const d=ensureDraft();
+   const cancel=()=>{status('Преобразование отменено. Расчёт доступен в разделе «Маркеры».');render()};
+   if(o.type==='model'&&project.ice0528?.surfaceId===o.id&&project.ice0528.signature===sig&&JSON.stringify(project.ice0528.result)===JSON.stringify(d)){
+    status(o.name+' уже сохранён как Screen2 OBJ.');return
+   }
+   if(d.stats.some(s=>s.warning)&&!confirm('В плане есть недостаточное покрытие / точки. Сохранить для дальнейшего проектирования?'))return cancel();
+   if(!confirm('Рассчитано '+d.points.length+' P и '+d.checks.length+' C. Сделать '+o.name+' единым метрическим OBJ (Screen2)? ID, позиция, UV-растр, медиа и ссылки сохраняются. Если в Designer уже есть другая сетка, используй копию проекта или новое имя; старый ресурс не заменяется.'))return cancel();
    change(()=>{Object.assign(o,clone(d.geometry),{type:'model',scale:1,exportRole0517:'surface',width:d.cfg.w,height:d.cfg.h});for(const p of icePJs0528(o))if(!Array.isArray(p.targetIds058))p.targetIds058=[o.id];project.target=o.id;selected=o.id;project.ice0528={schema:1,surfaceId:o.id,cfg:clone(d.cfg),manual:clone(manual),excluded:clone(excluded),result:clone(d),locked:false,measurements:{},lastAudit:null,signature:''};project.ice0528.signature=iceSignature0528(o)});
-   sig=project.ice0528.signature;status('План сохранён. Теперь Build / Sync → Screen2; при WAIT_REOPEN переоткрой Designer.');render()
+   sig=project.ice0528.signature;status(o.name+' сохранён как Screen2 OBJ в локальной сцене. Для файла нажми OBJ в разделе «Маркеры».');render()
   }
   function inputs(){
    ep={host:$('#iceHost0528').value.trim(),port:Math.round(val('icePort0528')),root:ep.root};if(!/^\d{1,3}(\.\d{1,3}){3}$/.test(ep.host)||ep.host.split('.').some(n=>+n>255)||ep.port<1||ep.port>65535)throw Error('Введи IPv4 Designer и порт');return ep
@@ -365,7 +379,7 @@
    '<label>Blend neighbours — review actual overlap, symmetric list, ≤11 neighbours each</label><textarea id="iceAdj0528" rows="5" style="width:100%">'+safe((draft?.neighbours||[]).map(r=>r.name+'='+r.include.join(',')).join('\n'))+'</textarea><label>Reference projector manually set to Exclude in Designer</label><select id="iceModeSource0528">'+(draft?.stats||[]).map(t=>'<option>'+safe(t.name)+'</option>').join('')+'</select><div class="row"><button id="iceBlendPreview0532">Blend preview only</button><button id="iceBlend0528">Preview &amp; apply Dynamic Blend</button></div></details><pre id="iceStatus0528" style="white-space:pre-wrap;max-height:130px;overflow:auto">'+safe(log)+'</pre>',null,'Close');
    const on=(id,fn)=>{const b=$('#'+id);if(b)b.onclick=action(fn)};
    document.getElementById('iceSurface0528').hyPlan=draft;$('#iceSurface0528').onchange=()=>{if(lock){$('#iceSurface0528').value=sid;status('План защищён; используй копию.');return}sid=$('#iceSurface0528').value;readMap();draft=null;sig=null;manual=[];excluded=[];render()};
-   for(const id of ['iceR0528','iceMargin0528','iceN0528','iceSpacing0528']){$('#'+id).disabled=lock;$('#'+id).onchange=()=>{cfg={...cfg,radius:val('iceR0528'),margin:val('iceMargin0528')/100,count:Math.round(val('iceN0528')),spacing:val('iceSpacing0528')};if(!lock){draft=null;sig=null;status('Настройки изменились. Нажми Calculate.')}};}
+   for(const id of ['iceR0528','iceMargin0528','iceN0528','iceSpacing0528']){$('#'+id).disabled=lock;$('#'+id).onchange=()=>{cfg={...cfg,radius:val('iceR0528'),margin:val('iceMargin0528')/100,count:Math.round(val('iceN0528')),spacing:val('iceSpacing0528')};if(!lock){draft=null;sig=null;status('Настройки изменились. При сохранении сетка будет пересчитана.')}};}
    on('iceNew0528',()=>{if(lock)throw Error('Сначала копия / unlock');modal('New ice surface','<div class="formgrid"><label>Name<input id="iceNewName0528" value="'+safe(uniqueSurface054('ICE'))+'"></label><label>Length (m)<input id="iceNewW0528" type="number" value="60"></label><label>Width (m)<input id="iceNewH0528" type="number" value="30"></label><label>Raster W<input id="iceNewPX0528" type="number" value="3840"></label><label>Raster H<input id="iceNewPY0528" type="number" value="1920"></label></div>',()=>{const n=validSurfaceName054($('#iceNewName0528').value),w=val('iceNewW0528'),h=val('iceNewH0528'),pxW=val('iceNewPX0528'),pxH=val('iceNewPY0528');if(project.objects.some(o=>o.name.toLowerCase()===n.toLowerCase())||![w,h].every(n=>n>=.1&&n<=500)||![pxW,pxH].every(n=>Number.isInteger(n)&&n>0&&n<=32768))throw Error('Invalid dimensions / duplicate name');const p=make('surface',n,{width:w,height:h,pxW,pxH,rot:[-90,0,0]});change(()=>{project.objects.push(p);project.target=p.id;selected=p.id});$('#modal').close();openIce0528();return false},'Create')});
    on('iceAssign0528',()=>{if(lock||!o)throw Error('Выбери незаблокированный лёд');if(confirm('Назначить все видимые проекторы только на '+o.name+'? Другие цели этих проекторов будут заменены локально.')){change(()=>project.objects.filter(p=>p.visible&&p.type==='projector').forEach(p=>p.targetIds058=[o.id]));draft=null;sig=null;render()}});
    on('iceAutoLayout0529',autoLayout0529);on('iceFeedAllocate0532',allocateFeeds0532);on('iceCalc0528',calculate);on('iceSave0528',commit);
@@ -396,7 +410,7 @@
  function installIce0528(){
   const previous=loadProject;
   loadProject=function(raw){const src=JSON.parse(raw),p=previous(raw),a=src.ice0528;
-   if(a?.schema===1&&p.objects.some(o=>o.id===a.surfaceId&&o.type==='model')&&a.cfg&&a.result&&Array.isArray(a.result.points)&&a.result.points.length<=300&&Array.isArray(a.result.stats)&&a.result.stats.length<=64&&Array.isArray(a.result.checks)&&Array.isArray(a.result.geometry?.vertices)&&Array.isArray(a.result.geometry?.uvs)&&Array.isArray(a.result.geometry?.faces)&&typeof a.signature==='string'){p.ice0528=clone(a)}
+   if(a?.schema===1&&p.objects.some(o=>o.id===a.surfaceId&&o.type==='model')&&a.cfg&&a.result&&Array.isArray(a.result.points)&&a.result.points.length<=300&&Array.isArray(a.result.stats)&&a.result.stats.length<=64&&Array.isArray(a.result.checks)&&Array.isArray(a.result.geometry?.vertices)&&Array.isArray(a.result.geometry?.uvs)&&Array.isArray(a.result.geometry?.faces)&&typeof a.signature==='string'){p.ice0528=clone(a);if(src.target===a.surfaceId)p.target=a.surfaceId}
    return p
   };
   const oldPlane=targetPlane;targetPlane=function(id=project.target){const o=project.objects.find(x=>x.id===id),a=project.ice0528;if(o?.type==='model'&&a?.surfaceId===id){const f=iceFrame0528(o);return {t:o,u:f.u,v:f.v,n:cross(f.u,f.v),w:a.cfg.w*o.scale,h:a.cfg.h*o.scale}}return oldPlane(id)};

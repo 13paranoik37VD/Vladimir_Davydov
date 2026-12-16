@@ -1,4 +1,4 @@
-"""One-time macOS transition from 0.5.33 after publication of 0.6.0."""
+"""One-time macOS transition from 0.5.33 after publication of 0.6.1."""
 import hashlib
 import json
 from pathlib import Path
@@ -22,14 +22,14 @@ def migrate(app):
     sys.path.insert(1,str(resources))
     from show0310 import staged_update
     check=staged_update({'op':'updateCheck'},module,'0.5.33')
-    if check['latest']!='0.6.0':
-        raise ValueError('Expected published 0.6.0')
-    if input('Установить 0.6.0 с резервной копией? Введи 0.6.0 для подтверждения: ').strip()!='0.6.0':
+    if check['latest']!='0.6.1':
+        raise ValueError('Expected published 0.6.1')
+    if input('Установить 0.6.1 с резервной копией? Введи 0.6.1 для подтверждения: ').strip()!='0.6.1':
         return
     running=subprocess.run(['pgrep','-f',str(app/'Contents/MacOS/launcher')],capture_output=True)
     if running.returncode!=1:
         raise ValueError('Закрой D3 Project Builder перед обновлением')
-    return staged_update({'op':'updateInstall','requireVersion':'0.6.0','expected':check['sha256']},module,'0.5.33')
+    return staged_update({'op':'updateInstall','requireVersion':'0.6.1','expected':check['sha256']},module,'0.5.33')
 
 if __name__=='__main__':
     print(migrate(Path('/Applications/D3 Project Builder.app')))

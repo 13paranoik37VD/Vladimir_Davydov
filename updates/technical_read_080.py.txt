@@ -1,0 +1,112 @@
+
+# Fixed read-only engineering snapshot; no resource creation or save.
+check_identity()
+import d3
+import math
+errors=[]
+limits={'vertices':50000,'rects':12000}
+def txt080(x):
+    return x.decode('utf-8','replace') if isinstance(x,bytes) else str(x)
+def v3080(v):
+    a=[float(v.x),float(v.y),float(v.z)]
+    if not all(math.isfinite(x) for x in a):raise ValueError('Non-finite vector')
+    return a
+def v2080(v):
+    a=[float(v.x),float(v.y)]
+    if not all(math.isfinite(x) for x in a):raise ValueError('Non-finite vector')
+    return a
+def identity080():
+    s=state.stage
+    return [str(getattr(state,'projectName','') or ''),str(s.path),str(s.uid)]
+def problem080(where,e):
+    if len(errors)<2000:errors.append({'where':str(where)[:240],'message':str(e)[:500]})
+def field080(row,k,get):
+    try:row[k]=get()
+    except Exception as e:problem080(row.get('path',row.get('uid','unknown'))+'/'+k,e)
+def bounded080(items,n,where):
+    a=list(items)
+    if len(a)>n:problem080(where,'Limit: '+str(n))
+    return a[:n]
+def resource080(o):
+    return {'uid':uid(o),'path':path(o),'name':txt080(o.name)}
+def rect080(r):
+    row={'uid':uid(r),'head':int(r.head),'rotation':int(r.rotationIndex)}
+    field080(row,'rect',lambda:list(rect(r.rect)))
+    field080(row,'screenRect',lambda:list(rect(r.screenRect)))
+    field080(row,'sourceUid',lambda:uid(r.referenceDisplay) if r.referenceDisplay else '')
+    field080(row,'sourcePath',lambda:path(r.referenceDisplay) if r.referenceDisplay else '')
+    field080(row,'locked',lambda:bool(r.lock_sizes))
+    field080(row,'maskPath',lambda:path(r.mask) if r.mask else '')
+    return row
+def scene080(f):
+    if f is None:return None
+    row=resource080(f)
+    field080(row,'heads',lambda:[{'head':i,'name':txt080(c.name),'resolution':v2080(c.resolution)} for i,c in enumerate(bounded080(f.headConfigs,32,row['path']+'/heads'))])
+    rs=bounded080(f.feedRects,limits['rects'],row['path']+'/rects')
+    limits['rects']-=len(rs)
+    row['rects']=[]
+    for r in rs:
+        try:row['rects'].append(rect080(r))
+        except Exception as e:problem080(row['path']+'/FeedRect',e)
+    return row
+def mesh080(o):
+    vv=bounded080(o.mesh.verts,limits['vertices'],path(o)+'/vertices')
+    limits['vertices']-=len(vv)
+    out=[]
+    for v in vv:
+        z={'position':v3080(v.pos)}
+        try:z['uv']=v2080(v.texCoord)
+        except Exception as e:problem080(path(o)+'/UV',e)
+        out.append(z)
+    return {'vertices':out,'topology':'NOT_READ','note':'Face indices and complete UV topology require API verification'}
+def display080(o,kind):
+    row=resource080(o);row['kind']=kind
+    field080(row,'resolution',lambda:v2080(o.resolution))
+    if kind=='projector':
+        for k,fn in [('position',lambda:v3080(o.configPosition)),('rotation',lambda:v3080(o.configRotation)),('aim',lambda:v3080(o.configLookAt)),('throw',lambda:float(o.configThrowRatio)),('shift',lambda:v2080(o.configLensShift)),('screens',lambda:[resource080(x) for x in o.screens])]:field080(row,k,fn)
+        row['calibrationProtected']=True
+        try:
+            c=o.config
+            row['calibrationProtected']=bool(c.usingAutoCalibration()) or int(c.numReferencePointsForCurrentPose)>0 or any(len(list(cp.singlePosePoints))>0 for cp in list(c._points))
+        except Exception as e:problem080(row['path']+'/calibration',e)
+    else:
+        for k,fn in [('position',lambda:v3080(o.offset)),('rotation',lambda:v3080(o.rotation)),('scale',lambda:v3080(o.scale)),('parent',lambda:resource080(o.parent) if o.parent else None),('mesh',lambda:mesh080(o))]:field080(row,k,fn)
+    return row
+def mapping080(m):
+    row=resource080(m);row['kind']='FeedProjection'
+    field080(row,'resolution',lambda:v2080(m.resolution))
+    field080(row,'screens',lambda:[resource080(x) for x in m.screens])
+    field080(row,'maskPath',lambda:path(m.mask) if m.mask else '')
+    field080(row,'feed',lambda:scene080(m.feed_scene))
+    return row
+def machine080(m):
+    row=resource080(m)
+    field080(row,'hostname',lambda:txt080(m.hostname or m.name))
+    field080(row,'role',lambda:str(m.role))
+    field080(row,'feed',lambda:scene080(m.feed))
+    return row
+before=identity080()
+if before!=q['identity']:raise ValueError('Designer project/Stage identity changed')
+stage=[];seen=set()
+for group,kind in [(st.ledScreens,'led'),(st.surfaces,'surface'),(st.projectors,'projector')]:
+    for o in bounded080(group,1500,'Stage/'+kind):
+        try:
+            id0=uid(o)
+            if id0 in seen:
+                problem080(path(o),'Duplicate Stage UID');continue
+            seen.add(id0);stage.append(display080(o,kind))
+        except Exception as e:problem080('Stage/'+kind,e)
+mappings=[]
+try:
+    for m in bounded080(resourceManager.allResources(FeedProjection),1500,'Mapping'):
+        try:mappings.append(mapping080(m))
+        except Exception as e:problem080('Mapping',e)
+except Exception as e:problem080('Mapping resources',e)
+machines=[]
+for m in bounded080(resourceManager.allResources(d3.Machine),32,'Machine'):
+    try:machines.append(machine080(m))
+    except Exception as e:problem080('Machine',e)
+active={}
+field080(active,'feed',lambda:scene080(state.feed))
+if identity080()!=before:raise ValueError('Designer project/Stage changed during read')
+return {'show0310':True,'status':'PARTIAL' if errors else 'OK','identity':before,'stage':stage,'mappings':mappings,'machines':machines,'activeFeed':active.get('feed'),'errors':errors,'limitations':['FeedProjection resources only; other Mapping types not enumerated','Mesh face indices not read','FeedRect units and direction retained as native fields; not converted','No Timeline, Tracks, clips, video, audio or texture files read']}

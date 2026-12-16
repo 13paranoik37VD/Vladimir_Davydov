@@ -257,7 +257,7 @@ function open0310(prefill={}){
  let root='';try{root=localStorage.getItem('d3pb-mesh-root:'+ep.host)||''}catch{}
  if(prefill.host){ep.host=prefill.host;ep.port=prefill.port||80;root=prefill.root||root}let log=[],remote=null,manualRoot050=false;const mediaCache=new Map(),uploadCache=new Map();
  modal('Build / Sync · '+appVersion,'<p>Перенос проекта в Disguise. Выбери сервер и нажми Build / Sync.</p><details id="connect050" class="section"><summary>Connection / Smart Connect</summary><div class="formgrid"><div><label>IPv4</label><input id="host310" value="'+safe(ep.host)+'"></div><div><label>API port</label><input id="port310" type="number" value="'+safe(ep.port)+'"></div></div><div class="section"><h3>Smart Connect</h3><div class="row"><button id="find043">Find servers</button><select id="servers043" style="max-width:230px"><option value="">Выбрать сервер…</option></select><button id="autoRoot043">Auto project folder</button></div><p class="note">Bonjour / DNS-SD · профили успешных подключений сохраняются локально. Перенос только в Solo.</p><div id="checks043" style="display:grid;gap:4px"></div></div><label>Папка текущего проекта Windows</label><input id="root310" style="width:100%" value="'+safe(root)+'"><div class="row"><button id="probe310">Check connection</button><button id="topology050">Session info</button></div></details><p id="status310">Подключение проверяется перед переносом</p><p id="progress310" style="color:#76cba3"></p><div class="section"><label>Sync mode <select id="mode057"><option value="all">Build / Sync · All</option><option value="stage">Stage only</option><option value="mapping">Mapping only</option><option value="media">Media only</option><option value="timeline">Timeline + Media / Mapping</option><option value="feeds">Feeds only</option></select></label><button id="all312" class="primary" style="width:100%;font-size:15px;padding:12px">Build / Sync</button><p class="note">Stage · Feeds · Blend · Mapping · Media · Timeline</p></div><details class="section" id="panel0534"><summary>Feeds · серверы и выходы</summary><style>#panel0534 {min-width:0} #board0534{max-height:42vh;overflow:auto;margin:8px 0}#board0534 table{width:100%;border-collapse:collapse;font-size:12px}#board0534 th,#board0534 td{text-align:left;padding:5px;border-bottom:1px solid #354050;white-space:nowrap}#board0534 th{color:#99afc4}#board0534 select{width:auto;min-width:58px;max-width:75%}.server534{display:flex;align-items:center;gap:12px;background:#223447;padding:7px;position:sticky;top:0;z-index:1}.warning534{color:#ffc476}#summary0534{white-space:pre-line;overflow-wrap:anywhere;margin:8px 0;color:#91d9ed}</style><div><label><input id="feeds050" type="checkbox" checked> Feed layout</label> </div><div class="field"><label>Режим Feeds</label><select id="feedMode058"><option value="plan">Виртуальный план · без записи</option><option value="machines">Физические выходы · только Solo / Feeds only</option></select></div><p class="note">Виртуальный режим касается только Feeds. Build All может изменить другие разделы проекта. Head 0 зарезервирован для GUI. Новые Heads не создаются. Если есть только экран управления или внешние выходы не проверены, используй виртуальный план.</p><button id="virtual0534">Рассчитать локально</button> <button id="undo0534" style="border-color:#e9a458">Откатить последние Feeds…</button><div id="undoStatus0534" role="status"></div><div class="row"><button id="feedInventory058">Прочитать Machine</button><button id="feedSuggest0532">Предложить порядок</button></div><p class="note">Выбери Machine для каждого сервера. При выборе занятого номера Head два назначения меняются местами. Реальную коммутацию проверь отдельно.</p><div id="summary0534" role="status"></div><div id="board0534"></div><details><summary>Ручной ввод и растры</summary><div class="field"><label>Machine names / UID · server order</label><input id="feedMap058" placeholder="Machine A; Machine B"></div><div class="field"><label>Output raster overrides (server.output=W×H)</label><input id="headSizes058" placeholder="1.1=1920x1200; 2.2=3840x2160"></div><div class="field"><label>Server.Out → head (с нуля)</label><input id="headMap0534" placeholder="1.1=2; 1.2=1"></div><p class="note">По умолчанию Out 1 → head 1. Для перестановки укажи оба выхода. Привязка действует в режиме Machines.</p></details><div class="row"><button id="feedBind0534">Сохранить привязку</button><button id="feedCSV0534">План CSV</button></div><details id="detail0534"><summary>Данные Designer и изменения</summary><pre id="inventory0534" style="white-space:pre-wrap;max-height:240px;overflow:auto"></pre></details></details><details id="advanced050" class="section"><summary>Advanced / Settings</summary><p class="note">Перенос только в Solo. Настройки физического сигнала не применяются.</p><label><input id="pjSync058" type="checkbox"> Sync explicit projector targets (confirm)</label><div><label><input id="screenPose0522" type="checkbox" checked> Sync screen / OBJ position &amp; rotation</label></div><div><label><input id="sync050" type="checkbox"> Update existing Feed positions</label></div><div><label><input id="repair054" type="checkbox" checked> Repair reflected OBJ meshes</label><p class="note">Только совпадающие ранее экспортированные OBJ. UID экрана, положение и старый OBJ сохраняются. При необходимости переоткрой Designer.</p></div><div><label><input id="projectorPose0522" type="checkbox" checked> Sync projector position / aim</label></div><div><label><input id="calibration051" type="checkbox"> Also sync projector optics / roll (full calibration)</label><p class="note">Position / aim обновляет положение и направление существующего проектора; ручное наведение изменится. Оптика и roll сохраняются, если полная калибровка выключена. Warp, маски и точки калибровки не удаляются. Снимите галочку Position / aim, чтобы сохранить наведение Designer.</p></div><div><label><input id="blend050" type="checkbox"> Auto Blend group → Dynamic Blend (opt-in)</label><p class="note">Hotfix 057P: выключено по умолчанию для диагностики HTTP 500. Включай отдельно на копии проекта.</p></div><div class="formgrid"><div><label>Gamma (optional)</label><input id="gamma050" type="number" min="0.1" max="5" step="0.1" placeholder="Keep Designer"></div><div><label>Curve power (optional)</label><input id="power050" type="number" min="0.1" max="5" step="0.1" placeholder="Keep Designer"></div></div><div><label><input id="tracks050" type="checkbox" checked> Multiple timelines → named Tracks</label> <label><input id="newTracks051" type="checkbox" checked> Create missing Tracks</label></div><label>Physical Feed source units <select id="feedUnits050"><option value="pixels">Pixels</option><option value="normalized">Normalized</option></select></label><div class="row"><button id="report310">Save report</button><button id="reportsFolder041">Open Reports</button><button id="update311">GitHub Updates</button><button id="advanced312">Stage only / Legacy tools</button></div><label>ScreenRect units</label><select id="units310"><option value="pixels" selected>Pixels (recommended)</option><option value="normalized">Normalized UV (diagnostic)</option></select><div class="section"><h3>Content Mapping / PNG masks</h3><select id="screen310">'+screens.map(o=>'<option value="'+safe(o.id)+'">'+safe(o.name)+'</option>').join('')+'</select><button id="map310">Transfer selected Mapping + mask</button><button id="maps310">Transfer all assigned Mappings</button></div><div class="section"><h3>Timeline</h3><select id="tl310">'+ts.map(t=>'<option value="'+safe(t.id)+'">'+safe(t.name)+'</option>').join('')+'</select><label><input id="existing310" type="checkbox" checked> Update matching existing clips</label><label><input id="timing057" type="checkbox"> Sync clip start / duration (one confirmation per Timeline)</label><p class="note">Timing: только простые слои, с сохранением отчёта до изменения. Связи Clip → Layer UID сохраняются на этом Mac. При ручных изменениях после синхронизации — конфликт, без перезаписи.</p><button id="timeline310" class="primary">Build Mapping + Media + Timeline</button><p class="note">Один Timeline всегда переносится в открытый Track Designer (как отдельная кнопка). При нескольких Timeline Build / Sync использует именованные Track и при необходимости создаёт недостающие. Существующие Track не удлиняются автоматически. Повторный запуск использует совпадающие Mapping; новые раскладки получают _v02, _v03. При включённом Update обновляются только медиа и Mapping совпадающих простых клипов. Файлы до 64 MB; если Designer не зарегистрировал медиа, переоткрой тот же проект. Warp и сложные эффекты отмечаются в отчёте.</p></div></details><details id="log050" class="section"><summary>Operation report</summary><pre id="result310" style="white-space:pre-wrap;overflow:auto;max-height:34vh;background:#101114;padding:10px"></pre></details>',null,'Закрыть');
- $('#connect050').open=!ep.host;$('#status310').textContent=ep.host?'Сервер: '+ep.host+':'+ep.port+' · подключение будет проверено':'Выбери сервер в Connection';const out=v=>{log.push(v);if(['ERROR','DESIGNER_ERROR','PREFLIGHT_ERROR','BUILD_PARTIAL','CONNECTION_ERROR'].includes(v.status)&&$('#log050'))$('#log050').open=true;const el=$('#result310');if(el){el.textContent=JSON.stringify(log,null,2);el.scrollTop=el.scrollHeight}if($('#progress310'))$('#progress310').textContent=(v.status||'')+' '+(v.phase?v.phase+' · ':'')+(v.layer||v.mapping||v.message||(v.httpStatus?'HTTP '+v.httpStatus:''))};
+ $('#connect050').open=!ep.host;$('#status310').textContent=ep.host?'Сервер: '+ep.host+':'+ep.port+' · подключение будет проверено':'Выбери сервер в Connection';const out=v=>{log.push(v);document.getElementById('mode057')?.dispatchEvent(new CustomEvent('hyReport',{detail:v}));if(['ERROR','DESIGNER_ERROR','PREFLIGHT_ERROR','BUILD_PARTIAL','CONNECTION_ERROR'].includes(v.status)&&$('#log050'))$('#log050').open=true;const el=$('#result310');if(el){el.textContent=JSON.stringify(log,null,2);el.scrollTop=el.scrollHeight}if($('#progress310'))$('#progress310').textContent=(v.status||'')+' '+(v.phase?v.phase+' · ':'')+(v.layer||v.mapping||v.message||(v.httpStatus?'HTTP '+v.httpStatus:''))};
 
  const prefKey058='d3pb-build058:'+projectID300(project);let pref058={};try{pref058=JSON.parse(localStorage.getItem(prefKey058)||'{}')||{}}catch{}
  delete pref058.feedMode058;
@@ -908,14 +908,22 @@ function open0310(prefill={}){
   return r.track
  }
 
- $('#all312').onclick=guard(async()=>{
+ $('#mode057').hyProbe=guard(async()=>{
+      const p=params(),v=await ready(p);
+      if(!v.identity?.[0])throw Error('Не удалось проверить сцену');
+      $('#mode057').dispatchEvent(new CustomEvent('hyIdentity',{detail:{identity:v.identity.slice(),host:p.host,port:p.port}}))
+    });
+    $('#all312').onclick=guard(async()=>{
   const from=log.length,p=params(),tl=ts.find(t=>t.id===$('#tl310').value),mode=$('#mode057').value,doStage=mode==='all'||mode==='stage',doTimeline=mode==='all'||mode==='timeline',stage=doStage?stagePlan312():{objects:[],unsupported:[]};
   if(stage.unsupported.length){out({status:'PREFLIGHT_ERROR',message:'Неподдерживаемые объекты Stage',objects:stage.unsupported});return}
   if(mode==='feeds'&&$('#feedMode058').value==='plan'){
    renderBoard0534();$('#panel0534').open=true;await buildFeeds050(p,null);return
   }
   if(mode!=='feeds')$('#feedMode058').value='plan';
-  let v=await ready(p);const identity=v.identity.slice(),trackUid=v.timeline?.uid;const trackJobs=doTimeline?await tracks050(p,v,tl):[];if(trackJobs.some(j=>!j.track&&!j.create)&&!trackUid)throw Error('Открой нужный Track в Designer');
+  const reviewed=$('#mode057').hyReviewed;
+  let v=await ready(p);
+  if(reviewed&&(reviewed.host!==p.host||reviewed.port!==p.port||!sameIdentity(reviewed.identity,v.identity)))throw Error('Проект или Stage изменился. Повтори проверку.');
+  const identity=v.identity.slice(),trackUid=v.timeline?.uid;const trackJobs=doTimeline?await tracks050(p,v,tl):[];if(trackJobs.some(j=>!j.track&&!j.create)&&!trackUid)throw Error('Открой нужный Track в Designer');
   const root=await send(p,{op:'verifyRoot',identity});if(root.status!=='ROOT_OK'){out(root);throw Error('Папка текущего проекта не подтверждена')}
   if(!confirm('Build / Sync ['+mode+'] → Solo-проект '+v.identity[0]+'\n'+stage.objects.length+' объектов Stage; '+screens.length+' экранов; '+trackJobs.reduce((n,j)=>n+j.tl.clips.length,0)+' клипов в '+trackJobs.length+' Timeline; новых Track: '+trackJobs.filter(j=>j.create).length+'.\n'+trackJobs.map(j=>j.tl.name+' → '+(j.create?'новый Track '+j.tl.name:j.track?.path||v.timeline?.path)).join('\n')+'\n'+p.root+'\nFeed layout: '+($('#feeds050').checked?'да':'нет')+'; режим Feeds: '+($('#feedMode058').value==='plan'?'виртуальный':'физический')+'; исправление ранее импортированных OBJ: '+($('#repair054').checked?'да, только подтверждённые':'нет')+'; изменение совпадающих позиций: '+($('#screenPose0522').checked?'да':'нет')+'.\nПроекторы: '+($('#calibration051').checked?'ЗАМЕНИТЬ наведение, оптику и roll':$('#projectorPose0522').checked?'ЗАМЕНИТЬ position / aim; сохранить оптику и roll':'сохранить настройки Designer')+' (с отчётом до изменения)'+'.\nФизическая раскладка может изменить изображение на дисплеях. Продолжить?'))return;
   out({status:'BUILD_STARTED',mode,identity,root:root.root,objects:stage.objects.length,timeline:tl?.name||null,hotfix:'0528',iceCalibrationLocked:!!project.ice0528?.locked,screenPoseRequested:doStage&&$('#screenPose0522').checked,projectorPoseRequested:doStage&&($('#projectorPose0522').checked||$('#calibration051').checked),fullCalibrationRequested:doStage&&$('#calibration051').checked,dynamicBlendRequested:mode==='all'&&$('#blend050').checked});
@@ -1482,7 +1490,7 @@ updateButton.type='button';updateButton.textContent='GitHub Updates';updateButto
   };
   window.d3pbNativeReady051=()=>{nav.classList.add('d3pbHidden050');return true};
   // Quit hooks are registered independently before optional native menus.
-  try{channel.postMessage({kind:'menus',groups})}catch(e){console.warn('Native menu fallback',e)}
+  try{channel.postMessage({kind:'menus',groups:hybridMenus(groups)})}catch(e){console.warn('Native menu fallback',e)}
  }
 
 // D3PB058: explicit per-projector screen bindings; legacy project targets are not guessed.
@@ -2486,7 +2494,7 @@ function installProjectionView0510(){
    '<details class="section"><summary>5 · Seam verification / Dynamic Blend</summary><p class="note">Для каждой C измерь отклонение реального перекрестия от физической точки по двум локальным осям в миллиметрах, отдельно для каждого PJ. Это независимый тест, не RMS QuickCal.</p><div class="formgrid"><div><label>Control marker</label><select id="iceCheckID0528">'+control.map(t=>'<option value="'+safe(t.id)+'">'+safe(t.id)+'</option>').join('')+'</select></div><div><label>Projector</label><select id="iceCheckPJ0528"></select></div><div><label>ΔX (mm)</label><input id="iceDX0528" type="number" value="0"></div><div><label>ΔY (mm)</label><input id="iceDY0528" type="number" value="0"></div></div><div class="row"><button id="iceCheckSave0528">Save measurement</button><button id="iceCheckReport0528">Export seam report</button></div><p>'+ (err?err.measured+'/'+err.seams.length+' fully measured · '+err.partial+' partial · '+err.passed+' pass · '+err.failed+' exceed '+err.toleranceMm+' mm (default)':'No saved plan')+'</p>'+(err?'<div style="max-height:180px;overflow:auto"><table style="width:100%;font-size:12px"><tr><th>Seam</th><th>Checks</th><th>Max mm</th><th>Result</th></tr>'+err.seams.map(s=>'<tr><td>'+safe(s.a+' / '+s.b)+'</td><td>'+s.errors.length+'/'+s.checks.length+'</td><td>'+(s.max===null?'—':s.max.toFixed(1))+'</td><td>'+(s.pass===true?'PASS':s.pass===false?'FAIL':'Pending')+'</td></tr>').join('')+'</table></div>':'')+
    '<label>Blend neighbours — review actual overlap, symmetric list, ≤11 neighbours each</label><textarea id="iceAdj0528" rows="5" style="width:100%">'+safe((draft?.neighbours||[]).map(r=>r.name+'='+r.include.join(',')).join('\n'))+'</textarea><label>Reference projector manually set to Exclude in Designer</label><select id="iceModeSource0528">'+(draft?.stats||[]).map(t=>'<option>'+safe(t.name)+'</option>').join('')+'</select><div class="row"><button id="iceBlendPreview0532">Blend preview only</button><button id="iceBlend0528">Preview &amp; apply Dynamic Blend</button></div></details><pre id="iceStatus0528" style="white-space:pre-wrap;max-height:130px;overflow:auto">'+safe(log)+'</pre>',null,'Close');
    const on=(id,fn)=>{const b=$('#'+id);if(b)b.onclick=action(fn)};
-   $('#iceSurface0528').onchange=()=>{if(lock){$('#iceSurface0528').value=sid;status('План защищён; используй копию.');return}sid=$('#iceSurface0528').value;readMap();draft=null;sig=null;manual=[];excluded=[];render()};
+   document.getElementById('iceSurface0528').hyPlan=draft;$('#iceSurface0528').onchange=()=>{if(lock){$('#iceSurface0528').value=sid;status('План защищён; используй копию.');return}sid=$('#iceSurface0528').value;readMap();draft=null;sig=null;manual=[];excluded=[];render()};
    for(const id of ['iceR0528','iceMargin0528','iceN0528','iceSpacing0528']){$('#'+id).disabled=lock;$('#'+id).onchange=()=>{cfg={...cfg,radius:val('iceR0528'),margin:val('iceMargin0528')/100,count:Math.round(val('iceN0528')),spacing:val('iceSpacing0528')};if(!lock){draft=null;sig=null;status('Настройки изменились. Нажми Calculate.')}};}
    on('iceNew0528',()=>{if(lock)throw Error('Сначала копия / unlock');modal('New ice surface','<div class="formgrid"><label>Name<input id="iceNewName0528" value="'+safe(uniqueSurface054('ICE'))+'"></label><label>Length (m)<input id="iceNewW0528" type="number" value="60"></label><label>Width (m)<input id="iceNewH0528" type="number" value="30"></label><label>Raster W<input id="iceNewPX0528" type="number" value="3840"></label><label>Raster H<input id="iceNewPY0528" type="number" value="1920"></label></div>',()=>{const n=validSurfaceName054($('#iceNewName0528').value),w=val('iceNewW0528'),h=val('iceNewH0528'),pxW=val('iceNewPX0528'),pxH=val('iceNewPY0528');if(project.objects.some(o=>o.name.toLowerCase()===n.toLowerCase())||![w,h].every(n=>n>=.1&&n<=500)||![pxW,pxH].every(n=>Number.isInteger(n)&&n>0&&n<=32768))throw Error('Invalid dimensions / duplicate name');const p=make('surface',n,{width:w,height:h,pxW,pxH,rot:[-90,0,0]});change(()=>{project.objects.push(p);project.target=p.id;selected=p.id});$('#modal').close();openIce0528();return false},'Create')});
    on('iceAssign0528',()=>{if(lock||!o)throw Error('Выбери незаблокированный лёд');if(confirm('Назначить все видимые проекторы только на '+o.name+'? Другие цели этих проекторов будут заменены локально.')){change(()=>project.objects.filter(p=>p.visible&&p.type==='projector').forEach(p=>p.targetIds058=[o.id]));draft=null;sig=null;render()}});
@@ -2528,5 +2536,417 @@ function installProjectionView0510(){
  }
 
  try{installIce0528()}catch(e){console.error('Ice Calibration Studio initialization',e)}
+
+})();
+
+// D3PB_UI_060_BEGIN
+// Display strings only. Keep the editor's command labels and project data intact.
+function hybridLabels(){
+ return {
+ 'Scene objects':'Объекты','Object inspector':'Свойства','Scene Objects':'Объекты','Object Inspector':'Свойства','Scene / Объекты':'Объекты','Scene Objects ·':'Объекты ·',Surfaces:'Поверхности','LED screens':'Экраны LED','3D models':'Модели 3D','Array…':'Массив…',Content:'Контент',Rays:'Лучи',Footprints:'Покрытие',Heatmap:'Нагрев','Projection only':'Только проекция',Move:'Сдвиг','Rotate PJ':'Поворот','Move: View':'По виду','Move: X':'По X','Move: Y':'По Y','Move: Z':'По Z',Feed:'Выходы','Pixel perfect':'Пиксель в пиксель','Auto Pack':'Распределить','Screens / Sources':'Экраны и источники','Physical outputs':'Физические выходы','Content Mapping':'Раскладка','Media → Screen → Feed':'Медиа → Экран → Выход','Stage ↗':'Сцена ↗','Feed ↗':'Выходы ↗','Zoom':'Масштаб','Regions':'Области','Region Inspector':'Свойства области','Layers / Composition':'Слои и композиция','Map to screens…':'Назначить на экраны…','Timeline / Transport':'Шкала времени','Local preview · NDF':'Локальный просмотр · NDF','Edit clip':'Изменить клип','Close':'Закрыть','Save current to library':'Сохранить в библиотеку','Export current .d3pb':'Сохранить копию…','План JSON':'План JSON',
+ File:'Файл',Home:'Проекты','New project':'Новый проект','Open project…':'Открыть проект…','Save project':'Сохранить проект','Demo scene':'Демосцена',Updates:'Обновления',Edit:'Правка',Undo:'Отменить',Redo:'Повторить',Duplicate:'Копия',Delete:'Удалить',View:'Вид',Stage:'Сцена',Mapping:'Раскладка',Feeds:'Выходы',Layers:'Слои',Timeline:'Шкала времени',Calibration:'Базовая калибровка',Validate:'Проверка',Projection:'Проекция','Scene panel':'Объекты','Inspector panel':'Свойства','Clean preview':'Чистый просмотр',Create:'Создать',Surface:'Поверхность',Projectors:'Проекторы','PNG screen':'Экран из PNG','3D model (OBJ)':'Модель OBJ','LED shapes':'Формы LED',Tools:'Инструменты','PNG Library':'Библиотека PNG','Snap settings':'Привязки','D3 Connect':'Подключение D3',Help:'Справка','Controls / help':'Управление','Projection tools':'Проекторы',Batch:'Групповая настройка',Optimize:'Оптимизация','Auto Fill':'Автозаполнение','Auto Blend':'Автосмешивание','+ PNG screen':'+ Экран PNG','+ 3D model':'+ Модель 3D',Camera:'Камера',Top:'Сверху',Front:'Спереди',Side:'Сбоку','4 Views':'Четыре вида',Fit:'Вписать','+ Cam':'+ Камера','− Cam':'− Камера',Perspective:'Перспектива','Saved camera views…':'Сохранённые виды…','Build / Sync':'Синхронизация','GitHub Updates':'Обновления GitHub','Projects folder':'Папка проектов','Reports folder':'Папка отчётов',
+ 'Project workspace':'Мои проекты','+ New project':'+ Новый проект','Open .d3pb…':'Открыть .d3pb…','Ice arena demo':'Демо ледовой арены','Save project to Projects':'Сохранить в библиотеку','Save separate copy…':'Сохранить копию…','Open Projects folder':'Папка проектов','Open Reports folder':'Папка отчётов','Saved projects':'Сохранённые проекты',Save:'Сохранить',Projects:'Проекты',More:'Ещё','+ Surface ▾':'+ Поверхность ▾','Projection ↗':'Проекция ↗','+ Projectors':'+ Проекторы',Photometry:'Фотометрия',
+ 'Connection / Smart Connect':'Подключение к Designer','API port':'Порт API','Smart Connect':'Поиск в сети','Find servers':'Найти серверы','Auto project folder':'Найти папку проекта','Check connection':'Проверить подключение','Session info':'Сведения о сеансе','Sync mode':'Что перенести','Build / Sync · All':'Весь проект','Stage only':'Только сцена','Mapping only':'Только раскладка','Media only':'Только медиа','Timeline + Media / Mapping':'Шкала времени, медиа и раскладка','Feeds only':'Только выходы','Feed layout':'Раскладка выходов','Advanced / Settings':'Дополнительные настройки','Save report':'Сохранить отчёт','Open Reports':'Открыть отчёты','Operation report':'Журнал операций','Stage only / Legacy tools':'Сцена и прежние инструменты','Machine names / UID · server order':'Имена или UID машин по порядку серверов','Output raster overrides (server.output=W×H)':'Размер выходов (сервер.выход=Ш×В)','Server.Out → head (с нуля)':'Сервер.Выход → Head (0 зарезервирован)','Sync explicit projector targets (confirm)':'Передавать назначенные цели проекторов с подтверждением','Sync screen / OBJ position & rotation':'Положение и поворот экранов и OBJ','Update existing Feed positions':'Обновлять позиции существующих Feeds','Repair reflected OBJ meshes':'Исправлять зеркальные модели OBJ','Sync projector position / aim':'Положение и направление проекторов','Also sync projector optics / roll (full calibration)':'Также оптика и крен (полная калибровка)','Auto Blend group → Dynamic Blend (opt-in)':'Передать группу Auto Blend в Dynamic Blend','Gamma (optional)':'Гамма (необязательно)','Curve power (optional)':'Степень кривой (необязательно)','Multiple timelines → named Tracks':'Именованные дорожки для нескольких шкал','Create missing Tracks':'Создать недостающие дорожки','Physical Feed source units':'Единицы источника Feeds','Pixels':'Пиксели','Normalized':'Нормированные','ScreenRect units':'Единицы ScreenRect','Pixels (recommended)':'Пиксели (рекомендуется)','Normalized UV (diagnostic)':'Нормированные UV (диагностика)','Content Mapping / PNG masks':'Раскладка и маски PNG','Transfer selected Mapping + mask':'Передать выбранную раскладку и маску','Transfer all assigned Mappings':'Передать все назначенные раскладки','Update matching existing clips':'Обновлять совпадающие клипы','Sync clip start / duration (one confirmation per Timeline)':'Начало и длина клипов (подтверждение для каждой шкалы)','Build Mapping + Media + Timeline':'Передать раскладку, медиа и шкалу времени',
+ '1 · Arena / projectors':'1 · Арена и проекторы','+ Ice surface':'+ Ледовая площадка','Assign visible PJ':'Назначить видимые проекторы','Allocate PJ feeds':'Распределить выходы','Corner radius (m)':'Радиус углов (м)','Raster safety margin (%)':'Запас растра (%)','Target lineup points / projector':'Опорных точек на проектор','Candidate step (m)':'Шаг поиска (м)','Calculate points + mesh':'Рассчитать точки и сетку','Commit as Screen2 OBJ':'Сохранить в сцене как Screen2 OBJ','2 · Marker map':'2 · Карта маркеров','Map rotation':'Поворот карты','Projector filter':'Фильтр проекторов','All PJ':'Все проекторы','Reset view':'Сбросить вид','Монтажная карта / Print':'Монтажная карта для печати','Debug print':'Техническая карта','Plan JSON':'План JSON','Test PNGs':'Тестовые PNG','3 · Measured points / tape calculator':'3 · Измерения рулетками','Distance A (m)':'От A (м)','Distance B (m)':'От B (м)','Compute XY':'Вычислить XY','Add measured + recalc':'Добавить и пересчитать','Exclude + recalc':'Исключить и пересчитать','Read calibration':'Прочитать калибровку','Transfer P (preview)':'Предпросмотр передачи P','Export tablet controller':'Экспорт пульта планшета','Unlock planning':'Снять блокировку','Lock calibration':'Заблокировать калибровку','5 · Seam verification / Dynamic Blend':'5 · Контроль швов и Dynamic Blend','Control marker':'Контрольная точка',Projector:'Проектор','Save measurement':'Сохранить измерение','Export seam report':'Отчёт по швам','Blend preview only':'Предпросмотр смешивания','Preview & apply Dynamic Blend':'Просмотр и применение Dynamic Blend','+ Projectors · Auto Layout':'+ Авторасстановка проекторов'
+ }
+}
+function hybridMenus(groups){
+ const labels=hybridLabels(),translate=x=>Object.hasOwn(labels,x)?labels[x]:x;
+ return groups.map(g=>({title:translate(g.title),items:g.items.map(i=>({...i,title:translate(i.title)}))}))
+}
+
+;(function installUI060(){
+const style=document.createElement('style');
+style.textContent="#hyTop,#hySub,body.hybrid .toolbar .workspace-tabs,body.hybrid #iceStudio0528{display:none!important}\nbody.hybrid{--bg:#101317;--panel:#191d23;--panel2:#222932;--line:#303944;--accent:#76dbed;--text:#e5eaf0;--muted:#a1afbe;font-family:-apple-system,BlinkMacSystemFont,sans-serif}\nbody.hybrid header,body.hybrid .toolbar{background:#161b21;padding:6px 14px;min-height:46px;border-bottom:1px solid var(--line)}\nbody.hybrid .toolbar{background:#11151a;padding-block:0;gap:4px;flex-wrap:wrap}\nbody.hybrid #hyTop,body.hybrid #hySub{display:flex!important;align-items:center;gap:4px}\n#hyTop button,#hySub button{background:transparent;border:0;color:#aab8c7;font-weight:550;padding:9px 14px;font-size:13px;border-radius:6px}\n#hyTop button{height:46px;border-radius:0;border-bottom:2px solid transparent}\n#hyTop .chosen{color:#86e5f6;border-color:#76dbed}\n#hySub{flex:none;padding:6px 14px;background:#1a2027;border-bottom:1px solid #333c46}\n#hySub button{font-size:12px;padding:6px 12px}\n#hySub span{margin-left:auto;color:#95a6b8;font-size:11px}\n#hyTop button:hover,#hySub button:hover,#hySub .chosen{background:#263b45;color:#92e8f7}\nbody.hybrid .global-tools{gap:6px;flex-wrap:wrap}\nbody.hybrid .global-tools>button,body.hybrid .compactMore050>summary{padding:7px 10px;border-radius:6px;background:#222933;color:#dfe9f3;border:1px solid #37414c}\nbody.hybrid .global-tools>.primary,body.hybrid dialog button.primary{background:#80dced;color:#112630;border-color:#80dced;font-weight:650}\nbody.hybrid .global-tools>.primary{order:10}\nbody.hybrid aside,body.hybrid .stage-actions,body.hybrid .viewbar{background:#191e25}\nbody.hybrid dialog{background:#191f26;color:#e8eef4;border:1px solid #404e5d;border-radius:14px;padding:24px;box-shadow:0 24px 80px #0007}\nbody.hybrid dialog::backdrop{background:#060a10b8}\nbody.hybrid dialog .section,body.hybrid .projectCard300{background:#202730;border:1px solid #36414e;border-radius:9px;padding:14px;margin:10px 0}\nbody.hybrid dialog summary{cursor:pointer;color:#a4e7f2;font-weight:600}\nbody.hybrid dialog h3{color:#93e5f4}\nbody.hybrid .home300 h2{font-size:29px;letter-spacing:-.7px}\nbody.hybrid .home300 .note:first-of-type{color:#7edbed}\nbody.hybrid dialog.hySync{width:min(770px,95vw);max-width:95vw;max-height:92vh}\nbody.hybrid dialog.hyIce{width:98vw;max-width:98vw;height:97vh;max-height:97vh;padding:22px 4vw}\nbody.hybrid .hyIce #modalBody{max-width:1440px;margin:auto}\nbody.hybrid .hyIce h2,body.hybrid .hySync h2{font-size:23px;margin:0 0 15px}\nbody.hybrid .hyIce .row{flex-wrap:wrap}\nbody.hybrid .hySync #mode057{display:block;width:100%;margin:7px 0 12px;font-size:14px}\n.hyGuide{line-height:1.55;max-width:720px}\n.hyGuide h3{margin:18px 0 4px}\n.hyGuide p{margin:4px 0 8px}\n@media(max-width:1100px){#hyTop button{padding:6px 8px;font-size:12px}body.hybrid .global-tools>button{padding:6px;font-size:11px}body.hybrid .global-tools{gap:3px}}\nbody.hybrid .worktitle025,body.hybrid .projjump025{display:none!important}\nbody.hybrid .tree-actions button{padding-inline:6px}\n/* Hybrid 02 */\nbody.hybrid{--leftW:clamp(195px,17vw,265px);--rightW:clamp(246px,21vw,322px);font-size:13px}\nbody.hybrid header{height:55px;padding:8px 18px;background:#161a20;gap:12px}\nbody.hybrid header .brandmark{background:#76dbed;color:#10242e;font-weight:900;padding:6px;border-radius:8px}\nbody.hybrid header .brand small{display:none}\nbody.hybrid header .primary,#hyTop button{display:inline-flex;align-items:center;gap:8px}\nbody.hybrid header .primary{background:#76dbed;color:#10242e;border:0;border-radius:7px;padding:10px 15px;font-weight:650;font-size:13px}\nbody.hybrid .toolbar{padding:0 12px;background:#191d23;justify-content:flex-start}\nbody.hybrid .global-tools{margin-left:auto}\nbody.hybrid #hySub{order:5;flex:1 0 57%;border:0;padding:4px 0;background:none}\nbody.hybrid #hySub span{display:none}\nbody.hybrid .stage-actions{order:6;flex:0 1 auto;padding:2px 0;min-height:32px;border:0;gap:5px}\nbody.hybrid .stage-actions .command-group{margin:0;padding:0;border:0}\nbody.hybrid .toolbar .stage-actions select{max-width:118px}\nbody.hybrid .heading{font-size:14px;letter-spacing:0;text-transform:none;padding:15px 14px;background:#191d23}\nbody.hybrid .tree-group024 summary{background:none;color:#a6b5c5;text-transform:none;letter-spacing:0;font-size:12px;margin:6px 0}\nbody.hybrid .tree-row{height:32px;border:0;border-radius:6px;margin:1px 5px;padding:0 9px;font-size:13px}\nbody.hybrid .tree-row.active{background:#234451;color:#87e8fa}\nbody.hybrid .tree-row .vis{background:transparent;color:#97acb9}\nbody.hybrid #inspector .section,body.hybrid .hyMaterial{margin:0;padding:15px;border:0;border-bottom:1px solid #303944;border-radius:0;background:#191d23}\nbody.hybrid #inspector h3{font-size:13px;letter-spacing:0;text-transform:none;margin:0 0 12px}\nbody.hybrid .inspector024{padding:14px;color:#76dbed}\nbody.hybrid #inspector input:not([type=checkbox],[type=range],[type=color]){background:#101419;border:1px solid #35404b;border-radius:5px;min-height:31px}\n.hyMaterial{padding:10px}.hyChoices{display:flex;gap:6px;margin-bottom:12px}.hyChoices button{flex:1;padding:8px}.hyChoices .chosen{color:#8ae8fb;background:#234451;border-color:#487581}\n.hyMaterial label{display:block;color:#bbc8d6}.hyMaterial output{float:right;color:#76dbed}.hyMaterial input{width:100%;margin:12px 0;accent-color:#76dbed}.hyMaterial small{color:#98a9ba}\n#hyCamera{display:none}body.hybrid #hyCamera{display:inline-block;width:110px}\nbody.hybrid .viewbar{padding:7px;gap:5px;background:#11171e}\nbody.hybrid .viewbar label{font-size:11px}\nbody.hybrid .viewbar label:has(input:checked){color:#8adcec}\nbody.hybrid .viewbar #moveAxis{width:72px}\nbody.hybrid .viewbar #gizmoMode{width:85px}\nbody.hybrid dialog.hyIce{width:100vw;max-width:100vw;height:100vh;max-height:100vh;border:0;border-radius:0;padding:20px}\nbody.hybrid .hyIce #modalBody{display:grid;grid-template-columns:185px minmax(0,1fr) 220px;height:calc(100vh - 150px);max-height:none;gap:14px;overflow:hidden}\n.hySteps,.hyBody,.hyCard{overflow:auto;min-width:0}\n.hySteps,.hyCard{background:#151b22;border-radius:9px;padding:10px;color:#a7bac9;white-space:pre-line;line-height:1.55}\n.hySteps button{display:block;text-align:left;width:100%;background:transparent;border:0;padding:14px 8px;font-size:13px;margin:3px 0}\n.hySteps button.now,.hyRows .now{background:#234451;color:#8ee9fa}\n.hyCard{padding:16px}.hyCard b{display:block;color:#f0f5ff;font-size:15px;overflow-wrap:anywhere}\n.hyCard select{width:100%;font-size:16px}\n#iceMapView0530 circle{cursor:pointer;r:6px}\n#iceMapView0530 circle.now{stroke:#ffb752;stroke-width:6;r:9px}\n#iceMapView0530 text{pointer-events:none}\n.hyIce [hidden],.hySync [hidden]{display:none!important}\n.hyFlow{display:flex;gap:9px;margin:14px 0}\n.hyFlow span{flex:1;border-top:2px solid #38424d;padding:8px;color:#9badbe}\n.hyFlow .now{color:#76dbed;border-color:#76dbed}\n.hyRows button{display:grid;grid-template-columns:26px 1fr 1.3fr;align-items:center;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid #36414e;padding:12px;white-space:normal}\n.hyRows button small{text-align:right;color:#a8bac9;font-size:12px}\n.hyNext,#hyBack{margin-top:10px;padding:10px;width:100%}\n.hySummary{white-space:pre-line;padding:15px;margin-bottom:10px;background:#13212a;color:#aedfec;line-height:1.6;overflow-wrap:anywhere}\n.hySync #mode057{max-width:100%}\nbody.hybrid .server,body.hybrid .feedtop{background:#191f26;border-color:#36414e}\n@media(max-width:1150px){body.hybrid .hyIce #modalBody{grid-template-columns:150px minmax(0,1fr) 179px}body.hybrid .global-tools{gap:2px}body.hybrid .toolbar #hySub{flex-basis:51%}body.hybrid #hyTop button{padding-inline:7px}}\n#hyOverview{display:none}.hyOver .center{position:relative}\n.hyOver .center>#hyOverview{position:absolute;inset:0;display:grid;grid-template-columns:clamp(180px,17vw,265px) minmax(0,1fr) clamp(215px,21vw,322px);background:#101418;z-index:18}\n#hyOverview>*{padding:18px;overflow:auto;min-width:0}\n#hyOverview h2{margin:0 0 16px;font-size:16px}\n#hyOverview aside{border:1px solid #303944;padding:17px 11px}\n#hyOverview button{display:block;width:100%;text-align:left;background:#1c242c;border:1px solid transparent;padding:10px;margin-bottom:4px;white-space:normal;overflow-wrap:anywhere;border-radius:7px}\n#hyOverview button:hover,#hyOverview .now{border-color:#76dbed;color:#76dbed;background:#234451}\n#hyOverview p{color:#a7bac9;white-space:pre-line;line-height:1.55;overflow-wrap:anywhere}\n#hyOverview img{display:block;width:100%;height:45vh;object-fit:contain;background:#0a1014;margin:0 0 16px}\n#hyOverview select{width:100%;margin-bottom:12px}\n.hyServers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:13px}\n.hyServers section{display:grid;grid-template-columns:1fr 1fr;gap:7px;padding:12px;background:#191f26;border:1px solid #36414e;border-radius:10px}\n.hyServers section>b{grid-column:1/-1;margin-bottom:6px}\n#hyOverview .hyServers button{background:linear-gradient(115deg,#203744,#192732);line-height:1.6}\n#hyOverview .hyServers button.vacant{background:transparent;border:1px dashed #425363}\n.hyServers button b{display:block;color:#86e2f5}\n.hyServers small{color:#b0c1ce}\n.hyTrack{position:relative;height:24px;margin-top:8px;background:#101419}\n.hyTrack i{position:absolute;background:#315a69;border:1px solid #72bfd2;top:0;bottom:0}\n.hyMaterial .wide{margin-top:12px;width:100%;padding:8px}\n.hySync #mode057,.hySync label:has(>#mode057){display:none!important}\nbody.hybrid .hySync .section{padding:11px}\n.hySync .hyRows button{padding:10px 8px}\n.hySync .hyRows button b{text-align:left}\n.hyCard button{white-space:normal;width:100%}\nbody.hybrid .hyIce #iceMapView0530 svg{max-height:49vh}\nbody.hybrid .hyIce .section[hidden]{display:none!important}\nbody.hybrid header #save{background:#272e36;color:#dee7ef;border-color:#37414c}\n";
+document.head.append(style);
+const HYBRID_GUIDE="<article class=\"hyGuide\"><h3>Первый запуск</h3><p>Запусти D3 Project Builder.app. В окне «Мои проекты» выбери «Демо ледовой арены» или «Открыть .d3pb…».</p><p>Кнопка «Проекты» возвращает в библиотеку. «Сохранить в библиотеку» сохраняет локальный проект. «Сохранить копию…» выгружает отдельный файл .d3pb. Папки Projects и Reports находятся в ~/Documents/D3 Project Builder. Обновления доступны в меню Disguise.</p><h3>Сцена и проекция</h3><p>В разделе «Сцена» выбери «Объекты». Слева выбери объект, справа проверь размеры и положение. Добавляй LED и поверхности с панели сцены. В меню macOS «Создать» доступны проекторы, PNG и импорт OBJ. Через «Камера» переключай виды. «Вписать» возвращает сцену в кадр.</p><p>«Сцена» → «Проекция» открывает инструменты проектирования в той же 3D-сцене. Выбери проектор, проверь оптику и назначенные поверхности. В меню «Проекторы» доступны групповая настройка, оптимизация и автоматическое заполнение. «Объекты» возвращает обычный режим.</p><h3>Лёд и полотно</h3><p>В разделе «Сцена» выбери поверхность в дереве слева. Справа в «Вид поверхности» нажми «Лёд» или «Полотно». У ледовых поверхностей с названием ICE или «Лёд» и сохранённой калибровки по умолчанию видна хоккейная разметка. Для других поверхностей исходный вид сохраняется.</p><p>Нажми «+ PNG на поверхность» и выбери файл. Включи «Контент» в панели 3D. В режиме «Лёд» прозрачность по умолчанию 30%, в режиме «Полотно» 0%. При 100% PNG полностью скрыт. Собственная прозрачность файла учитывается дополнительно. Положение и размер изображения настраиваются в «Контент» → «Раскладка». Если поверхность уже использует раскладку, назначение областей проверь там.</p><p>На льду сдвинь ползунок вправо, чтобы отчётливее видеть разметку. Выбор сохраняется в проекте. Подложка и её скругление служат для предпросмотра в 3D. Они не меняют физический контур, UV, оптику, монтажные размеры и сигнал Designer. При просмотре калибровки приоритет имеет её собственная визуализация.</p><h3>Контент</h3><p>В «Обзоре» выбери материал слева и поверхность справа. В центре виден исходный PNG. «Вид на сцене» возвращает к результату на поверхности. «Библиотека PNG» открывает изображения. В «Раскладке» выбери поверхность и проверь привязку изображения и маски. «Слои» открывают прежнюю панель Layers. На «Шкале времени» проверь дорожки, начало и длительность клипов. Эти действия локальные.</p><h3>Выходы и виртуальный план</h3><p>На вкладке «Выходы» откроется виртуальный план. Нажми две карточки для обмена содержимым выходов. Повторный щелчок по первой отменяет выбор. В «Раскладке выходов» проверь количество серверов, выходов и разрешение. Разложи прямоугольники по выходам. Нажми «План Feeds» и убедись, что выбран «Виртуальный план · без записи». Нажми «Рассчитать локально». Проверь предупреждения о размерах, пересечениях и нехватке выходов. Для выгрузки используй «План CSV».</p><p>Для этой проверки подключение к Designer не требуется. Head 0 зарезервирован для интерфейса. Не переключайся на физические выходы для проверки макета. Кнопка отката касается реальной сцены Designer.</p><h3>Калибровка льда</h3><p>«Калибровка» открывает полноэкранную панель прежнего Ice Calibration. Выбери поверхность или создай ледовую площадку. Задай размеры, назначь проекторы или используй авторасстановку. Рассчитай точки и сетку. Сохрани результат в локальной сцене как Screen2 OBJ, если хочешь оставить его в проекте. Перед закрытием сохрани нужные расчёты. Крестик возвращает к предыдущему разделу.</p><p>После расчёта выбери «Маркеры». Нажми точку на карте или выбери ID справа. В карточке показаны размеры для рулетки. Раздел «Разметка» открывает также калькулятор двух рулеток. В карте проверь точки P для QuickCal и независимые C для проверки швов. Поворот и отражения меняют только вид карты. Для печати выгрузи монтажную карту, открой HTML в браузере и нажми ⌘P. Доступны ведомость, карточки и CSV. Не путай расстояние вдоль оси с прямой диагональю от A или B.</p><p>Для работы на площадке сохранены измерения рулетками, QuickCal, пульт планшета, блокировка калибровки и Dynamic Blend. Не снимай блокировку для обхода предупреждений. Проверку швов выполняют после измерений C. Для локального теста пропусти команды подключения и передачи.</p><h3>Синхронизация</h3><p>Кнопка «Синхронизация» открывает настройки. Выбери одну строку с нужным объёмом переноса. Для виртуальной раскладки используй «Только выходы». Для реальной передачи открой «Подключение», проверь адрес и нажми «Проверить подключение и сцену». На втором шаге проверь идентичность проекта и Stage. Это проверка подключения, подробное сравнение всех объектов не выполняется. Начало синхронизации запускает штатные проверки и подтверждение. Итог смотри в «Результате» и журнале. Параметры подключения, выходов, дополнительные настройки и журнал раскрываются отдельно. Запись в Designer возможна. Для знакомства с интерфейсом ограничься виртуальным планом.</p><p>Перед реальным переносом проверь резервную копию, Solo, адрес, проект и Stage. При несовпадении остановись. Если Designer не зарегистрировал ресурс и показывает WAIT_REOPEN, сохрани отчёт и проверь регистрацию перед повтором. В этой версии всё ещё может потребоваться переоткрытие проекта.</p><h3>Как сравнить с прежним интерфейсом</h3><p>«Классика» показывает прежнюю панель вкладок с тем же открытым проектом. «Гибрид» возвращает новую навигацию. Прежняя базовая калибровка доступна через меню «Вид». Для проверки сохранения экспортируй копию, открой её снова и сравни объекты, назначения проекторов, PNG, шкалу, выходы и сохранённые точки.</p><p>Если заметишь ошибку, запиши раздел, действие и ожидаемый результат. Для проблемы с синхронизацией приложи отчёт без сетевых адресов и личных данных.</p></article>";
+// Only the stage renderer enters this scope. Feed raster and export use normal media.
+// Alpha-preserving variants of the editor's direct, mapped, layered and mask passes.
+function directObjectMedia(o){if(!mediaShow||!o)return null;let a=mediaAsset(o.mediaId),el=mediaElement(a),[W,H]=resolution(o);if(!a||!mediaReady(el)||W<1||H<1)return null;let mask=o.type==='mask'?texture(o):null;if(o.type==='mask'&&!mask)return null;let key='hyView:'+'obj:'+o.id+':'+a.id+':'+W+':'+H+':'+(o.mediaFit||'native')+':'+(a.kind==='video'?mediaTick:0);let r=mediaFrameCache.get(key);if(r)return r;let [w,h]=mediaSize(W,H),c=mediaCanvas(w,h),g=c.getContext('2d');mediaFit(g,el,w,h,W,H,o.mediaFit||'native');if(mask){g.globalCompositeOperation='destination-in';g.drawImage(mask,0,0,w,h)}if(mediaFrameCache.size>100)mediaFrameCache.clear();mediaFrameCache.set(key,c);return c}
+const layerBaseMedia=function(o,force=false){if(!o||(!mediaShow&&!force))return null;if(!Array.isArray(o.contentMap)){if(force&&!mediaShow){let prev=mediaShow;try{mediaShow=true;return directObjectMedia(o)}finally{mediaShow=prev}}return directObjectMedia(o)}let [W,H]=resolution(o);if(!W||!H)return null;let key='hyView:'+'mapped:'+o.id+':'+W+':'+H+':'+JSON.stringify(o.contentMap)+':'+mediaTick;let old=mediaFrameCache.get(key);if(old)return old;let [w,h]=mediaSize(W,H,2400);let c=mediaCanvas(w,h),g=c.getContext('2d');g.imageSmoothingEnabled=false;for(let r of o.contentMap){let a=mediaAsset(r.assetId);if(!mapValid(r,a,W,H))continue;let el=mediaElement(a);if(!mediaReady(el))continue;if(meshValid0216(r.warpMesh)){let v=mapVertices0214(r,a,W,H);for(let i=0;i<v.length;i+=12){let dst=[],src=[];for(let j=i;j<i+12;j+=4){dst.push([v[j]*w,v[j+1]*h]);src.push([v[j+2]*a.w,v[j+3]*a.h])}mediaTriangle(g,el,dst,src)}continue}g.save();g.scale(w/W,h/H);g.translate(r.dx+r.dw/2,r.dy+r.dh/2);g.scale(r.flipX?-1:1,r.flipY?-1:1);g.rotate(rad(r.rot||0));let turn=(r.rot||0)%180!==0,dw=turn?r.dh:r.dw,dh=turn?r.dw:r.dh;g.drawImage(el,r.sx,r.sy,r.sw,r.sh,-dw/2,-dh/2,dw,dh);g.restore()}if(o.type==='mask'){let m=texture(o);if(m){g.globalCompositeOperation='destination-in';g.drawImage(m,0,0,w,h)}}if(mediaFrameCache.size>100)mediaFrameCache.clear();mediaFrameCache.set(key,c);return c};
+const maskBase=function(o,force=false){if(!o||(!mediaShow&&!force))return null;let layers=layerList(o).filter(x=>x.enabled&&mediaAsset(x.assetId)),clips=activeClips(o);if(!layers.length&&!clips.length)return layerBaseMedia(o,force);let [W,H]=resolution(o);if(!W||!H)return null;let key='hyView:'+'composite:'+o.id+':'+mediaTick;let old=mediaFrameCache.get(key);if(old)return old;let [w,h]=mediaSize(W,H,2400),c=mediaCanvas(w,h),g=c.getContext('2d'),base=layerBaseMedia(o,force);if(base)g.drawImage(base,0,0,w,h);for(let l of layers)layerDraw(g,mediaElement(mediaAsset(l.assetId)),l,w,h,W,H);for(let {c:l,t,r} of clips){let a=mediaAsset(l.assetId),el=clipElement(a,t.id+':'+l.id,r.time-l.start+(l.inPoint||0),r.playing);if(l.fit==='mapping'&&Array.isArray(o.contentMap)){for(let region of o.contentMap)layerDraw(g,el,{...l,region},w,h,W,H)}else layerDraw(g,el,{...l,fit:l.fit==='mapping'?'native':l.fit},w,h,W,H)}if(o.type==='mask'){let m=texture(o);if(m){g.globalCompositeOperation='destination-in';g.drawImage(m,0,0,w,h)}}mediaFrameCache.set(key,c);return c};
+const hyAlphaMedia=function(o,force=false){let base=maskBase(o,force);if(!o?.opacityMask022||(!mediaShow&&!force))return base;let a=mediaAsset(o.opacityMask022.id),im=a&&mediaElement(a);if(!a||!mediaReady(im))return base;let [W,H]=resolution(o);if(!W||!H)return base;let key='hyView:'+'opacity022:'+o.id+':'+mediaTick+':'+o.opacityMask022.id+':'+o.opacityMask022.mode,old=mediaFrameCache.get(key);if(old)return old;let [w,h]=mediaSize(W,H,2400),c=mediaCanvas(w,h),g=c.getContext('2d'),m=mediaCanvas(w,h),mg=m.getContext('2d',{willReadFrequently:true});if(base)g.drawImage(base,0,0,w,h);else{g.fillStyle='#fff';g.fillRect(0,0,w,h)}mg.drawImage(im,0,0,w,h);if(o.opacityMask022.mode!=='alpha'){let d=mg.getImageData(0,0,w,h);for(let i=0;i<d.data.length;i+=4){let l=(.2126*d.data[i]+.7152*d.data[i+1]+.0722*d.data[i+2])/255;d.data[i+3]*=o.opacityMask022.mode==='white'?l:1-l}mg.putImageData(d,0,0)}g.globalCompositeOperation='destination-in';g.drawImage(m,0,0);mediaFrameCache.set(key,c);return c};
+const hyFrames=new WeakMap();
+function hySurface(o,p=project){
+ return o&&(o.type==='surface'||o.type==='model'&&p.ice0528?.surfaceId===o.id)
+}
+function hyStyle(o,p=project){
+ const ice=p.ice0528?.surfaceId===o.id||/(^|[^a-zа-яё])(ice|л[её]д)([^a-zа-яё]|$)/i.test(o.name);
+ return o.hyView||{kind:ice?'ice':'plain',opacity:ice?70:100}
+}
+function hyTexture(o){
+ if(!hySurface(o))return objectMedia(o);
+ const style=hyStyle(o);
+ if(style.kind==='plain'&&style.opacity===100)return objectMedia(o);
+ const layer=hyAlphaMedia(o)
+ const [W,H]=resolution(o),[w,h]=layer?[layer.width,layer.height]:mediaSize(W||1200,H||600,1536);
+ const key=[w,h,style.kind,style.opacity,o.color].join('/');
+ const old=hyFrames.get(o);
+ if(old?.key===key&&old.layer===layer)return old.canvas;
+ const canvas=mediaCanvas(w,h),g=canvas.getContext('2d');
+ g.fillStyle=style.kind==='ice'?'#c5e1ed':o.color||'#e4e9ec';g.fillRect(0,0,w,h);
+ if(style.kind==='ice'){
+  g.save();g.scale(w/1200,h/600);
+  for(const x of [65,400,600,800,1135]){
+   g.fillStyle=x===400||x===800?'#4785bc':'#c96a7c';g.fillRect(x-2,0,4,600)
+  }
+  for(const [x,y] of [[600,300],[175,158],[175,442],[1025,158],[1025,442]]){
+   g.strokeStyle=x===600?'#4785bc':'#c96a7c';g.lineWidth=3;g.beginPath();g.arc(x,y,82,0,2*Math.PI);g.stroke();g.fillStyle=g.strokeStyle;g.beginPath();g.arc(x,y,6,0,2*Math.PI);g.fill()
+  }
+  if(o.type==='surface'){
+   g.globalCompositeOperation='destination-in';g.beginPath();g.roundRect(0,0,1200,600,154);g.fill()
+  }
+  g.restore()
+ }
+ if(layer){if(style.kind==='ice'&&o.type==='surface')g.globalCompositeOperation='source-atop';g.globalAlpha=style.opacity/100;g.drawImage(layer,0,0,w,h)}
+ hyFrames.set(o,{key,layer,canvas});return canvas
+}
+;(function(){
+ const load=loadProject;
+ loadProject=function(raw){
+  const p=load(raw),src=JSON.parse(raw),values=new Map(src.objects.map(o=>[o.id,o.hyView]));
+  for(const o of p.objects){
+   const v=values.get(o.id);delete o.hyView;
+   if(v&&hySurface(o,p)&&['ice','plain'].includes(v.kind)&&Number.isFinite(v.opacity))o.hyView={kind:v.kind,opacity:Math.max(0,Math.min(100,v.opacity))}
+  }
+  return p
+ };
+ const inspect=renderInspector;
+ renderInspector=function(){
+  inspect.apply(this,arguments);
+  const o=obj();if(!hySurface(o)||tab!=='stage')return;
+  const v=hyStyle(o),section=document.createElement('section');
+  section.className='hyMaterial';
+  section.innerHTML='<h3>Вид поверхности</h3><div class="hyChoices"><button id="hyIceView">Лёд</button><button id="hyPlain">Полотно</button></div><label>Прозрачность PNG <output></output><input type="range" min="0" max="100" step="1" id="hyAlpha"></label><small>Только вид в 3D · без изменений Feeds</small>';
+  const host=$('#inspector');host.insertBefore(section,host.querySelector('.inspector024')?.nextSibling||host.firstChild);
+  const add=document.createElement('button');add.textContent='+ PNG на поверхность';add.className='wide';
+  add.onclick=()=>{if(Array.isArray(o.contentMap)){switchTab('mapping');$('#mapImport')?.click()}else pickMedia(o.id)};
+  section.append(add);
+  const slider=section.querySelector('input'),out=section.querySelector('output');
+  for(const [i,b] of [...section.querySelectorAll('.hyChoices button')].entries()){
+   const kind=i?'plain':'ice';
+   b.classList.toggle('chosen',v.kind===kind);
+   b.onclick=()=>{if(v.kind!==kind)change(()=>{o.hyView={kind,opacity:kind==='ice'?70:100}})}
+  }
+  slider.value=100-v.opacity;out.textContent=slider.value+' %';
+  slider.oninput=()=>{
+   out.textContent=slider.value+' %';
+   const prev=o.hyView;
+   try{o.hyView={kind:v.kind,opacity:100-Number(slider.value)};draw()}
+   finally{if(prev)o.hyView=prev;else delete o.hyView}
+  };
+  slider.onchange=()=>change(()=>{o.hyView={kind:v.kind,opacity:100-Number(slider.value)}})
+ }
+})();
+
+// All three stage renderers query the calibration preview hook before objectMedia.
+const originalPlane=calibratedPlaneMedia;
+calibratedPlaneMedia=function(o){
+ const image=originalPlane(o);
+ if(image||!hySurface(o))return image;
+ const style=hyStyle(o);
+ return style.kind==='ice'||style.opacity!==100?hyTexture(o):null
+};
+
+;(function(){
+ const labels=hybridLabels(),body=document.body,bar=$('.toolbar'),tools=$('.global-tools'),nav=$('.workspace-tabs'),ice=$('#iceStudio0528');
+ const projection=[...nav.children].find(b=>!b.dataset.tab&&b.textContent.trim()==='Projection');
+ const sync=[...tools.children].find(b=>b.textContent.trim()==='Build / Sync');
+ function caption(el){
+  for(const node of el.childNodes){
+   if(node.nodeType!==3)continue;
+   const key=node.data.trim();
+   if(Object.hasOwn(labels,key)&&labels[key]!==key)node.data=node.data.replace(key,labels[key])
+  }
+ }
+ const top=document.createElement('nav'),sub=document.createElement('div');
+ top.id='hyTop';sub.id='hySub';bar.prepend(top);bar.after(sub);
+ function button(parent,title,fn){
+  const b=document.createElement('button');b.type='button';b.textContent=title;b.onclick=fn;parent.append(b);return b
+ }
+ const go=t=>()=>switchTab(t);
+ const tabs=[button(top,'Сцена',go('stage')),button(top,'Контент',go('mapping')),button(top,'Выходы',go('feed')),button(top,'Калибровка',()=>ice.click())];
+ const classic=button(tools,'Классика',()=>{body.classList.toggle('hybrid');classic.textContent=body.classList.contains('hybrid')?'Классика':'Гибрид';refresh();requestAnimationFrame(resize)});
+ button(tools,'Инструкция',()=>modal('D3 Project Builder · инструкция',HYBRID_GUIDE,null,'Закрыть'));
+ const modes={
+  stage:[['Объекты',go('stage')],['Проекция',()=>projection.click()],['Вписать',()=>$('#fit').click()],['Проверить сцену',go('check')]],
+  content:[['Раскладка',go('mapping')],['Шкала времени',go('show')],['Слои',go('layers')],['Библиотека PNG',()=>$('#mediaLibrary').click()]],
+  feed:[['Раскладка выходов',go('feed')],['План Feeds',()=>{sync.click();const panel=$('#panel0534');if(panel&&$('#modal').open){$('#mode057').value='feeds';panel.open=true;panel.scrollIntoView({block:'start'})}}]],
+  other:[['Базовая калибровка',go('calibration')],['Калибровка льда',()=>ice.click()]]
+ };
+ let previous;
+ function refresh(){
+  const group=['mapping','layers','show'].includes(tab)?'content':tab==='feed'?'feed':tab==='calibration'?'other':'stage';
+  const i=['stage','content','feed','other'].indexOf(group);
+  tabs.forEach((b,j)=>b.classList.toggle('chosen',i===j));
+  if(previous!==group){
+   previous=group;sub.replaceChildren();
+   for(const [title,fn] of modes[group])button(sub,title,fn);
+   const hint=document.createElement('span');hint.textContent=['3D · сцена','PNG · маски','Виртуальный план по умолчанию','QuickCal'][i];sub.append(hint)
+  }
+  const active=body.classList.contains('hyOver')?0:tab==='stage'?Number(body.classList.contains('proj024')):({mapping:1,show:2,layers:3,feed:1,check:3,calibration:0})[tab];
+  [...sub.children].forEach((b,j)=>b.classList.toggle('chosen',j===active))
+ }
+ new MutationObserver(refresh).observe(nav,{attributes:true,attributeFilter:['class'],subtree:true});
+ new MutationObserver(refresh).observe(body,{attributes:true,attributeFilter:['class']});
+ const dialog=$('#modal'),box=$('#modalBody');
+ // Functions run inside the Hybrid interface closure and reuse the original controls.
+function layout02(){
+ const glyphs=['M12 2 2 7v10l10 5 10-5V7L12 2ZM2 7l10 5 10-5M12 12v10','M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z','M3 5h6v5H3zM15 14h6v5h-6zM9 8h6v9M3 17h12','M12 2v5m0 10v5M2 12h5m10 0h5M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0','M4 10a8 8 0 0 1 14-4l2 3m0-6v6h-6M20 14a8 8 0 0 1-14 4l-2-3m0 6v-6h6'];
+ [...tabs,sync].forEach((b,i)=>b.insertAdjacentHTML('afterbegin','<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="'+glyphs[i]+'"/></svg>'));
+ const actions=$('.stage-actions'),header=$('header'),camera=document.createElement('select');
+ camera.id='hyCamera';camera.setAttribute('aria-label','Вид сцены');
+ const views=[...document.querySelectorAll('.viewbar [data-view]')];
+ views.forEach((v,i)=>camera.add(new Option(['Перспектива','Сверху','Спереди','Сбоку'][i]||v.textContent,i)));
+ camera.onchange=()=>views[camera.selectedIndex]?.click();
+ $('.viewbar').prepend(camera);
+ const align=()=>{const i=views.findIndex(v=>v.classList.contains('active'));if(i>=0)camera.selectedIndex=i};
+ for(const v of views)new MutationObserver(align).observe(v,{attributes:true,attributeFilter:['class']});
+ align();
+ const dock=()=>{
+  if(body.classList.contains('hybrid')){header.append(sync);bar.append(sub,actions)}
+  else{tools.append(sync);bar.after(sub,actions)}
+  requestAnimationFrame(resize)
+ };
+ const old=classic.onclick;classic.onclick=()=>{old();dock()};dock();
+ // Keep the command strip intact and show the secondary tools on a single row.
+ const names={'SCENE OBJECTS':'Объекты','OBJECT INSPECTOR':'Свойства','PROJECTION OBJECTS':'Объекты проекции','PROJECTION INSPECTOR':'Параметры проекции','Scene objects':'Объекты','Object inspector':'Свойства','Scene Objects':'Объекты','Object Inspector':'Свойства','Projection targets':'Цели проекции','Projector optics':'Оптика','Local bridge':'Локально','Offline':'Автономно'};
+ const relabel=el=>{for(const t of el.childNodes)if(t.nodeType===3&&Object.hasOwn(names,t.data.trim()))t.data=names[t.data.trim()]+' '};
+ document.querySelectorAll('.heading,header .tag').forEach(el=>{relabel(el);new MutationObserver(()=>relabel(el)).observe(el,{childList:true,characterData:true,subtree:true})})
+}
+function sync02(mode,feed,apply){
+ const block=apply.parentElement,summary=document.createElement('div'),flow=document.createElement('div'),rows=document.createElement('div');
+ summary.className='hySummary';flow.className='hyFlow';rows.className='hyRows';
+ const options=[...mode.options],local=()=>mode.value==='feeds'&&feed.value==='plan';
+ const status=$('#status310');
+ $('#connect050').open=false;
+ if(!$('#host310').value)status.textContent='Для передачи выбери сервер в разделе подключения.';
+ const first=box.querySelector('p');first.before(flow);first.textContent='Выбери объём переноса. Перед записью проверь проект и Stage.';
+ block.insertBefore(rows,apply);block.insertBefore(summary,apply);
+ const next=button(block,'Проверить подключение и сцену',review);next.className='primary hyNext';next.id='hyReview';
+ const back=button(block,'К выбору разделов',reset);back.id='hyBack';
+ const data=()=>[...box.querySelectorAll('input,select,textarea')].filter(e=>e.id&&!e.closest('.hyRows')).map(e=>[e.id,e.value,e.checked]);
+ let checked='',pending=false,phase=0,report='';
+ function step(i){
+  phase=i;
+  flow.innerHTML=['Выбор','Проверка','Результат'].map((t,j)=>'<span class="'+(i===j?'now':'')+'">'+(j+1)+' · '+t+'</span>').join('');
+  next.hidden=i!==0||local();back.hidden=i===0;apply.hidden=!local()&&i!==1;
+  rows.hidden=i!==0;summary.hidden=i===0;
+  if(i===2)apply.hidden=true
+ }
+ function list(){
+  const visible=project.objects.filter(o=>o.visible);
+  const items={all:'Сцена, медиа, раскладка и шкала времени',stage:visible.length+' видимых объектов',mapping:visible.filter(o=>o.type!=='projector').length+' объектов помимо проекторов',media:mediaAssets().length+' материалов',timeline:(showData().timelines||[]).length+' шкал',feeds:feed.value==='plan'?'Только виртуальный план':'Физические выходы · Solo'};
+  rows.replaceChildren();
+  for(const opt of options){
+   const b=button(rows,'',()=>{mode.value=opt.value;mode.dispatchEvent(new Event('change',{bubbles:true}));if(opt.value==='feeds')$('#panel0534').open=true});
+   b.className=opt.value===mode.value?'now':'';
+   b.innerHTML='<span>'+(b.className?'◉':'○')+'</span><b>'+opt.textContent+'</b><small>'+items[opt.value]+'</small>'
+  }
+ }
+ function reset(){
+  if(pending)return;
+  mode.hyReviewed=null;checked='';report='';list();step(0);
+  if(!local())apply.textContent='Начать синхронизацию…'
+ }
+ function identity(e){
+  if(!pending)return;
+  mode.hyReviewed=e.detail;checked=JSON.stringify(data());
+  summary.textContent='Проверено подключение · '+e.detail.identity.join(' / ')+'\n'+mode.selectedOptions[0].textContent+'\n'+(mode.value==='feeds'?'Проверь физические привязки.':'Физические выходы исключены.')+' Финальная проверка и подтверждение выполняются перед записью.';
+  step(1)
+ }
+ async function review(){
+  if(pending||apply.disabled)return;
+  if(!$('#host310').value.trim()){$('#connect050').open=true;$('#host310').focus();return}
+  pending=true;next.disabled=true;report='';summary.hidden=false;summary.textContent='Проверяю подключение и активную сцену…';
+  try{await mode.hyProbe()}finally{
+   pending=false;next.disabled=false;
+   if(!mode.hyReviewed){summary.hidden=false;summary.textContent=report||'Подключение не подтверждено. Проверь адрес.';$('#connect050').open=true}
+   else if(checked!==JSON.stringify(data()))reset()
+  }
+ }
+ mode.addEventListener('hyIdentity',identity);
+ mode.addEventListener('hyReport',e=>{
+  const v=e.detail;if(v.status)report=[v.status,v.message].filter(Boolean).join(' · ')
+ });
+ const guarded=apply.onclick;
+ apply.onclick=async()=>{
+  if(pending||apply.disabled)return;
+  if(!local()&&(!mode.hyReviewed||checked!==JSON.stringify(data()))){reset();return review()}
+  pending=true;report='';rows.inert=true;back.disabled=true;
+  try{await guarded()}finally{
+   pending=false;rows.inert=false;back.disabled=false;
+   summary.textContent=report||'Нет подтверждённого результата. Проверь журнал операций.';
+   step(2);mode.hyReviewed=null
+  }
+ };
+ box.addEventListener('change',()=>{if(!pending)reset()},{signal:dialogSignal.signal});
+ box.addEventListener('input',()=>{if(!pending&&phase===1)reset()},{signal:dialogSignal.signal});
+ reset()
+}
+function ice02(){
+ const source=$('#iceSurface0528'),plan=source.hyPlan;
+ const menu=document.createElement('div');menu.className='hySteps';
+ const card=document.createElement('div');card.className='hyCard';
+ const sections=[...box.children].filter(e=>e.matches('.section'));
+ const headings=['Геометрия','Маркеры','Разметка','Сведение','Стыки'];
+ const groups=['#iceSurface0528','#iceMapView0530','#iceDA0528','#iceHost0528','#iceCheckSave0528'].map(s=>sections.find(el=>el.querySelector(s)));
+ const column=document.createElement('div');column.className='hyBody';
+ for(const child of [...box.children])column.append(child);
+ box.append(menu,column,card);
+ const show=i=>{
+  for(const [j,g] of groups.entries())if(g){g.hidden=i!==j&&!(i===2&&j===1);if(g.tagName==='DETAILS')g.open=!g.hidden}
+  for(const [j,b] of [...menu.querySelectorAll('button')].entries())b.classList.toggle('now',j===i);
+  column.scrollTop=0
+ };
+ for(const [i,title] of headings.entries()){
+  const b=button(menu,(i+1)+'　'+title,()=>show(i));b.disabled=!groups[i]
+ }
+
+ const tip=document.createElement('p');tip.textContent=plan?'P · опорные точки\nC · контрольные точки':'Назначь проекторы и рассчитай точки, чтобы открыть карту.';menu.append(tip);
+ if(plan){
+  const pts=[...plan.points,...plan.checks],sel=document.createElement('select'),info=document.createElement('div');
+  card.innerHTML='<h3>Карточка точки</h3>';card.append(sel,info);button(card,'Сохранить как Screen2',()=>$('#iceSave0528').click());
+  for(const t of pts)sel.add(new Option(t.id,t.id));
+  const map=$('#iceMapView0530');
+  function select(){
+   const t=pts.find(t=>t.id===sel.value);if(!t)return;
+   const [x,y]=t.local,w=plan.cfg.w/2,m=n=>n.toFixed(3).replace('.',',')+' м';
+   info.replaceChildren();
+   for(const [label,val] of [['Вдоль от A',m(x+w)],['От оси к S'+(y<0?'−':'+'),m(Math.abs(y))],['Рулеткой от A',m(Math.hypot(w+x,y))],['Рулеткой от B',m(Math.hypot(w-x,y))],['Проекторы',t.projectors.join(', ')]]){
+    const p=document.createElement('p'),b=document.createElement('b');p.textContent=label;b.textContent=val;p.append(b);info.append(p)
+   }
+   map.querySelectorAll('circle').forEach(c=>c.classList.toggle('now',c.querySelector('title')?.textContent.split(' ')[0]===t.id))
+  }
+  sel.onchange=select;
+  map.onclick=e=>{const c=e.target.closest('circle');if(c){sel.value=c.querySelector('title').textContent.split(' ')[0];select()}};
+  new MutationObserver(select).observe(map,{childList:true});select()
+ }else card.textContent='Здесь появятся размеры выбранной точки и контрольные расстояния от A и B.';
+ show(plan?1:0)
+}
+function overviews02(){
+ const area=document.createElement('div');area.id='hyOverview';$('.center').append(area);
+ let active='',picked=null;
+ function close(){active='';picked=null;area.replaceChildren();body.classList.remove('hyOver')}
+ function deck(kind){
+  active=kind;body.classList.add('hyOver');area.replaceChildren();
+  const left=document.createElement('aside'),work=document.createElement('div'),right=document.createElement('aside');
+  area.append(left,work,right);
+  if(kind==='feed'){
+   const pack=packFeeds(),s=project.server,used=pack.outs.filter(o=>o.items.length).length;
+   left.innerHTML='<h2>Источники</h2>';
+   const byId=new Map(project.objects.map(o=>[o.id,o]));
+   for(const o of project.objects.filter(isFeedSource)){
+    const row=button(left,o.name,()=>{selected=o.id;deck(kind)});row.classList.toggle('now',o.id===selected)
+   }
+   work.innerHTML='<h2>Видеовыходы　<span>'+used+' из '+pack.outs.length+'</span></h2><p>Виртуальный план · выбери два выхода для обмена содержимым.</p>';
+   const servers=document.createElement('div');servers.className='hyServers';work.append(servers);
+   for(let i=0;i<s.count;i++){
+    const block=document.createElement('section');servers.append(block);
+    block.innerHTML='<b>Сервер '+String(i+1).padStart(2,'0')+'</b>';
+    for(const output of pack.outs.slice(i*s.outputs,(i+1)*s.outputs)){
+     const n=output.i,cell=button(block,'',()=>{
+      if(picked===null){picked=n;deck(kind);return}
+      const first=picked;picked=null;
+      if(first===n){deck(kind);return}
+      const next=pack.tiles.map(t=>({...t,out:t.out===n?first:t.out===first?n:t.out}));
+      const issue=next.filter(t=>t.out===n||t.out===first).map(t=>placementIssue(t,next)).find(Boolean);
+      if(issue){say(issue,'warn');deck(kind);return}
+      if(!pack.tiles.some(t=>t.out===first||t.out===n)){deck(kind);return}
+      editLayout(list=>list.splice(0,list.length,...next),'Виртуальная раскладка изменена');deck(kind)
+     });
+     cell.className=picked===n?'now':output.items.length?'':'vacant';
+     cell.innerHTML='<small>Выход '+(n%s.outputs+1)+'</small><b></b><small>'+s.width+' × '+s.height+'</small>';
+     cell.querySelector('b').textContent=output.items.map(t=>byId.get(t.id)?.name).join(', ')||'Свободен'
+    }
+   }
+   right.innerHTML='<h2>План выходов</h2><p>Не размещено · '+pack.unplaced.length+'</p>';
+   if(picked!==null)button(right,'Отменить выбор',()=>{picked=null;deck(kind)});
+   button(right,'Раскладка и растр →',()=>{close();switchTab('feed')});
+   button(right,'План CSV',()=>$('#feedCSV').click());
+   const msg=document.createElement('p');msg.textContent=[...pack.unplaced.map(t=>t.name+' · '+t.reason),...pack.warnings].join('\n');right.append(msg);
+   right.insertAdjacentHTML('beforeend','<p>Head 0 защищён. Изменения остаются в локальном проекте.</p>')
+  }else{
+   left.innerHTML='<h2>Материалы</h2>';
+   const images=mediaAssets().filter(a=>a.kind!=='video');
+   const targets=project.objects.filter(o=>mediaTarget(o)&&resolution(o).every(n=>n>0));
+   const target=targets.find(o=>o.id===selected)||targets.find(o=>o.id===project.target)||targets[0];
+   const image=images.find(a=>a.id===picked)||images.find(a=>a.id===target?.mediaId)||images[0];
+   for(const a of images){const b=button(left,a.name,()=>{picked=a.id;deck(kind)});b.classList.toggle('now',a===image)}
+   button(left,'+ Импорт PNG',()=>pickMedia());
+   work.innerHTML='<h2>Предпросмотр PNG</h2>';
+   if(image){
+    const pic=document.createElement('img');pic.alt=image.name;pic.src=image.data;work.append(pic)
+   }else work.insertAdjacentHTML('beforeend','<p>Добавь PNG в библиотеку, чтобы увидеть его здесь.</p>');
+   const timelines=showData().timelines||[];
+   for(const t of timelines){
+    const b=button(work,t.name+' · '+t.clips.length+' фрагм.',()=>{activeTL=t.id;close();switchTab('show')});
+    const line=document.createElement('div');line.className='hyTrack';b.append(line);
+    for(const clip of t.clips){const part=document.createElement('i');part.style.left=100*clip.start/timelineLength(t)+'%';part.style.width=100*clip.duration/timelineLength(t)+'%';line.append(part)}
+   }
+   right.innerHTML='<h2>Поверхность</h2>';
+   const select=document.createElement('select');right.append(select);
+   for(const t of targets)select.add(new Option(t.name,t.id,false,t===target));
+   select.onchange=()=>{selected=select.value;deck(kind)};
+   if(image&&target){
+    const hint=document.createElement('p');hint.textContent=image.w+' × '+image.h+' → '+resolution(target).join(' × ');right.append(hint);
+    button(right,'Открыть раскладку →',()=>{selected=target.id;close();switchTab('mapping');const list=$('#mapAsset');if(list&&[...list.options].some(o=>o.value===image.id)){list.value=image.id;list.dispatchEvent(new Event('change'))}})
+   }
+   if(target&&hySurface(target)){
+    button(right,'Вид на сцене →',()=>{selected=target.id;close();switchTab('stage')});
+   }
+   button(right,'Шкала времени →',()=>{close();switchTab('show')})
+  }
+ }
+ const originalSwitch=switchTab;
+ switchTab=function(t){close();return originalSwitch(t)};
+ const render=renderAll;
+ renderAll=function(){render.apply(this,arguments);if(active)deck(active)};
+ for(const [i,t] of [[1,'mapping'],[2,'feed']]){
+  const open=()=>{switchTab(t);deck(t)};
+  tabs[i].onclick=open;modes[i===1?'content':'feed'].unshift(['Обзор',open])
+ }
+ const old=classic.onclick;classic.onclick=()=>{close();old()}
+}
+
+ function adapt(){
+  const isSync=!!$('#mode057'),isIce=!!$('#iceSurface0528');
+  dialog.classList.toggle('hyIce',isIce);dialog.classList.toggle('hySync',isSync);
+  if(!isSync&&!isIce)return;
+  caption($('#modalOK'));
+  $('#modalTitle').textContent=isIce?'Калибровка льда':'Синхронизация с Designer';
+  box.querySelectorAll('button,summary,h3,label,option[value]').forEach(el=>{
+   if(el.tagName==='OPTION'&&!['mode057','units310','feedMode058'].includes(el.parentElement.id))return;
+   caption(el)
+  });
+  if(isIce)ice02();
+  if(isSync){
+   box.querySelector('p').textContent='Проверь сервер и проект перед переносом. Для локального расчёта открой раздел выходов.';
+   const mode=$('#mode057'),feed=$('#feedMode058'),apply=$('#all312');
+   const note=apply.parentElement.querySelector('p');
+   function explain(){
+    const local=mode.value==='feeds'&&feed.value==='plan';
+    apply.textContent=local?'Рассчитать виртуальный план':'Начать синхронизацию…';
+    note.textContent=local?'Локально, без записи в Designer.':mode.value==='feeds'?'Физические выходы · только Solo. Проверь привязки.':'Возможна запись в Designer. Физические выходы исключены.';
+   }
+   mode.addEventListener('change',explain);feed.addEventListener('change',explain);box.addEventListener('click',explain,{signal:dialogSignal.signal});explain();sync02(mode,feed,apply)
+  }
+ }
+ let dialogSignal=new AbortController();
+ new MutationObserver(()=>{if(box.querySelector(":scope > .hySteps,:scope > .hyFlow"))return;dialogSignal.abort();dialogSignal=new AbortController();adapt()}).observe(box,{childList:true});
+ document.querySelectorAll('.home300 h2,.home300 b,.homeActions300 button,.global-tools>button,.compactMore050>summary,#save,.stage-actions button,.viewbar button:not(.d3pbHidden050)').forEach(caption);
+ const chromeLabels='.tree-group024>summary,.heading,.tree-actions button,.feedtop h2,.feedtop button,.feedtop .tag,.viewbar label,#moveAxis option[value],#gizmoMode option[value],#inspector .row button';
+ function localize(root){root.querySelectorAll(chromeLabels).forEach(caption)}
+ localize(document);
+ for(const id of ['tree','inspector','mapping','feed','layers','show']){
+  const root=document.getElementById(id);
+  if(root)new MutationObserver(()=>localize(root)).observe(root,{childList:true})
+ }
+ const home=$('.home300');home.querySelector('.note').textContent='D3 PROJECT BUILDER   ·   0.6.0';
+ home.querySelector('.muted').textContent='Открой сохранённый проект или создай новую сцену';
+ button(home.querySelector('.homeActions300'),'Инструкция',()=>{home.close();modal('D3 Project Builder · инструкция',HYBRID_GUIDE,null,'Закрыть')});
+ sync.textContent='Синхронизация';sync.id=sync.id||'hySyncButton';
+ body.classList.add('hybrid');layout02();overviews02();refresh();requestAnimationFrame(resize)
+})();
 
 })();

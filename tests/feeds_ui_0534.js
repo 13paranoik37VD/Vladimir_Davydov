@@ -36,7 +36,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),pw=require('pla
  await p.evaluate(()=>localStorage.setItem('d3pb-build058:mock534',JSON.stringify({feedMode058:'machines',headMap0534:'1.1=0'})));
  await open(false);
  ops.length=0;
- await p.selectOption('#mode057','feeds');
+ await p.locator('.hyRows button').filter({hasText:'Только выходы'}).click();
  await p.click('#all312');
  await p.waitForFunction(()=>document.querySelector('#result310').textContent.includes('PLAN_ONLY'));
  const local=p.waitForEvent('download');await p.click('#feedCSV0534');

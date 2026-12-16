@@ -7,7 +7,7 @@ const appVersion=VERSION;
 
  // 062 step 1: a mapped surface is not a physical video source.
  // Override the historical base editor predicate in installed applications too.
- function isFeedSource062(o){return !!o&&['led','ring','curve','projector'].includes(o.type)}
+ function isFeedSource062(o){return !!o&&(['led','ring','curve','projector'].includes(o.type)||o.type==='model'&&o.mapped===true&&o.hasUV===true&&o.exportRole0517==='led'||o.type==='mask'&&o.feedRole062==='led')}
  isFeedSource=isFeedSource062;
  feedResult=null;
 
@@ -2558,6 +2558,29 @@ function installProjectionView0510(){
 
  try{installIce0528()}catch(e){console.error('Ice Calibration Studio initialization',e)}
 
+ function migrateFeeds062(raw,p){
+  const source=typeof raw==='string'?JSON.parse(raw):raw;
+  const prior=new Map(source.objects.map(o=>[o.id,o])),objects=new Map(p.objects.map(o=>[o.id,o]));
+  for(const o of p.objects){const x=prior.get(o.id);if(o.type==='mask'&&x?.feedRole062==='led')o.feedRole062='led'}
+  const valid=t=>t&&typeof t.key==='string'&&t.key.length<=200&&objects.has(t.id)&&[t.sx,t.sy,t.w,t.h,t.x,t.y,t.fullW,t.fullH].every(Number.isSafeInteger)&&t.sx>=0&&t.sy>=0&&t.w>0&&t.h>0&&t.x>=0&&t.y>=0&&t.fullW>0&&t.fullH>0&&t.sx+t.w<=t.fullW&&t.sy+t.h<=t.fullH&&(t.out===null||Number.isSafeInteger(t.out)&&t.out>=0);
+  const clean=t=>Object.fromEntries(['key','id','sx','sy','w','h','x','y','out','fullW','fullH'].map(k=>[k,t[k]]));
+  const seen=new Set(),review=[];
+  if(Array.isArray(source.feedLayout))p.feedLayout=validateStoredLayout(source.feedLayout,p);
+  for(const t of [...(Array.isArray(source.feedReview062)?source.feedReview062.slice(0,12000):[]),...(Array.isArray(source.feedLayout)?source.feedLayout.slice(0,12000).filter(t=>!isFeedSource(objects.get(t?.id))):[])]){
+   if(valid(t)&&!seen.has(t.key)&&review.length<12000){seen.add(t.key);review.push(clean(t))}
+  }
+  if(review.length)p.feedReview062=review;
+  return p
+ }
+ function installFeedMigration062(){
+  const previous=loadProject;loadProject=function(raw){return migrateFeeds062(raw,previous(raw))};
+  const inspect=renderInspector;renderInspector=function(){inspect.apply(this,arguments);const o=obj();if(o?.type!=='mask')return;const el=$('#inspector');if(!el)return;const d=document.createElement('section');d.className='section';
+   d.innerHTML='<h3>Физический выход</h3><select id="maskRole062"><option value="mask">Только маска / поверхность</option><option value="led">Экран LED из PNG</option></select><p class="note">Маска не занимает выход, пока явно не назначена экраном LED.</p>';
+   el.prepend(d);const sel=d.querySelector('select');sel.value=o.feedRole062==='led'?'led':'mask';sel.onchange=()=>{if(!confirm('Изменить назначение только в локальном проекте?')){sel.value=o.feedRole062==='led'?'led':'mask';return}change(()=>{if(sel.value==='led')o.feedRole062='led';else delete o.feedRole062})};
+  };
+ }
+ try{installFeedMigration062()}catch(e){console.error('Feeds migration initialization',e)}
+
 })();
 
 // D3PB_UI_060_BEGIN
@@ -2857,8 +2880,9 @@ function overviews02(){
    const pack=packFeeds(),s=project.server,used=pack.outs.filter(o=>o.items.length).length;
    left.innerHTML='<h2>Источники</h2>';
    const byId=new Map(project.objects.map(o=>[o.id,o]));
-   for(const o of project.objects.filter(isFeedSource)){
-    const row=button(left,o.name,()=>{selected=o.id;deck(kind)});row.classList.toggle('now',o.id===selected)
+   for(const [label,group] of [['Проекторы',project.objects.filter(o=>isFeedSource(o)&&o.type==='projector')],['LED-экраны',project.objects.filter(o=>isFeedSource(o)&&o.type!=='projector')]]){
+    const heading=document.createElement('h3');heading.textContent=label+' · '+group.length;left.append(heading);
+    for(const o of group){const row=button(left,o.name+' · '+resolution(o).join('×'),()=>{selected=o.id;deck(kind)});row.classList.toggle('now',o.id===selected)}
    }
    work.innerHTML='<h2>Видеовыходы　<span>'+used+' из '+pack.outs.length+'</span></h2><p>Виртуальный план · выбери два выхода для обмена содержимым.</p>';
    const servers=document.createElement('div');servers.className='hyServers';work.append(servers);

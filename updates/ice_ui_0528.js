@@ -217,7 +217,7 @@
   function config(){const i=iceInput0528(source());cfg={w:i.wh[0],h:i.wh[1],radius:val('iceR0528'),margin:val('iceMargin0528')/100,count:Math.round(val('iceN0528')),spacing:val('iceSpacing0528')};return i}
   function allocateFeeds0532(){
    own();const o=source();if(!o)throw Error('Выбери лёд');const cfg=project.server,group=icePJs0528(o),prefs=JSON.parse(localStorage.getItem('d3pb-build058:'+projectID300(project))||'{}');
-   const proposal=iceFeedAllocation0532({...cfg,rasters:feedRasters0534(cfg,prefs.headSizes058||'')},group,sourceTiles(),o.id);
+   const proposal=iceFeedAllocation0532({...cfg,rasters:feedRasters0534(cfg,rasterText080())},group,sourceTiles(),o.id);
    if(!confirm('Локальный план отдельных выходов (Designer не изменяется):\n'+proposal.assignments.map(a=>a.name+' → S'+a.server+'.'+a.output+' · '+a.w+'×'+a.h).join('\n')+'\nПереназначить только эту группу? Остальные источники сохраняются.'))return;
    const byId=new Map(group.map(p=>[p.id,p])),next=[...proposal.keep,...proposal.assignments.map(a=>newTile(byId.get(a.id),0,0,a.w,a.h,a.out,0,0))];
    if(next.some(t=>proposal.assignments.some(a=>a.id===t.id)&&placementIssue(t,next)))throw Error('Feed layout conflict; ничего не изменено');

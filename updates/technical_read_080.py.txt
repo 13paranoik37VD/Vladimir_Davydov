@@ -61,18 +61,37 @@ def scene080(f):
         except Exception as e:problem080(row['path']+'/FeedRect',e)
     return row
 def mesh080(o):
-    vv=bounded080(o.mesh.verts,limits['vertices'],path(o)+'/vertices')
+    mesh=o.mesh
+    vv=bounded080(mesh.verts,limits['vertices'],path(o)+'/vertices')
     limits['vertices']-=len(vv)
     out=[]
+    try:world=o.world
+    except Exception as e:
+        world=None;problem080(path(o)+'/world',e)
     for v in vv:
         z={'position':v3080(v.pos)}
         try:z['uv']=v2080(v.texCoord)
         except Exception as e:problem080(path(o)+'/UV',e)
+        if world is not None:
+            try:z['world']=v3080(world.transform(v.pos))
+            except Exception as e:problem080(path(o)+'/world vertex',e)
         out.append(z)
     result={'vertices':out,'topology':'NOT_READ','note':'Face indices require API verification'}
-    # Mesh.triangles is documented, but Triangle's vertex accessors are not
-    # documented in the public reference. Do not fabricate indices.
-    try:result['triangleCount']=len(o.mesh.triangles)
+    # Some builds may expose index triples. Accept only actual integer
+    # indices (never triangulate a point cloud or infer ordering).
+    try:
+        triangles=list(mesh.triangles)
+        result['triangleCount']=len(triangles)
+        if len(triangles)>40000 or len(vv)!=len(mesh.verts):raise ValueError('Mesh data limit')
+        faces=[]
+        for t in triangles:
+            try:ids=list(t.indices)
+            except Exception:ids=[t.v0,t.v1,t.v2]
+            if len(ids)!=3 or any(isinstance(i,bool) or not isinstance(i,int) or i<0 or i>=len(vv) for i in ids) or len(set(ids))!=3:
+                raise ValueError('Triangle index access unsupported')
+            faces.append(ids)
+        if not faces:raise ValueError('Empty topology')
+        result.update(topology='INDEX_TRIPLES',faces=faces,note='Read index triples; verify actual Designer topology')
     except Exception as e:problem080(path(o)+'/triangles',e)
     return result
 def display080(o,kind):
@@ -98,6 +117,14 @@ def mapping080(m):
     field080(row,'filtering',lambda:int(m.filtering))
     field080(row,'clipOutsideRegion',lambda:bool(m.clipOutsideRegion))
     if isinstance(m,FeedProjection):field080(row,'feed',lambda:scene080(m.feed_scene))
+    if row['kind']=='Parallel':
+        field080(row,'size',lambda:v2080(m.size))
+        for k in ('anchor','lock','pixelBorder','contentMode'):
+            field080(row,k,lambda k=k:int(getattr(m,k)))
+    if row['kind']=='MeshProjection':
+        field080(row,'eyePoint',lambda:v3080(m.eye_point))
+        for k in ('combineScreens','enableWarp','followCamera'):
+            field080(row,k,lambda k=k:int(getattr(m,k)))
     return row
 def machine080(m):
     row=resource080(m)
@@ -133,4 +160,4 @@ for m in bounded080(resourceManager.allResources(d3.Machine),32,'Machine'):
 active={}
 field080(active,'feed',lambda:scene080(state.feed))
 if identity080()!=before:raise ValueError('Designer project/Stage changed during read')
-return {'show0310':True,'status':'PARTIAL' if errors else 'OK','identity':before,'stage':stage,'mappings':mappings,'machines':machines,'activeFeed':active.get('feed'),'errors':errors,'limitations':['Mapping inventory: common Projection fields and detailed FeedProjection; other type-specific settings not reconstructed','Mesh face indices not read','FeedRect units and direction retained as native fields; not converted','No Timeline, Tracks, clips, video, audio or texture files read']}
+return {'show0310':True,'status':'PARTIAL' if errors else 'OK','identity':before,'stage':stage,'mappings':mappings,'machines':machines,'activeFeed':active.get('feed'),'errors':errors,'limitations':['Mapping inventory: common Projection fields and detailed FeedProjection; other type-specific settings not reconstructed','Mesh topology only when validated index triples are exposed; world vertices from Designer transform','FeedRect units and direction retained as native fields; not converted','No Timeline, Tracks, clips, video, audio or texture files read']}

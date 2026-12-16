@@ -17,7 +17,7 @@ class Machine: pass
 def v(x,y,z=None):return N(x=x,y=y,**({} if z is None else {'z':z}))
 def rect(x,y,w,h):return N(pos=v(x,y),size=v(w,h))
 def resource(uid,name,**kw):return N(uid=uid,path='objects/'+uid+'.apx',name=name,**kw)
-led=resource('led','LED',resolution=v(1920,1080),offset=v(0,1,0),rotation=v(0,0,0),scale=v(2,1,1),parent=None,mesh=N(verts=[N(pos=v(0,0,0),texCoord=v(0,0)),N(pos=v(1,0,0),texCoord=v(1,0)),N(pos=v(1,1,0),texCoord=v(1,1))],triangles=[object()]))
+led=resource('led','LED',resolution=v(1920,1080),offset=v(0,1,0),rotation=v(0,0,0),scale=v(2,1,1),parent=None,world=N(transform=lambda a:a),mesh=N(verts=[N(pos=v(0,0,0),texCoord=v(0,0)),N(pos=v(1,0,0),texCoord=v(1,0)),N(pos=v(1,1,0),texCoord=v(1,1))],triangles=[N(indices=[0,1,2])]))
 r=resource('rect','',head=1,rotationIndex=0,rect=rect(0,0,1920,1080),screenRect=rect(0,0,1,1),referenceDisplay=led,lock_sizes=False,mask=None,contentMode=0)
 r.outputRect=lambda:r.rect
 feed=resource('feed','Feed',headConfigs=[N(name='GUI',resolution=v(1280,720)),N(name='Output',resolution=v(1920,1080))],feedRects=[r])
@@ -34,6 +34,12 @@ exec(compile('def read():\n'+''.join('    '+x+'\n' for x in body.splitlines()),'
 a=env['read']()
 assert a['status']=='OK',a['errors']
 assert a['stage'][0]['mesh']['triangleCount']==1
+assert a['stage'][0]['mesh']['faces']==[[0,1,2]]
+assert a['stage'][0]['mesh']['vertices'][1]['world']==[1,0,0]
+led.mesh.triangles=[object()]
+partial=env['read']()
+assert partial['status']=='PARTIAL' and partial['stage'][0]['mesh']['topology']=='NOT_READ'
+led.mesh.triangles=[N(indices=[0,1,2])]
 assert a['mappings'][0]['kind']=='FeedProjection'
 assert a['machines'][0]['feed']['rects'][0]['rect']==[0,0,1920,1080]
 assert a['machines'][0]['feed']['rects'][0]['screenRect']==[0,0,1,1]

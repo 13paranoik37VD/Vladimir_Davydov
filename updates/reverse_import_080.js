@@ -79,7 +79,7 @@
   return p
  }
  function importedWriteGuard080(p,q){
-  if(p?.technicalImport080&&!['probe','version','technicalRead080','feedInventory0534','iceAudit0528','iceCapabilities0531','projectorAudit051'].includes(q.op))throw Error('Импортированный технический проект: запись в Designer заблокирована до отдельной приёмки обратного Build/Sync.');
+  if(p?.technicalImport080&&!['probe','version','technicalRead080','feedInventory0534','iceAudit0528','iceCapabilities0531','projectorAudit051','topology050'].includes(q.op))throw Error('Импортированный технический проект: запись в Designer заблокирована до отдельной приёмки обратного Build/Sync.');
  }
  function importedReport080(p){
   const t=p.technicalImport080;if(!t)return;
@@ -93,8 +93,6 @@
    if(q.schema!==1||!['unknown','pixels','normalized'].includes(q.units)||!['links','mappings','routes','issues'].every(k=>Array.isArray(q[k])&&q[k].length<=50000))throw Error('Повреждённые данные технического импорта');
    p.technicalImport080={schema:1,snapshot:s,units:q.units,links:clone(q.links),mappings:clone(q.mappings),routes:clone(q.routes),issues:clone(q.issues)}
   }return p};
-  const old=send;send=function(p,q){importedWriteGuard080(project,q);return old(p,q)};
-  const ice=iceSend0528;iceSend0528=function(ep,q){importedWriteGuard080(project,q);return ice(ep,q)};
   const bar=$('.engineering070');if(bar){const b=document.createElement('button');b.textContent='Импорт из Designer';b.onclick=openTechnicalSnapshot070;bar.append(b);const details=document.createElement('button');details.textContent='Данные импорта';details.onclick=()=>project.technicalImport080?importedReport080(project):say('Нет технического импорта в этом проекте','warn');bar.append(details)}
   const home=home300?.querySelector('.homeActions300');if(home){const b=document.createElement('button');b.textContent='Импорт из Designer…';b.onclick=()=>{home300.close();openTechnicalSnapshot070()};home.append(b)}
  }

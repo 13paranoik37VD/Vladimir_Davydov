@@ -35,7 +35,7 @@ body.hybrid .hySync #mode057{display:block;width:100%;margin:7px 0 12px;font-siz
 body.hybrid .worktitle025,body.hybrid .projjump025{display:none!important}
 body.hybrid .tree-actions button{padding-inline:6px}
 /* Hybrid 02 */
-body.hybrid{--leftW:clamp(195px,17vw,265px);--rightW:clamp(246px,21vw,322px);font-size:13px}
+:root:has(body.hybrid){--leftW:clamp(195px,17vw,265px);--rightW:clamp(246px,21vw,322px)}body.hybrid{font-size:13px}
 body.hybrid header{height:55px;padding:8px 18px;background:#161a20;gap:12px}
 body.hybrid header .brandmark{background:#76dbed;color:#10242e;font-weight:900;padding:6px;border-radius:8px}
 body.hybrid header .brand small{display:none}

@@ -5,6 +5,13 @@
 let busy=false;
 const appVersion=VERSION;
 
+ // 062 step 1: a mapped surface is not a physical video source.
+ // Override the historical base editor predicate in installed applications too.
+ function isFeedSource062(o){return !!o&&['led','ring','curve','projector'].includes(o.type)}
+ isFeedSource=isFeedSource062;
+ feedResult=null;
+
+
  // Local folders use the authenticated Mac Bridge, never Designer on Windows.
  const workspace=async(op,fields={})=>{
   const info=await fetch('/bridge/info',{cache:'no-store'}).then(r=>r.json());
@@ -692,7 +699,7 @@ function open0310(prefill={}){
  function feedPlan050(){
   const cfg=project.server,pack=packFeeds(),items=[],problems=[],byId=new Map(project.objects.map(o=>[o.id,o]));
   const sizes={},overrides=feedRasters0534(cfg,$('#headSizes058').value.trim());
-  const physicalSource=t=>{const o=byId.get(t.id);return !!o?.visible&&!(iceDesign0531(o)&&icePJs0528(o).length)};
+  const physicalSource=t=>{const o=byId.get(t.id);return !!o?.visible&&isFeedSource(o)};
   for(const t of pack.unplaced||[]){if(physicalSource(t))problems.push({name:t.name,reason:t.reason})}
   for(const output of pack.outs||[]){const active=output.items.filter(physicalSource);if(!active.length)continue;const dedicated=active.length===1&&active[0].dedicated;const native=dedicated?[active[0].w,active[0].h]:[cfg.width,cfg.height];const size=overrides[output.i]||native;sizes[output.i]=size;
    for(const t of active){const o=byId.get(t.id);if(t.x<0||t.y<0||t.x+t.w>size[0]||t.y+t.h>size[1]||t.dedicated&&(t.x||t.y||t.w!==size[0]||t.h!==size[1]))problems.push({name:o.name,reason:'Выход '+(output.i+1)+': фрагмент не совпадает с растром '+size.join('×')});

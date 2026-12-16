@@ -56,3 +56,21 @@ return count;
 `;
 const count=new Function(funcs+run)();
 console.log('Feeds 062 source classification: '+count+' checks passed');
+
+// Migration tests, using actual source functions.
+const migration=slice(bundle,' function migrateFeeds062(',' function installFeedMigration062(');
+const extra=new Function(funcs+'\nlet feedResult=null;\n'+patch+migration+`
+let n=0;const eq=(a,b,m)=>{if(JSON.stringify(a)!==JSON.stringify(b))throw Error(m+' got '+JSON.stringify(a));n++};
+const custom={id:'a',name:'Custom LED',type:'model',mapped:true,hasUV:true,exportRole0517:'led',visible:true};
+const surf={id:'b',name:'Surface',type:'model',mapped:true,hasUV:true,exportRole0517:'surface',visible:true};
+const mask={id:'c',name:'Mask',type:'mask',visible:true};
+const tile=id=>({id,key:id,sx:0,sy:0,w:1920,h:1080,x:0,y:0,out:0,fullW:1920,fullH:1080});
+const p={objects:[custom,surf,mask]},src={objects:p.objects,feedLayout:['a','b','c'].map(tile)};
+migrateFeeds062(src,p);
+eq(p.feedLayout.map(t=>t.id),['a'],'explicit OBJ LED retained');
+eq(p.feedReview062.map(t=>t.id),['b','c'],'legacy review retained');
+eq(migrateFeeds062(p,{objects:[custom,surf,mask]}).feedReview062.length,2,'review reload');
+eq(isFeedSource({...mask,feedRole062:'led'}),true,'explicit PNG screen');
+eq(isFeedSource({...custom,hasUV:false}),false,'invalid OBJ not output');
+return n;`)();
+console.log('Feeds 062 migration: '+extra+' checks passed');

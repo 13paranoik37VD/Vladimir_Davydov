@@ -123,6 +123,21 @@ const appVersion=VERSION;
    }catch(e){warnWorkspace(e);originalDownload(p.name+'.d3pb',JSON.stringify(p,null,2),'application/json');await autoSave()}
   };
   $('#save').onclick=()=>saveProject();
+  async function deleteLibrary080(id){
+   if(!db)throw Error('Локальная библиотека недоступна');
+   await new Promise((ok,no)=>{const tx=db.transaction('projects','readwrite'),st=tx.objectStore('projects');tx.oncomplete=ok;tx.onabort=()=>no(tx.error||Error('Удаление отменено'));tx.onerror=()=>no(tx.error);const q=st.get('v300:index');q.onsuccess=()=>{st.put((q.result||[]).filter(x=>x.id!==id),'v300:index')}});
+   archiveCache300.delete(id)
+  }
+  function appendDelete080(list,item,row,onDisk){
+   const wrap=document.createElement('div'),del=document.createElement('button');del.type='button';del.textContent='Удалить';del.className='danger';wrap.append(item,del);list.append(wrap);
+   del.disabled=row.id===projectID300(project);del.title=del.disabled?'Сначала открой другой проект':'Удалить из списка проектов';
+   del.onclick=async()=>{if(homeBusy300||row.id===projectID300(project)||!confirm('Удалить проект «'+row.name+'»? Резервная копия сохраняется.'))return;del.disabled=true;try{
+    if(!db)throw Error('Локальная библиотека недоступна');
+    if(onDisk){await diskQueue.catch(()=>{});await workspace('projectDelete',{id:row.id})}
+    else{const p=await readArchive300(row.id);originalDownload(p.name+'.d3pb',JSON.stringify(p,null,2),'application/json')}
+    await deleteLibrary080(row.id);await openHome300()
+   }catch(e){say(e.message,'warn');del.disabled=false}};
+  }
   const oldOpenHome=openHome300;
   openHome300=async function(startup=false){
    const generation=++homeGeneration;
@@ -159,12 +174,12 @@ const appVersion=VERSION;
       if(row.id===projectID300(project)){home300.close();return}
       const saved=await workspace('projectRead',{id:row.id});const p=loadProject(JSON.stringify(saved.project));await activate300(p)
      });
-     list.append(item)
+     appendDelete080(list,item,row,true)
     }
     // Preserve access to every library entry whose migration failed.
     for(const row of library.filter(x=>!ids.has(x.id))){
      const item=document.createElement('button');item.type='button';item.className='projectCard300';item.textContent=row.name+' · локальная библиотека';
-     item.onclick=()=>homeAction300(async()=>{if(row.id===projectID300(project)){home300.close();return}await activate300(await readArchive300(row.id))});list.append(item)
+     item.onclick=()=>homeAction300(async()=>{if(row.id===projectID300(project)){home300.close();return}await activate300(await readArchive300(row.id))});appendDelete080(list,item,row,false)
     }
     status.textContent='Projects: '+rows.length+(failed.length?' · не скопировано: '+failed.length:'')+' · Документы / D3 Project Builder';
    }catch(e){

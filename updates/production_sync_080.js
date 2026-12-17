@@ -155,8 +155,7 @@
  }
  function installProductionSync080(){
   const prev=loadProject;loadProject=function(raw){const p=prev(raw),s=JSON.parse(raw);if(s.smartSync080)p.smartSync080=clone(smartState080(s));return p};
-  const bar=$('.engineering070');if(!bar)return;const old=[...bar.querySelectorAll('button')].find(x=>x.textContent==='Проверка проекта');if(old)old.onclick=()=>openProductionSync080(false);
-  const b=document.createElement('button');b.textContent='Smart Sync';b.onclick=()=>openProductionSync080(true);bar.append(b)
+  workspaceUI080.openSmartSync=()=>openProductionSync080(true);
  }
  try{installProductionSync080()}catch(e){console.error('Production / Sync initialization',e)}
  // D3PB_PRODUCTION_SYNC_080_END

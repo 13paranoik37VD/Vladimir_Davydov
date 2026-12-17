@@ -71,13 +71,6 @@
    grid.ondrop=e=>{if(!dragAsset)return;e.preventDefault();grid.classList.remove('drop080');const rect=(grid.querySelector('.tltrack')||grid.querySelector('.tlruler')||grid).getBoundingClientRect(),id=dragAsset;dragAsset='';add(id,(e.clientX-rect.left)/Math.max(1,rect.width))};
    (grid.closest('.tlZoom064')||grid).before(panel)
   };
-  const bar=$('.engineering070');
-  if(bar){
-   const status=document.createElement('span');
-   bar.append(status);
-   const refresh=()=>{const text=designerStatus080();if(status.textContent!==text)status.textContent=text};
-   refresh();setInterval(refresh,1000);
-  }
  }
  try{installWorkspaceControls080()}catch(e){console.error('Workspace controls initialization',e)}
  // D3PB_WORKSPACE_CONTROLS_080_END

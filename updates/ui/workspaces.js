@@ -20,8 +20,17 @@ function layout02(){
  const align=()=>{const i=views.findIndex(v=>v.classList.contains('active'));if(i>=0)camera.selectedIndex=i};
  for(const v of views)new MutationObserver(align).observe(v,{attributes:true,attributeFilter:['class']});
  align();
+ const saveState=document.createElement('span');saveState.id='saveState080';saveState.setAttribute('role','status');
+ const refreshSaveState=()=>{
+  const dirtyNow=String(!!workspaceUI080.dirty?.());
+  if(saveState.dataset.dirty===dirtyNow)return;
+  saveState.dataset.dirty=dirtyNow;
+  saveState.title=dirtyNow==='true'?'Есть несохранённые изменения':'Нет несохранённых изменений';
+  saveState.setAttribute('aria-label',saveState.title)
+ };
+ refreshSaveState();setInterval(refreshSaveState,350);
  const dock=()=>{
-  if(body.classList.contains('hybrid')){$('#save').after(sync);sync.after(connection);bar.append(sub,actions)}
+  if(body.classList.contains('hybrid')){$('#save').after(saveState,sync);sync.after(connection);bar.append(sub,actions)}
   else{tools.append(sync);bar.after(sub,actions)}
   requestAnimationFrame(resize)
  };
@@ -113,7 +122,7 @@ function ice02(){
  box.append(menu,column,card);
  const show=i=>{
   for(const [j,g] of groups.entries())if(g){g.hidden=i!==j&&!(i===2&&j===1);if(g.tagName==='DETAILS')g.open=!g.hidden}
-  for(const [j,b] of [...menu.querySelectorAll('button')].entries())b.classList.toggle('now',j===i);
+  for(const [j,b] of [...menu.querySelectorAll(':scope > button')].entries())b.classList.toggle('now',j===i);
   column.scrollTop=0
  };
  for(const [i,title] of headings.entries()){
@@ -121,6 +130,12 @@ function ice02(){
  }
 
  const tip=document.createElement('p');tip.textContent=plan?'P · опорные точки\nC · контрольные точки':'Назначь проекторы и рассчитай точки, чтобы открыть карту.';menu.append(tip);
+ const meta=document.createElement('div'),lock=document.createElement('span');
+ meta.className='calibrationMeta080';
+ lock.textContent='Calibration Lock '+(workspaceUI080.locked()?'включён':'выключен');
+ meta.append(lock);
+ button(meta,'Стыки · отчёт',workspaceUI080.showSeamsReport);
+ menu.append(meta);
  if(plan){
   const pts=[...plan.points,...plan.checks],sel=document.createElement('select'),info=document.createElement('div');
   card.innerHTML='<h3>Карточка точки</h3>';card.append(sel,info);button(card,'Сохранить как Screen2',()=>$('#iceSave0528').click());

@@ -115,8 +115,20 @@
    if(q.schema!==1||!['unknown','pixels','normalized'].includes(q.units)||!['links','mappings','routes','issues'].every(k=>Array.isArray(q[k])&&q[k].length<=50000))throw Error('Повреждённые данные технического импорта');
    p.technicalImport080={schema:1,snapshot:s,units:q.units,links:clone(q.links),mappings:clone(q.mappings),routes:clone(q.routes),issues:clone(q.issues)}
   }return p};
-  const bar=$('.engineering070');if(bar){const b=document.createElement('button');b.textContent='Импорт из Designer';b.onclick=openTechnicalSnapshot070;bar.append(b);const details=document.createElement('button');details.textContent='Данные импорта';details.onclick=()=>project.technicalImport080?importedReport080(project):say('Нет технического импорта в этом проекте','warn');bar.append(details)}
-  const home=home300?.querySelector('.homeActions300');if(home){const b=document.createElement('button');b.textContent='Импорт из Designer…';b.onclick=()=>{home300.close();openTechnicalSnapshot070()};home.append(b)}
+  const home=home300?.querySelector('.homeActions300');
+  if(home){
+   const imp=document.createElement('button');imp.type='button';imp.textContent='Импорт из Designer';
+   imp.onclick=()=>{home300.close();openTechnicalSnapshot070()};
+   const details=document.createElement('button');details.type='button';details.textContent='Данные импорта';
+   details.onclick=()=>{if(project.technicalImport080){home300.close();importedReport080(project)}};
+   const refresh=()=>{
+    details.disabled=!project.technicalImport080;
+    details.title=details.disabled?'Открой проект, импортированный из Designer':'Отчёт по текущему импортированному проекту';
+   };
+   const showHome=openHome300;
+   openHome300=async function(...args){await showHome.apply(this,args);refresh()};
+   home.append(imp,details);refresh()
+  }
  }
  try{installReverse080()}catch(e){console.error('Reverse import initialization',e)}
  // D3PB_REVERSE_IMPORT_080_END

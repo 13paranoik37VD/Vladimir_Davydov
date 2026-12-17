@@ -1,5 +1,6 @@
 
 // D3PB_SHOW_0310
+const workspaceUI080={};
 (function showIntegration0310(){
 'use strict';
 let busy=false;
@@ -1862,6 +1863,12 @@ function installProjectionView0510(){
  try{installRole0517()}catch(e){console.error('OBJ role initialization',e)}
  try{installUVOrientation0520()}catch(e){console.error('Cube UV orientation initialization',e)}
  try{installObjAudit0521()}catch(e){console.error('OBJ audit initialization',e)}
+ const toolsMenu080=$$('.menu024 > details').find(d=>d.querySelector('summary')?.textContent.trim()==='Tools');
+ if(toolsMenu080){
+  const check=document.createElement('button');check.type='button';check.textContent='Проверка проекта';
+  check.onclick=()=>{toolsMenu080.open=false;openProductionSync080()};
+  toolsMenu080.querySelector('.drop024').append(check)
+ }
  try{nativeMenu051()}catch(e){console.error('Native menu initialization',e)}
 
  // Ice Calibration Studio 0.5.28. All planning coordinates are metres in the
@@ -2714,19 +2721,11 @@ function installProjectionView0510(){
   }catch(e){report.textContent=e.message}finally{if(imp.isConnected)imp.disabled=false}};
  }
  function installEngineering070(){
-  const style=document.createElement('style');style.textContent='.engineering070{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11px;color:var(--muted)}.engineering070 button{font-size:11px;padding:3px 7px}.tlZoom064{overflow-x:auto;max-width:100%}';document.head.append(style);
-  const bar=document.createElement('div');bar.className='engineering070';
-  const state=document.createElement('span');bar.append(state);
-  const mk=(label,action)=>{const b=document.createElement('button');b.textContent=label;b.onclick=action;bar.append(b);return b};
-  const refresh=()=>{state.textContent=(dirty?'Есть несохранённые изменения':'Нет несохранённых изменений')+' · '+(project.ice0528?.locked?'Calibration Lock ON':'Calibration Lock OFF')};
-  mk('Проверка проекта',()=>{const r=localProduction070(project,packFeeds());modal('Production Check · локальная проверка','<p>Блокирующих проблем: '+r.blocked+' · Выходы: '+r.outputs.used+'/'+r.outputs.total+'</p><pre style="white-space:pre-wrap">'+safe(r.rows.map(x=>x.status+' · '+x.area+' · '+x.message).join('\n'))+'</pre><button id="saveProduction070">JSON</button>',null,'Закрыть');$('#saveProduction070').onclick=()=>download('production_check.json',JSON.stringify(r,null,2),'application/json')});
-  mk('Архив Feeds',()=>{const rows=project.feedReview062||[];if(!rows.length){say('Нет прежних назначений для сверки.','good');return}modal('Архив прежних Feeds','<p>Не используется в автоматической раскладке. Проверь назначение объекта; старые координаты сохранены для ручной сверки.</p><pre style="white-space:pre-wrap">'+safe(rows.map(t=>(project.objects.find(o=>o.id===t.id)?.name||t.id)+' · '+(t.out===null?'не назначен':'Out '+(t.out+1))+' · '+t.w+'×'+t.h).join('\n'))+'</pre><button id="archive062">Выгрузить JSON</button>',null,'Закрыть');$('#archive062').onclick=()=>download('feeds_review.json',JSON.stringify(rows,null,2),'application/json')});
- 
-
-  mk('Стыки · отчёт',()=>{try{const {a}=iceCurrent0528(),r=iceError0528(a);modal('Контроль стыков · локальные измерения','<p>Допуск '+r.toleranceMm+' мм · измерено '+r.measured+' · частично '+r.partial+' · OK '+r.passed+' · FAIL '+r.failed+'</p><pre style="white-space:pre-wrap">'+safe(r.seams.map(s=>s.a+' / '+s.b+' · '+(s.pass===null?'не проверен':s.pass?'PASS':'FAIL')+' · '+(s.max===null?'—':s.max.toFixed(1)+' мм')+' · '+s.errors.length+'/'+s.checks.length).join('\n'))+'</pre><p>Фотометрия и реальные стыки требуют проверки на оборудовании.</p><button id="seamReport070">JSON</button>',null,'Закрыть');$('#seamReport070').onclick=()=>download('seam_check.json',JSON.stringify(r,null,2),'application/json')}catch(e){say(e.message,'warn')}});
-  const toolbar=$('.toolbar');if(toolbar)toolbar.append(bar);refresh();
-  const render=renderAll;renderAll=function(){render.apply(this,arguments);refresh()};
-  setInterval(refresh,1000);
+  const style=document.createElement('style');style.textContent='.tlZoom064{overflow-x:auto;max-width:100%}';document.head.append(style);
+  workspaceUI080.showFeedArchive=()=>{const rows=project.feedReview062||[];if(!rows.length){say('Нет прежних назначений для сверки.','good');return}modal('Архив прежних Feeds','<p>Не используется в автоматической раскладке. Проверь назначение объекта; старые координаты сохранены для ручной сверки.</p><pre style="white-space:pre-wrap">'+safe(rows.map(t=>(project.objects.find(o=>o.id===t.id)?.name||t.id)+' · '+(t.out===null?'не назначен':'Out '+(t.out+1))+' · '+t.w+'×'+t.h).join('\n'))+'</pre><button id="archive062">Выгрузить JSON</button>',null,'Закрыть');$('#archive062').onclick=()=>download('feeds_review.json',JSON.stringify(rows,null,2),'application/json')};
+  workspaceUI080.showSeamsReport=()=>{try{const {a}=iceCurrent0528(),r=iceError0528(a);modal('Контроль стыков · локальные измерения','<p>Допуск '+r.toleranceMm+' мм · измерено '+r.measured+' · частично '+r.partial+' · OK '+r.passed+' · FAIL '+r.failed+'</p><pre style="white-space:pre-wrap">'+safe(r.seams.map(s=>s.a+' / '+s.b+' · '+(s.pass===null?'не проверен':s.pass?'PASS':'FAIL')+' · '+(s.max===null?'—':s.max.toFixed(1)+' мм')+' · '+s.errors.length+'/'+s.checks.length).join('\n'))+'</pre><p>Фотометрия и реальные стыки требуют проверки на оборудовании.</p><button id="seamReport070">JSON</button>',null,'Закрыть');$('#seamReport070').onclick=()=>download('seam_check.json',JSON.stringify(r,null,2),'application/json')}catch(e){say(e.message,'warn')}};
+  workspaceUI080.locked=()=>!!project.ice0528?.locked;
+  workspaceUI080.dirty=()=>dirty;
   const originalShow=renderShow;let zoom=1,scroll=0;renderShow=function(){const old=$('.tlZoom064');if(old)scroll=old.scrollLeft;originalShow.apply(this,arguments);const grid=$('.tlgrid');if(!grid)return;const wrap=document.createElement('div');wrap.className='tlZoom064';grid.before(wrap);wrap.append(grid);grid.style.minWidth=(zoom*100)+'%';wrap.scrollLeft=scroll;const controls=document.createElement('div');controls.className='row';const label=document.createElement('span');label.textContent='Масштаб времени: '+zoom+'×';controls.append(label);for(const [txt,n] of [['−',.5],['+',2],['Вписать',0]]){const b=document.createElement('button');b.textContent=txt;b.onclick=()=>{zoom=n?Math.max(1,Math.min(16,zoom*n)):1;renderShow()};controls.append(b)}wrap.before(controls)};
  }
  try{installEngineering070()}catch(e){console.error('Engineering batch initialization',e)}
@@ -2857,8 +2856,20 @@ function installProjectionView0510(){
    if(q.schema!==1||!['unknown','pixels','normalized'].includes(q.units)||!['links','mappings','routes','issues'].every(k=>Array.isArray(q[k])&&q[k].length<=50000))throw Error('Повреждённые данные технического импорта');
    p.technicalImport080={schema:1,snapshot:s,units:q.units,links:clone(q.links),mappings:clone(q.mappings),routes:clone(q.routes),issues:clone(q.issues)}
   }return p};
-  const bar=$('.engineering070');if(bar){const b=document.createElement('button');b.textContent='Импорт из Designer';b.onclick=openTechnicalSnapshot070;bar.append(b);const details=document.createElement('button');details.textContent='Данные импорта';details.onclick=()=>project.technicalImport080?importedReport080(project):say('Нет технического импорта в этом проекте','warn');bar.append(details)}
-  const home=home300?.querySelector('.homeActions300');if(home){const b=document.createElement('button');b.textContent='Импорт из Designer…';b.onclick=()=>{home300.close();openTechnicalSnapshot070()};home.append(b)}
+  const home=home300?.querySelector('.homeActions300');
+  if(home){
+   const imp=document.createElement('button');imp.type='button';imp.textContent='Импорт из Designer';
+   imp.onclick=()=>{home300.close();openTechnicalSnapshot070()};
+   const details=document.createElement('button');details.type='button';details.textContent='Данные импорта';
+   details.onclick=()=>{if(project.technicalImport080){home300.close();importedReport080(project)}};
+   const refresh=()=>{
+    details.disabled=!project.technicalImport080;
+    details.title=details.disabled?'Открой проект, импортированный из Designer':'Отчёт по текущему импортированному проекту';
+   };
+   const showHome=openHome300;
+   openHome300=async function(...args){await showHome.apply(this,args);refresh()};
+   home.append(imp,details);refresh()
+  }
  }
  try{installReverse080()}catch(e){console.error('Reverse import initialization',e)}
  // D3PB_REVERSE_IMPORT_080_END
@@ -2935,13 +2946,6 @@ function installProjectionView0510(){
    grid.ondrop=e=>{if(!dragAsset)return;e.preventDefault();grid.classList.remove('drop080');const rect=(grid.querySelector('.tltrack')||grid.querySelector('.tlruler')||grid).getBoundingClientRect(),id=dragAsset;dragAsset='';add(id,(e.clientX-rect.left)/Math.max(1,rect.width))};
    (grid.closest('.tlZoom064')||grid).before(panel)
   };
-  const bar=$('.engineering070');
-  if(bar){
-   const status=document.createElement('span');
-   bar.append(status);
-   const refresh=()=>{const text=designerStatus080();if(status.textContent!==text)status.textContent=text};
-   refresh();setInterval(refresh,1000);
-  }
  }
  try{installWorkspaceControls080()}catch(e){console.error('Workspace controls initialization',e)}
  // D3PB_WORKSPACE_CONTROLS_080_END
@@ -3102,8 +3106,7 @@ function installProjectionView0510(){
  }
  function installProductionSync080(){
   const prev=loadProject;loadProject=function(raw){const p=prev(raw),s=JSON.parse(raw);if(s.smartSync080)p.smartSync080=clone(smartState080(s));return p};
-  const bar=$('.engineering070');if(!bar)return;const old=[...bar.querySelectorAll('button')].find(x=>x.textContent==='Проверка проекта');if(old)old.onclick=()=>openProductionSync080(false);
-  const b=document.createElement('button');b.textContent='Smart Sync';b.onclick=()=>openProductionSync080(true);bar.append(b)
+  workspaceUI080.openSmartSync=()=>openProductionSync080(true);
  }
  try{installProductionSync080()}catch(e){console.error('Production / Sync initialization',e)}
  // D3PB_PRODUCTION_SYNC_080_END
@@ -3179,9 +3182,9 @@ function installRaster080(){
  };
  feedDropPosition=function(d,svg,e){const p=feedPoint(svg,e),vb=svg.viewBox.baseVal,others=sourceTiles().filter(t=>t.key!==d.t.key&&t.out===Number(svg.dataset.output));return snapRect(p[0]-d.offset[0],p[1]-d.offset[1],d.t.w,d.t.h,vb.width,vb.height,others,svg,e.altKey)};
  renderFeed=function(){oldRender.apply(this,arguments);const pack=packFeeds();for(const svg of $$('#feed svg[data-output]')){const out=pack.outs[Number(svg.dataset.output)];if(!out)continue;const [w,h]=out.raster;svg.setAttribute('viewBox','0 0 '+w+' '+h);svg.style.aspectRatio=w+'/'+h;const bg=svg.firstElementChild;if(bg?.tagName.toLowerCase()==='rect'){bg.setAttribute('width',w);bg.setAttribute('height',h)}const label=svg.parentElement.querySelector('.outlabel span');if(label)label.textContent=w+'×'+h+' · '+(100*out.items.reduce((n,t)=>n+t.w*t.h,0)/(w*h)).toFixed(1)+'%'}};
- const bar=$('.engineering070');if(bar){const b=document.createElement('button');b.textContent='Растры выходов';bar.append(b);b.onclick=()=>{
+ workspaceUI080.showOutputRasters=()=>{
   modal('Индивидуальные растры выходов','<p>Server.Out=W×H через точку с запятой. Пустое поле — стандартный растр. Ручные назначения не перемещаются автоматически.</p><textarea id="raster080" rows="5" class="wide">'+safe(rasterText080())+'</textarea>',()=>{const value=$('#raster080').value.trim();try{feedRasters0534(project.server,value);change(()=>project.feedRaster080=value);say('Растры сохранены. Проверь конфликты; для новой раскладки выбери Auto Pack.','good')}catch(e){say(e.message,'warn');return false}},'Сохранить')
- }}
+ }
 }
 try{installRaster080()}catch(e){console.error('Raster 080 initialization',e)}
  // D3PB_RASTER_080_END
@@ -3318,7 +3321,7 @@ calibratedPlaneMedia=function(o){
  const modes={
   stage:[['Объекты',go('stage')],['Проекция',()=>projection.click()],['Показать всю сцену',()=>$('#fit').click()],['Проверить сцену',go('check')]],
   content:[['Раскладка',go('mapping')],['Шкала времени',go('show')],['Слои',go('layers')],['Библиотека PNG',()=>$('#mediaLibrary').click()]],
-  feed:[['Раскладка выходов',go('feed')],['План Feeds',()=>{sync.click();const panel=$('#panel0534');if(panel&&$('#modal').open){$('#mode057').value='feeds';panel.open=true;panel.scrollIntoView({block:'start'})}}]],
+  feed:[['Раскладка выходов',go('feed')],['Архив Feeds',workspaceUI080.showFeedArchive],['Растры выходов',workspaceUI080.showOutputRasters],['План Feeds',()=>{sync.click();const panel=$('#panel0534');if(panel&&$('#modal').open){$('#mode057').value='feeds';panel.open=true;panel.scrollIntoView({block:'start'})}}]],
   other:[['Базовая калибровка',go('calibration')],['Калибровка льда',()=>ice.click()]]
  };
  let previous;
@@ -3359,8 +3362,17 @@ function layout02(){
  const align=()=>{const i=views.findIndex(v=>v.classList.contains('active'));if(i>=0)camera.selectedIndex=i};
  for(const v of views)new MutationObserver(align).observe(v,{attributes:true,attributeFilter:['class']});
  align();
+ const saveState=document.createElement('span');saveState.id='saveState080';saveState.setAttribute('role','status');
+ const refreshSaveState=()=>{
+  const dirtyNow=String(!!workspaceUI080.dirty?.());
+  if(saveState.dataset.dirty===dirtyNow)return;
+  saveState.dataset.dirty=dirtyNow;
+  saveState.title=dirtyNow==='true'?'Есть несохранённые изменения':'Нет несохранённых изменений';
+  saveState.setAttribute('aria-label',saveState.title)
+ };
+ refreshSaveState();setInterval(refreshSaveState,350);
  const dock=()=>{
-  if(body.classList.contains('hybrid')){$('#save').after(sync);sync.after(connection);bar.append(sub,actions)}
+  if(body.classList.contains('hybrid')){$('#save').after(saveState,sync);sync.after(connection);bar.append(sub,actions)}
   else{tools.append(sync);bar.after(sub,actions)}
   requestAnimationFrame(resize)
  };
@@ -3452,7 +3464,7 @@ function ice02(){
  box.append(menu,column,card);
  const show=i=>{
   for(const [j,g] of groups.entries())if(g){g.hidden=i!==j&&!(i===2&&j===1);if(g.tagName==='DETAILS')g.open=!g.hidden}
-  for(const [j,b] of [...menu.querySelectorAll('button')].entries())b.classList.toggle('now',j===i);
+  for(const [j,b] of [...menu.querySelectorAll(':scope > button')].entries())b.classList.toggle('now',j===i);
   column.scrollTop=0
  };
  for(const [i,title] of headings.entries()){
@@ -3460,6 +3472,12 @@ function ice02(){
  }
 
  const tip=document.createElement('p');tip.textContent=plan?'P · опорные точки\nC · контрольные точки':'Назначь проекторы и рассчитай точки, чтобы открыть карту.';menu.append(tip);
+ const meta=document.createElement('div'),lock=document.createElement('span');
+ meta.className='calibrationMeta080';
+ lock.textContent='Calibration Lock '+(workspaceUI080.locked()?'включён':'выключен');
+ meta.append(lock);
+ button(meta,'Стыки · отчёт',workspaceUI080.showSeamsReport);
+ menu.append(meta);
  if(plan){
   const pts=[...plan.points,...plan.checks],sel=document.createElement('select'),info=document.createElement('div');
   card.innerHTML='<h3>Карточка точки</h3>';card.append(sel,info);button(card,'Сохранить как Screen2',()=>$('#iceSave0528').click());
@@ -3588,7 +3606,10 @@ function overviews02(){
     apply.textContent=local?'Рассчитать виртуальный план':'Начать синхронизацию…';
     note.textContent=local?'Локально, без записи в Designer.':mode.value==='feeds'?'Физические выходы · только Solo. Проверь привязки.':'Возможна запись в Designer. Физические выходы исключены.';
    }
-   mode.addEventListener('change',explain);feed.addEventListener('change',explain);box.addEventListener('click',explain,{signal:dialogSignal.signal});explain();sync02(mode,feed,apply)
+   mode.addEventListener('change',explain);feed.addEventListener('change',explain);box.addEventListener('click',explain,{signal:dialogSignal.signal});explain();sync02(mode,feed,apply);
+   const actions=document.createElement('div');actions.className='row';
+   button(actions,'Smart Sync',workspaceUI080.openSmartSync);
+   box.querySelector('.hyFlow').after(actions)
   }
  }
  let dialogSignal=new AbortController();
@@ -3637,30 +3658,18 @@ function overviews02(){
  }
  connection.onclick=()=>{const ep=endpoint();if(!ep){sync.click();return}alert(connection.title);checkConnection()};
  setInterval(()=>{if(!document.hidden)checkConnection()},10000);setInterval(paintConnection,1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkConnection()});paintConnection();checkConnection();
- const projectTools=$('.engineering070');
- if(projectTools){
-  const menu=document.createElement('details'),label=document.createElement('summary');
-  menu.className='compactMore050 projectTools080';
-  label.textContent='Инструменты проекта';
-  projectTools.classList.add('utility-list025');
-  menu.append(label,projectTools);tools.prepend(menu);
-  projectTools.addEventListener('click',e=>{if(e.target.closest('button'))menu.open=false});
-  document.addEventListener('pointerdown',e=>{if(menu.open&&!menu.contains(e.target))menu.open=false});
-  menu.addEventListener('keydown',e=>{if(e.key==='Escape'&&menu.open){e.preventDefault();menu.open=false;label.focus()}});
- }
  const polish=document.createElement('style');polish.textContent=`
  body.hybrid #modal.hyIce > .d3pbCloseBar050{justify-content:flex-start}
  body.hybrid #modal.hyIce > #modalTitle{display:flex;align-items:center;min-height:32px;padding:0 0 0 44px}
  body.hybrid #modal.hyIce .d3pbClose050{width:32px;height:32px;display:grid;place-items:center;padding:0;
   color:#b9c9d6;background:#232c35;border:1px solid #43505e;border-radius:8px;font-size:23px;line-height:1}
  body.hybrid #modal.hyIce .d3pbClose050:hover{color:#fff;background:#354352;border-color:#7894a7}
- body.hybrid #modal.hyIce .d3pbClose050:focus-visible,.projectTools080 summary:focus-visible{outline:2px solid #76dbed;outline-offset:2px}
- body.hybrid .projectTools080 > summary{white-space:nowrap;color:#cbd6e2;background:#222b34}
- body.hybrid .projectTools080 > summary::after{content:' ▾';color:#93acbf;padding-left:4px}
- body.hybrid .projectTools080 > .engineering070{align-items:stretch;gap:3px;width:232px;max-width:85vw;
-  max-height:58vh;overflow:auto;padding:6px;border-radius:8px;background:#1f272f;border-color:#414f5d}
- body.hybrid .projectTools080 .engineering070 button{padding:6px 8px;min-height:28px}
- body.hybrid .projectTools080 .engineering070 span{padding:6px 8px;line-height:1.35;color:#aab8c5}
+ body.hybrid #modal.hyIce .d3pbClose050:focus-visible{outline:2px solid #76dbed;outline-offset:2px}
+ #saveState080{display:inline-grid;place-items:center;width:16px;flex-shrink:0;color:#e4b85c}
+ #saveState080::before{content:'';width:7px;height:7px;border-radius:50%;background:currentColor}
+ #saveState080[data-dirty='false']{color:#697a88}
+ .hySteps .calibrationMeta080{display:grid;gap:6px;padding-top:8px;margin-top:8px;border-top:1px solid var(--line);font-size:11px;color:var(--muted)}
+ .calibrationMeta080 button{width:100%;text-align:left}
  `;document.head.append(polish);
  body.classList.add('hybrid');layout02();overviews02();refresh();requestAnimationFrame(resize)
 })();

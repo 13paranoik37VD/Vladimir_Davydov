@@ -17,8 +17,8 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{chromium}=requ
   const q=blank();q.name='Imported';q.objects=[make('model','LED',{vertices:source.mesh.vertices.map(v=>v.world),uvs:source.mesh.vertices.map(v=>v.uv),faces:[[[0,0],[1,1],[2,2]]],mapped:true,hasUV:true,exportRole0517:'led',pxW:1920,pxH:1080})];q.feedLayout=[];q.technicalImport080={schema:1,snapshot,units:'unknown',links:[{uid:'led',id:q.objects[0].id,path:source.path,kind:'led'}],mappings:[],routes:[],issues:[]};q.feedRaster080='';
   const r=loadProject(JSON.stringify(q));setProject(r);return JSON.stringify(snapshot0214(r))
  });
- await p.locator('.projectTools080 > summary').click();
- await p.locator('.engineering070 button').getByText('Данные импорта',{exact:true}).click();
+ await p.locator('header').getByRole('button',{name:'Проекты',exact:true}).click();
+ await p.locator('.homeActions300').getByRole('button',{name:'Данные импорта',exact:true}).click();
  await p.waitForSelector('#nativeSnapshot080');await p.click('#modalCancel');
  const state=await p.evaluate(raw=>{const r=loadProject(raw);setProject(r);return [r.objects.length,r.objects[0].exportRole0517,r.technicalImport080.snapshot.stage[0].uid,r.feedLayout.length,r.media.length,r.projectId300]},saved);
  assert.deepEqual(state.slice(0,5),[1,'led','led',0,0]);assert(state[5]);

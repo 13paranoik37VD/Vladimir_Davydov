@@ -67,8 +67,8 @@ function installRaster080(){
  };
  feedDropPosition=function(d,svg,e){const p=feedPoint(svg,e),vb=svg.viewBox.baseVal,others=sourceTiles().filter(t=>t.key!==d.t.key&&t.out===Number(svg.dataset.output));return snapRect(p[0]-d.offset[0],p[1]-d.offset[1],d.t.w,d.t.h,vb.width,vb.height,others,svg,e.altKey)};
  renderFeed=function(){oldRender.apply(this,arguments);const pack=packFeeds();for(const svg of $$('#feed svg[data-output]')){const out=pack.outs[Number(svg.dataset.output)];if(!out)continue;const [w,h]=out.raster;svg.setAttribute('viewBox','0 0 '+w+' '+h);svg.style.aspectRatio=w+'/'+h;const bg=svg.firstElementChild;if(bg?.tagName.toLowerCase()==='rect'){bg.setAttribute('width',w);bg.setAttribute('height',h)}const label=svg.parentElement.querySelector('.outlabel span');if(label)label.textContent=w+'×'+h+' · '+(100*out.items.reduce((n,t)=>n+t.w*t.h,0)/(w*h)).toFixed(1)+'%'}};
- const bar=$('.engineering070');if(bar){const b=document.createElement('button');b.textContent='Растры выходов';bar.append(b);b.onclick=()=>{
+ workspaceUI080.showOutputRasters=()=>{
   modal('Индивидуальные растры выходов','<p>Server.Out=W×H через точку с запятой. Пустое поле — стандартный растр. Ручные назначения не перемещаются автоматически.</p><textarea id="raster080" rows="5" class="wide">'+safe(rasterText080())+'</textarea>',()=>{const value=$('#raster080').value.trim();try{feedRasters0534(project.server,value);change(()=>project.feedRaster080=value);say('Растры сохранены. Проверь конфликты; для новой раскладки выбери Auto Pack.','good')}catch(e){say(e.message,'warn');return false}},'Сохранить')
- }}
+ }
 }
 try{installRaster080()}catch(e){console.error('Raster 080 initialization',e)}

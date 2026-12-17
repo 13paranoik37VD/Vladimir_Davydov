@@ -35,7 +35,9 @@ function hybridMenus(groups){
  const modes={
   stage:[['Объекты',go('stage')],['Проекция',()=>projection.click()],['Показать всю сцену',()=>$('#fit').click()],['Проверить сцену',go('check')]],
   content:[['Раскладка',go('mapping')],['Шкала времени',go('show')],['Слои',go('layers')],['Библиотека PNG',()=>$('#mediaLibrary').click()]],
-  feed:[['Раскладка выходов',go('feed')],['Архив Feeds',workspaceUI080.showFeedArchive],['Растры выходов',workspaceUI080.showOutputRasters],['План Feeds',()=>{sync.click();const panel=$('#panel0534');if(panel&&$('#modal').open){$('#mode057').value='feeds';panel.open=true;panel.scrollIntoView({block:'start'})}}]],
+  feed:[['Раскладка выходов',go('feed')],['Архив Feeds',workspaceUI080.showFeedArchive],['Растры выходов',workspaceUI080.showOutputRasters],['Перенести Feeds',()=>{sync.click();const panel=$('#panel0534');if(panel&&$('#modal').open){
+  $('#mode057').value='feeds';$('#feedMode058').value='auto';$('#feedMode058').dispatchEvent(new Event('change',{bubbles:true}));panel.open=true;panel.scrollIntoView({block:'start'})
+ }}],['План Feeds',()=>{sync.click();const panel=$('#panel0534');if(panel&&$('#modal').open){$('#mode057').value='feeds';panel.open=true;panel.scrollIntoView({block:'start'})}}]],
   other:[['Базовая калибровка',go('calibration')],['Калибровка льда',()=>ice.click()]]
  };
  let previous;
@@ -74,7 +76,7 @@ function hybridMenus(groups){
    function explain(){
     const local=mode.value==='feeds'&&feed.value==='plan';
     apply.textContent=local?'Рассчитать виртуальный план':'Начать синхронизацию…';
-    note.textContent=local?'Локально, без записи в Designer.':mode.value==='feeds'&&feed.value==='detached'?'Отдельные Feed Scene. Активные Machine и выходы не изменяются.':mode.value==='feeds'?'Физические выходы · только Solo. Проверь привязки.':'Возможна запись в Designer. Физические выходы исключены.';
+    note.textContent=local?'Локально, без записи в Designer.':mode.value==='feeds'&&['auto','detached'].includes(feed.value)?'Отдельные Feed Scene. Активные Machine и выходы не изменяются.':mode.value==='feeds'?'Физические выходы · только Solo. Проверь привязки.':'Возможна запись в Designer. Физические выходы исключены.';
    }
    mode.addEventListener('change',explain);feed.addEventListener('change',explain);box.addEventListener('click',explain,{signal:dialogSignal.signal});explain();sync02(mode,feed,apply);
    const actions=document.createElement('div');actions.className='row';

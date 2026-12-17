@@ -10,6 +10,9 @@ const appVersion=VERSION;
  function isFeedSource062(o){return !!o&&(['led','ring','curve','projector'].includes(o.type)||o.type==='model'&&o.mapped===true&&o.hasUV===true&&o.exportRole0517==='led'||o.type==='mask'&&o.feedRole062==='led')}
  isFeedSource=isFeedSource062;
  feedResult=null;
+ // New projects default to external splitter; preserve explicitly saved settings.
+ const blankBeforeSplitter080=blank;
+ blank=function(){const p=blankBeforeSplitter080.apply(this,arguments);p.server.split=true;return p};
 
 
  // Local folders use the authenticated Mac Bridge, never Designer on Windows.

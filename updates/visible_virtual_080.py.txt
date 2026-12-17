@@ -1,0 +1,116 @@
+# Visible virtual Heads in the current Solo Feed Scene, after the GUI.
+import d3
+def need(test,msg):
+    if not test:raise ValueError(msg)
+check_identity()
+def signature(x):
+    return hashlib.sha256(json.dumps(x,sort_keys=True,ensure_ascii=True).encode('utf-8')).hexdigest()
+def binding(o):
+    return [uid(o),path(o)] if o else []
+def snapshot_rect(r):
+    return [uid(r),binding(r.referenceDisplay),int(r.head),rect(r.screenRect),rect(r.rect),int(r.rotationIndex),binding(r.mask),bool(r.lock_sizes)]
+def snapshot_heads(f):
+    return [[uid(h),d3pb_identity_text(h.name),xy(h.resolution),str(h.matrixOutputs)] for h in f.headConfigs]
+def hardware():
+    current=state.stage
+    need([d3pb_identity_text(state.projectName),d3pb_identity_text(current.path),d3pb_identity_text(current.uid)]==identity,'Stage changed')
+    m=d3NetManager.localMachine
+    all_m=list(resourceManager.allResources(d3.Machine))
+    need(m and len(all_m)==1 and uid(all_m[0])==uid(m),'There is more than one Machine')
+    need(m.isGuiVisible and m.hasDedicatedGui,'Cannot identify the dedicated GUI')
+    f=state.feed
+    need(f and m.feed and uid(f)==uid(m.feed),'Cannot identify the local Feed Scene')
+    need(not any(p.feed_scene and uid(p.feed_scene)==uid(f) for p in resourceManager.allResources(FeedProjection)),'Feed Scene is referenced by a Mapping')
+    adapter=m.findDisplayAdapterList()
+    outputs=list(adapter.allOutputs())
+    vfcs=list(adapter.allVfcs())
+    need(len(outputs)==1 and all(int(v.slot)==-1 for v in vfcs),'External display or VFC detected')
+    return f,[binding(m),binding(f),str(outputs[0].mode),[int(v.slot) for v in vfcs]]
+try:
+    f,devices=hardware()
+    base_heads=snapshot_heads(f)
+    need(bool(base_heads),'The implicit GUI head has no safe stored baseline')
+except (Exception, ValueError, RuntimeError, TypeError, AttributeError, LookupError) as error:
+    return dict(show0310=True,status='VISIBLE_UNAVAILABLE',identity=identity,message=str(error))
+base_rects=[snapshot_rect(r) for r in f.feedRects]
+sources={}
+for a in q['sources']:
+    hits=[o for k,items in groups() if k==a['kind'] for o in items if binding(o)==[a['uid'],a['path']]]
+    need(len(hits)==1 and near(xy(hits[0].resolution),a['full']),'Stage source UID/path/raster mismatch: '+a['id'])
+    sources[a['id']]=hits[0]
+rows=[]
+prefix='D3PB-V-'+signature([identity,q['projectId'],q['servers'],q['sources']])[:16]
+next_head=len(base_heads)
+for i,s in enumerate(q['servers']):
+    for j,size in enumerate(s['heads']):
+        label=prefix+'-%02d-%02d'%(i+1,j+1)
+        matches=[n for n,h in enumerate(base_heads) if h[1]==label]
+        need(len(matches)<=1,'Duplicate named virtual head')
+        n=matches[0] if matches else next_head
+        need(n>=1 and n<=31,'Not enough free virtual slots after the GUI')
+        if not matches:next_head+=1
+        tiles=[t for t in s['tiles'] if t['head']==j]
+        rows.append(dict(server=s['name'],output=j+1,head=n,label=label,size=size,existing=bool(matches),tiles=tiles))
+def verify_row(row):
+    head=row['head']
+    h=f.headConfigs[head]
+    need(d3pb_identity_text(h.name)==row['label'] and near(xy(h.resolution),row['size']) and not str(h.matrixOutputs),'Virtual head does not match')
+    remaining=[r for r in f.feedRects if int(r.head)==head]
+    for t in row['tiles']:
+        matching=[r for r in remaining if binding(r.referenceDisplay)==binding(sources[t['id']]) and near(rect(r.screenRect),t['src']) and near(rect(r.rect),t['dst']) and int(r.rotationIndex)==t['rotation'] and bool(r.lock_sizes)==t['locked'] and not r.mask]
+        need(len(matching)==1,'Virtual FeedRect does not match')
+        remaining.remove(matching[0])
+    need(not remaining,'Unexpected FeedRect on virtual head')
+for row in rows:
+    if row['existing']:verify_row(row)
+stamp=signature([identity,devices,base_heads,base_rects,rows])
+result=dict(show0310=True,status='VISIBLE_PREVIEW',identity=identity,feed=path(f),stamp=stamp,
+            heads=[dict(head=r['head'],label=r['label'],server=r['server'],output=r['output'],size=r['size'],exists=r['existing'],rects=len(r['tiles'])) for r in rows])
+if not q['stamp']:return result
+need(q['stamp']==stamp,'Designer or layout changed since preview')
+need(hardware()[1]==devices,'Display inventory changed')
+if all(r['existing'] for r in rows):
+    result.update(status='VISIBLE_EXISTING',created=[])
+    return result
+added_heads=[]
+added_rects=[]
+def baseline_preserved():
+    need(hardware()[1]==devices,'Display inventory changed')
+    need(snapshot_heads(f)[:len(base_heads)]==base_heads,'Previous head changed')
+    need([snapshot_rect(r) for r in f.feedRects if int(r.head)<len(base_heads)]==base_rects,'Previous FeedRect changed')
+try:
+    markDirty(f)
+    for row in rows:
+        if row['existing']:continue
+        baseline_preserved()
+        n=row['head']
+        need(n==len(list(f.headConfigs)) and n>=1,'Head append conflict')
+        h=f.ensureHeadConfig(n,Int2(*row['size']))
+        added_heads.append(n)
+        markDirty(h);h.name=row['label']
+        for t in row['tiles']:
+            r=add_rect(f)
+            added_rects.append(r)
+            markDirty(r);r.referenceDisplay=sources[t['id']];r.head=n
+            r.lock_sizes=t['locked'];r.rotationIndex=t['rotation']
+            r.rect=Rect(*t['dst']);r.screenRect=Rect(*t['src'])
+        verify_row(row)
+    baseline_preserved()
+    if added_heads:save(f)
+    for row in rows:verify_row(row)
+    baseline_preserved()
+except (Exception, ValueError, RuntimeError, TypeError, AttributeError, LookupError, ArithmeticError, IOError) as error:
+    try:
+        need(hardware()[1]==devices,'Display inventory changed before rollback')
+        for r in reversed(added_rects):f.remove(r)
+        for n in reversed(added_heads):
+            need(n==len(list(f.headConfigs))-1 and n>=1,'Head is no longer the last append')
+            f.removeHeadConfig(n)
+        need(snapshot_heads(f)==base_heads and [snapshot_rect(r) for r in f.feedRects]==base_rects,'Rollback differs')
+        save(f)
+        result.update(status='ROLLED_BACK',message=str(error))
+    except (Exception, ValueError, RuntimeError, TypeError, AttributeError, LookupError, ArithmeticError, IOError) as cleanup:
+        result.update(status='ROLLBACK_INCOMPLETE',message=str(error),rollback=str(cleanup))
+    return result
+result.update(status='VISIBLE_CREATED' if added_heads else 'VISIBLE_EXISTING',created=added_heads)
+return result

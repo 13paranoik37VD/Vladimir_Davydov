@@ -18,6 +18,7 @@ const assert=require('node:assert/strict');
     const q=r.postDataJSON();requests.push(q);
     if(q.op==='probe')return route.fulfill({json:{value:{show037:true,status:'OK',identity,stage}}});
     if(q.op==='inventory058')return route.fulfill({json:{value:{show0310:true,status:'OK',identity,machines:[{uid:'solo',role:'Solo',name:'Fixture',feed:{uid:'active',heads:[],rects:[]}}]}}});
+    if(q.op==='visibleVirtual080')return route.fulfill({json:{value:{show0310:true,status:'VISIBLE_UNAVAILABLE',identity,message:'Fixture: no direct display inventory'}}});
     if(q.op==='virtualFeed080'){
      assert(!q.stamp);
      return route.fulfill({json:{value:{show0310:true,status:'PREVIEW',identity,stamp:'a'.repeat(64),jobs:q.servers.map((x,i)=>({name:x.name,heads:x.heads,rects:x.tiles.length,uid:verified?'feed-'+i:'',path:'objects/feedscene/fixture_'+i+'.apx'}))}}});

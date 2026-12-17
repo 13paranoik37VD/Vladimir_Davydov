@@ -3245,10 +3245,9 @@ calibratedPlaneMedia=function(o){
  }
  const go=t=>()=>switchTab(t);
  const tabs=[button(top,'Сцена',go('stage')),button(top,'Контент',go('mapping')),button(top,'Выходы',go('feed')),button(top,'Калибровка',()=>ice.click())];
- const classic=button(tools,'Классика',()=>{body.classList.toggle('hybrid');classic.textContent=body.classList.contains('hybrid')?'Классика':'Гибрид';refresh();requestAnimationFrame(resize)});
- button(tools,'Инструкция',()=>modal('D3 Project Builder · инструкция',HYBRID_GUIDE,null,'Закрыть'));
+ body.classList.add('hybrid');
  const modes={
-  stage:[['Объекты',go('stage')],['Проекция',()=>projection.click()],['Вписать',()=>$('#fit').click()],['Проверить сцену',go('check')]],
+  stage:[['Объекты',go('stage')],['Проекция',()=>projection.click()],['Показать всю сцену',()=>$('#fit').click()],['Проверить сцену',go('check')]],
   content:[['Раскладка',go('mapping')],['Шкала времени',go('show')],['Слои',go('layers')],['Библиотека PNG',()=>$('#mediaLibrary').click()]],
   feed:[['Раскладка выходов',go('feed')],['План Feeds',()=>{sync.click();const panel=$('#panel0534');if(panel&&$('#modal').open){$('#mode057').value='feeds';panel.open=true;panel.scrollIntoView({block:'start'})}}]],
   other:[['Базовая калибровка',go('calibration')],['Калибровка льда',()=>ice.click()]]
@@ -3287,7 +3286,7 @@ function layout02(){
   else{tools.append(sync);bar.after(sub,actions)}
   requestAnimationFrame(resize)
  };
- const old=classic.onclick;classic.onclick=()=>{old();dock()};dock();
+ dock();
  // Keep the command strip intact and show the secondary tools on a single row.
  const names={'SCENE OBJECTS':'Объекты','OBJECT INSPECTOR':'Свойства','PROJECTION OBJECTS':'Объекты проекции','PROJECTION INSPECTOR':'Параметры проекции','Scene objects':'Объекты','Object inspector':'Свойства','Scene Objects':'Объекты','Object Inspector':'Свойства','Projection targets':'Цели проекции','Projector optics':'Оптика','Local bridge':'Локально','Offline':'Автономно'};
  const relabel=el=>{for(const t of el.childNodes)if(t.nodeType===3&&Object.hasOwn(names,t.data.trim()))t.data=names[t.data.trim()]+' '};
@@ -3486,7 +3485,7 @@ function overviews02(){
   const open=()=>{switchTab(t);deck(t)};
   tabs[i].onclick=open;modes[i===1?'content':'feed'].unshift(['Обзор',open])
  }
- const old=classic.onclick;classic.onclick=()=>{close();old()}
+
 }
 
  function adapt(){
@@ -3524,8 +3523,29 @@ function overviews02(){
  }
  const home=$('.home300');home.querySelector('.note').textContent='D3 PROJECT BUILDER   ·   0.8.0';
  home.querySelector('.muted').textContent='Открой сохранённый проект или создай новую сцену';
- button(home.querySelector('.homeActions300'),'Инструкция',()=>{home.close();modal('D3 Project Builder · инструкция',HYBRID_GUIDE,null,'Закрыть')});
+
  sync.textContent='Синхронизация';sync.id=sync.id||'hySyncButton';
+ const connection=document.createElement('button');connection.type='button';connection.id='designerConnection080';connection.setAttribute('aria-live','polite');sync.after(connection);
+ const endpoint=()=>{try{const e=JSON.parse(localStorage.getItem('d3pb-endpoint')||'{}');return typeof e.host==='string'&&e.host.trim()&&Number.isInteger(e.port)&&e.port>0&&e.port<=65535?e:null}catch{return null}};
+ const key=e=>e?e.host+':'+e.port:'';
+ let checking=false,last=null;
+ function paintConnection(){
+  const ep=endpoint(),same=last&&last.key===key(ep),fresh=same&&Date.now()-last.at<30000;
+  const state=!ep?'unset':!localDesktop?'offline':checking&&!fresh?'checking':fresh&&last.ok?'online':fresh?'offline':'unknown';
+  const labels={unset:'d3: не настроен',offline:'d3: нет связи',checking:'d3: проверка…',online:'d3: подключён',unknown:'d3: не проверен'};
+  connection.textContent=labels[state];connection.style.color=state==='online'?'#65d68a':state==='offline'?'#ff8080':'var(--muted)';
+  connection.title=(ep?key(ep):'Адрес не задан')+(same?' · '+new Date(last.at).toLocaleTimeString():'')+' · '+labels[state];
+ }
+ async function checkConnection(){
+  if(checking)return;
+  const ep=endpoint();if(!ep||!localDesktop){last=null;paintConnection();return}
+  checking=true;paintConnection();
+  try{const r=await iceSend0528(ep,{op:'probe'});if(key(endpoint())===key(ep))last={key:key(ep),at:Date.now(),ok:r.status==='OK'&&Array.isArray(r.identity)&&r.identity.length===3&&r.identity.every(Boolean)&&Array.isArray(r.stage)}}
+  catch{if(key(endpoint())===key(ep))last={key:key(ep),at:Date.now(),ok:false}}
+  finally{checking=false;paintConnection()}
+ }
+ connection.onclick=()=>{const ep=endpoint();if(!ep){sync.click();return}alert(connection.title);checkConnection()};
+ setInterval(()=>{if(!document.hidden)checkConnection()},10000);setInterval(paintConnection,1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkConnection()});paintConnection();checkConnection();
  body.classList.add('hybrid');layout02();overviews02();refresh();requestAnimationFrame(resize)
 })();
 

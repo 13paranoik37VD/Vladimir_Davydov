@@ -326,11 +326,88 @@ def unicode_identity_script(script):
     script=script.replace('str(s.path),str(s.uid)','d3pb_identity_text(s.path),d3pb_identity_text(s.uid)')
     return REMOTE_IDENTITY_TEXT+script
 
+VIRTUAL_FEEDS_LOCK=threading.Lock()
+VIRTUAL_FEEDS_080="# Isolated Feed Scenes. This script never binds a Machine or changes state.feed.\nimport d3\nimport re\ndef need(test,msg):\n    if not test:raise ValueError(msg)\ncheck_identity()\ndef signature(x):\n    return hashlib.sha256(json.dumps(x,sort_keys=True,ensure_ascii=True).encode('utf-8')).hexdigest()\ndef binding(o):\n    return [uid(o),path(o)] if o else []\ndef snap(f):\n    if f is None:return []\n    return [binding(f),[xy(c.resolution) for c in f.headConfigs],[[uid(r),binding(r.referenceDisplay),int(r.head),rect(r.screenRect),rect(r.rect),int(r.rotationIndex),binding(r.mask),bool(r.lock_sizes)] for r in f.feedRects]]\ndef protected():\n    return [snap(state.feed),sorted([[uid(m),snap(m.feed) if m.feed else []] for m in resourceManager.allResources(d3.Machine)]),sorted([[uid(m),binding(m.feed_scene)] for m in resourceManager.allResources(FeedProjection)])]\nbefore=protected()\nrefs={}\nfor a in q['sources']:\n    matches=[o for k,items in groups() if k==a['kind'] for o in items if binding(o)==[a['uid'],a['path']]]\n    need(len(matches)==1,'Stage source UID/path mismatch: '+a['id'])\n    o=matches[0]\n    need(near(xy(o.resolution),a['full']),'Resolution mismatch: '+a['id'])\n    refs[a['id']]=o\ndef detached(f):\n    need(not state.feed or uid(f)!=uid(state.feed),'Active feed')\n    need(not any(m.feed and uid(m.feed)==uid(f) for m in resourceManager.allResources(d3.Machine)),'Assigned Machine')\n    need(not any(m.feed_scene and uid(m.feed_scene)==uid(f) for m in resourceManager.allResources(FeedProjection)),'Mapping feed')\ndef verify(f,server):\n    detached(f)\n    cfg=list(f.headConfigs)\n    sizes=server['heads']\n    need(len(cfg)==len(sizes) and all(near(xy(c.resolution),size) for c,size in zip(cfg,sizes)),'Virtual head readback mismatch '+path(f))\n    remaining=list(f.feedRects)\n    for t in server['tiles']:\n        a=[r for r in remaining if binding(r.referenceDisplay)==binding(refs[t['id']]) and int(r.head)==t['head'] and near(rect(r.screenRect),t['src']) and near(rect(r.rect),t['dst']) and int(r.rotationIndex)==t['rotation'] and not r.mask and bool(r.lock_sizes)==t['locked']]\n        need(len(a)==1,'FeedRect mismatch: '+t['id'])\n        remaining.remove(a[0])\n    need(not remaining,'Unexpected FeedRects')\njobs=[]\nfeeds=list(resourceManager.allResources(FeedScene))\ncatalog={path(f):f for f in feeds}\nneed(len(catalog)==len(feeds),'Duplicate Feed Scene path')\nfor i,server in enumerate(q['servers']):\n    ids=set(t['id'] for t in server['tiles'])\n    sources=[a for a in q['sources'] if a['id'] in ids]\n    prefix=signature([identity,q['projectId'],i,server,sources])[:24]\n    label=re.sub('[^a-z0-9]+','_',server['name'].lower()).strip('_')[:32]\n    fp='objects/feedscene/d3pb_v_'+prefix+'_%02d'% (i+1)+('_'+label if label else '')+'.apx'\n    f=catalog.get(fp)\n    if f:verify(f,server)\n    else:need(not resourceManager.exists(fp),'Existing resource unavailable '+fp)\n    jobs.append(dict(path=fp,uid=uid(f) if f else '',name=server['name'],heads=server['heads'],rects=len(server['tiles'])))\nstamp=signature([identity,before,q['projectId'],q['sources'],q['servers'],jobs])\nresult=dict(show0310=True,status='PREVIEW',identity=identity,stamp=stamp,jobs=jobs,protectedHash=signature(before))\nif not q['stamp']:return result\nneed(stamp==q['stamp'],'Designer or plan changed since preview')\nneed(hasattr(FeedScene,'moveToTrash'),'Designer lacks FeedScene rollback')\ncreated=[]\nbatch=[]\ntry:\n    for i,job in enumerate(jobs):\n        if job['uid']:continue\n        fp=job['path'];server=q['servers'][i]\n        st_now=state.stage\n        current=[d3pb_identity_text(state.projectName),d3pb_identity_text(st_now.path),d3pb_identity_text(st_now.uid)]\n        need(current==identity,'Stage changed')\n        need(not resourceManager.exists(fp) and protected()==before,'Protected configuration changed')\n        f=resourceManager.loadOrCreate(fp,FeedScene)\n        batch.append((f,fp,uid(f)))\n        detached(f)\n        need(path(f)==fp and not list(f.feedRects) and not list(f.headConfigs),'Unexpected new resource '+fp)\n        markDirty(f)\n        for head,size in enumerate(server['heads']):\n            f.ensureHeadConfig(head,Int2(*size))\n        for t in server['tiles']:\n            r=add_rect(f)\n            markDirty(r);r.referenceDisplay=refs[t['id']];r.head=t['head']\n            r.lock_sizes=t['locked'];r.rotationIndex=t['rotation']\n            r.rect=Rect(*t['dst']);r.screenRect=Rect(*t['src'])\n        verify(f,server)\n        need(protected()==before,'Protected configuration changed')\n        save(f)\n        verify(f,server)\n        created.append(binding(f))\n    need(protected()==before,'Protected configuration changed after save')\nexcept (Exception, ValueError, RuntimeError, TypeError, AttributeError, LookupError, ArithmeticError, IOError, NameError) as error:\n    failures=[]\n    for f,fp,expected_uid in reversed(batch):\n        try:\n            st_now=state.stage\n            current=[d3pb_identity_text(state.projectName),d3pb_identity_text(st_now.path),d3pb_identity_text(st_now.uid)]\n            need(current==identity and protected()==before,'Protected configuration changed during rollback')\n            need(path(f)==fp and uid(f)==expected_uid,'Resource identity changed during rollback')\n            detached(f)\n            f.moveToTrash()\n            need(not resourceManager.exists(fp),'Resource still exists after rollback')\n        except (Exception, ValueError, RuntimeError, TypeError, AttributeError, LookupError, ArithmeticError, IOError, NameError) as cleanup:\n            failures.append([fp,str(cleanup)])\n    result.update(status='ROLLBACK_INCOMPLETE' if failures else 'ROLLED_BACK',message=str(error),rollback=failures)\n    return result\nresult.update(status='CREATED' if created else 'EXISTING',created=created)\nreturn result\n"
+
+def validate_virtual_feeds080(d):
+    def pair(values,limit=32768):
+        if not isinstance(values,list) or len(values)!=2:
+            raise ValueError('Two raster dimensions required')
+        return [whole(value,1,limit) for value in values]
+    def whole(value,minimum,maximum):
+        if type(value) is not int or not minimum<=value<=maximum:
+            raise ValueError('Integer outside virtual layout limits')
+        return value
+    def box(values,raster):
+        if not isinstance(values,list) or len(values)!=4:
+            raise ValueError('Four rectangle coordinates required')
+        rect=[whole(v,1 if i>=2 else 0,max(raster)) for i,v in enumerate(values)]
+        if any(rect[i]+rect[i+2]>raster[i] for i in range(2)):
+            raise ValueError('FeedRect outside raster')
+        return rect
+    identity=d.get('identity')
+    if not isinstance(identity,list) or len(identity)!=3:
+        raise ValueError('Refresh Designer Stage')
+    stamp=d.get('stamp','')
+    if not isinstance(stamp,str) or stamp and not re.fullmatch('[a-f0-9]{64}',stamp):
+        raise ValueError('Invalid preview stamp')
+    sources={}
+    source_list=d.get('sources')
+    if not isinstance(source_list,list) or not 1<=len(source_list)<=256:
+        raise ValueError('Virtual source count must be between 1 and 256')
+    bindings=set()
+    for a in source_list:
+        id=workspace_id(a['id']);uid=valid_text(a['uid'],120);path=valid_text(a['path'],512)
+        if id in sources or uid in bindings or a['kind'] not in ('led','surface','projector'):
+            raise ValueError('Duplicate or invalid Stage binding')
+        bindings.add(uid)
+        sources[id]=dict(id=id,uid=uid,path=path,kind=a['kind'],full=pair(a['full'],1000000))
+    servers=[]
+    total=0
+    server_list=d.get('servers')
+    if not isinstance(server_list,list) or not 1<=len(server_list)<=16:
+        raise ValueError('Virtual server count must be between 1 and 16')
+    for s in server_list:
+        if not isinstance(s['heads'],list) or not 1<=len(s['heads'])<=16 or not isinstance(s['tiles'],list):
+            raise ValueError('Invalid virtual heads')
+        heads=[pair(h) for h in s['heads']]
+        total+=len(s['tiles'])
+        if total>256:
+            raise ValueError('Too many virtual FeedRects')
+        tiles=[];occupied={}
+        for t in s['tiles']:
+            id=workspace_id(t['id'])
+            if id not in sources or type(t['locked']) is not bool:
+                raise ValueError('Invalid virtual FeedRect source or lock')
+            head=whole(t['head'],0,len(heads)-1);dst=box(t['dst'],heads[head])
+            prior=occupied.setdefault(head,[])
+            if any(all(a[i]<dst[i]+dst[i+2] and dst[i]<a[i]+a[i+2] for i in range(2)) for a in prior):
+                raise ValueError('Overlapping FeedRects')
+            prior.append(dst)
+            tiles.append(dict(id=id,head=head,src=box(t['src'],sources[id]['full']),dst=dst,
+                              rotation=whole(t['rotation'],0,3),locked=t['locked']))
+        servers.append(dict(name=valid_text(s['name'],100),heads=heads,tiles=tiles))
+    if not total:
+        raise ValueError('Virtual plan has no assigned FeedRects')
+    return dict(identity=[valid_text(x) for x in identity],op='virtualFeed080',projectId=workspace_id(d.get('projectId')),
+                stamp=stamp,sources=sorted(sources.values(),key=lambda a:a['id']),servers=servers)
+
+def run_virtual_feeds080(d,target,solo,execute):
+    q=validate_virtual_feeds080(d)
+    base=target(d)
+    prefix=REMOTE.split('def mapping_path',1)[0]
+    helpers='def add_rect'+REMOTE.split('def add_rect',1)[1].split('def texture(',1)[0]
+    script=(prefix+helpers+VIRTUAL_FEEDS_080).replace('__PAYLOAD__',repr(json.dumps(q,ensure_ascii=True,allow_nan=False)),1)
+    with VIRTUAL_FEEDS_LOCK:
+        solo(base)
+        return execute(base,script)
+
 def show0310(d,target,solo,execute):
     bridge_execute=execute
     def execute(base,script):
         return bridge_execute(base,unicode_identity_script(script))
     op=d.get('op')
+    if op=='virtualFeed080':return run_virtual_feeds080(d,target,solo,execute)
     if op in ('workspaceInfo','workspaceOpen','projectList','projectSave','projectRead','projectDelete','reportSave','artifactSave'): return workspace_op(d)
     if op in ('updateCheck','updateInstall'): return local_show_update(d)
     if op=='version': return {'show0310':True,'status':'OK','bridgeVersion':SHOW_VERSION}

@@ -78,7 +78,7 @@ function sync02(mode,feed,apply){
  function identity(e){
   if(!pending)return;
   mode.hyReviewed=e.detail;checked=JSON.stringify(data());
-  summary.textContent='Проверено подключение · '+e.detail.identity.join(' / ')+'\n'+mode.selectedOptions[0].textContent+'\n'+(mode.value==='feeds'?'Проверь физические привязки.':'Физические выходы исключены.')+' Финальная проверка и подтверждение выполняются перед записью.';
+  summary.textContent='Проверено подключение · '+e.detail.identity.join(' / ')+'\n'+mode.selectedOptions[0].textContent+'\n'+(mode.value==='feeds'&&feed.value==='machines'?'Проверь физические привязки.':'Физические выходы исключены.')+' Финальная проверка и подтверждение выполняются перед записью.';
   step(1)
  }
  async function review(){

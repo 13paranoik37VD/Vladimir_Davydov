@@ -1,0 +1,102 @@
+# Isolated Feed Scenes. This script never binds a Machine or changes state.feed.
+import d3
+import re
+def need(test,msg):
+    if not test:raise ValueError(msg)
+check_identity()
+def signature(x):
+    return hashlib.sha256(json.dumps(x,sort_keys=True,ensure_ascii=True).encode('utf-8')).hexdigest()
+def binding(o):
+    return [uid(o),path(o)] if o else []
+def snap(f):
+    if f is None:return []
+    return [binding(f),[xy(c.resolution) for c in f.headConfigs],[[uid(r),binding(r.referenceDisplay),int(r.head),rect(r.screenRect),rect(r.rect),int(r.rotationIndex),binding(r.mask),bool(r.lock_sizes)] for r in f.feedRects]]
+def protected():
+    return [snap(state.feed),sorted([[uid(m),snap(m.feed) if m.feed else []] for m in resourceManager.allResources(d3.Machine)]),sorted([[uid(m),binding(m.feed_scene)] for m in resourceManager.allResources(FeedProjection)])]
+before=protected()
+refs={}
+for a in q['sources']:
+    matches=[o for k,items in groups() if k==a['kind'] for o in items if binding(o)==[a['uid'],a['path']]]
+    need(len(matches)==1,'Stage source UID/path mismatch: '+a['id'])
+    o=matches[0]
+    need(near(xy(o.resolution),a['full']),'Resolution mismatch: '+a['id'])
+    refs[a['id']]=o
+def detached(f):
+    need(not state.feed or uid(f)!=uid(state.feed),'Active feed')
+    need(not any(m.feed and uid(m.feed)==uid(f) for m in resourceManager.allResources(d3.Machine)),'Assigned Machine')
+    need(not any(m.feed_scene and uid(m.feed_scene)==uid(f) for m in resourceManager.allResources(FeedProjection)),'Mapping feed')
+def verify(f,server):
+    detached(f)
+    cfg=list(f.headConfigs)
+    sizes=server['heads']
+    need(len(cfg)==len(sizes) and all(near(xy(c.resolution),size) for c,size in zip(cfg,sizes)),'Virtual head readback mismatch '+path(f))
+    remaining=list(f.feedRects)
+    for t in server['tiles']:
+        a=[r for r in remaining if binding(r.referenceDisplay)==binding(refs[t['id']]) and int(r.head)==t['head'] and near(rect(r.screenRect),t['src']) and near(rect(r.rect),t['dst']) and int(r.rotationIndex)==t['rotation'] and not r.mask and bool(r.lock_sizes)==t['locked']]
+        need(len(a)==1,'FeedRect mismatch: '+t['id'])
+        remaining.remove(a[0])
+    need(not remaining,'Unexpected FeedRects')
+jobs=[]
+feeds=list(resourceManager.allResources(FeedScene))
+catalog={path(f):f for f in feeds}
+need(len(catalog)==len(feeds),'Duplicate Feed Scene path')
+for i,server in enumerate(q['servers']):
+    ids=set(t['id'] for t in server['tiles'])
+    sources=[a for a in q['sources'] if a['id'] in ids]
+    prefix=signature([identity,q['projectId'],i,server,sources])[:24]
+    label=re.sub('[^a-z0-9]+','_',server['name'].lower()).strip('_')[:32]
+    fp='objects/feedscene/d3pb_v_'+prefix+'_%02d'% (i+1)+('_'+label if label else '')+'.apx'
+    f=catalog.get(fp)
+    if f:verify(f,server)
+    else:need(not resourceManager.exists(fp),'Existing resource unavailable '+fp)
+    jobs.append(dict(path=fp,uid=uid(f) if f else '',name=server['name'],heads=server['heads'],rects=len(server['tiles'])))
+stamp=signature([identity,before,q['projectId'],q['sources'],q['servers'],jobs])
+result=dict(show0310=True,status='PREVIEW',identity=identity,stamp=stamp,jobs=jobs,protectedHash=signature(before))
+if not q['stamp']:return result
+need(stamp==q['stamp'],'Designer or plan changed since preview')
+need(hasattr(FeedScene,'moveToTrash'),'Designer lacks FeedScene rollback')
+created=[]
+batch=[]
+try:
+    for i,job in enumerate(jobs):
+        if job['uid']:continue
+        fp=job['path'];server=q['servers'][i]
+        st_now=state.stage
+        current=[d3pb_identity_text(state.projectName),d3pb_identity_text(st_now.path),d3pb_identity_text(st_now.uid)]
+        need(current==identity,'Stage changed')
+        need(not resourceManager.exists(fp) and protected()==before,'Protected configuration changed')
+        f=resourceManager.loadOrCreate(fp,FeedScene)
+        batch.append((f,fp,uid(f)))
+        detached(f)
+        need(path(f)==fp and not list(f.feedRects) and not list(f.headConfigs),'Unexpected new resource '+fp)
+        markDirty(f)
+        for head,size in enumerate(server['heads']):
+            f.ensureHeadConfig(head,Int2(*size))
+        for t in server['tiles']:
+            r=add_rect(f)
+            markDirty(r);r.referenceDisplay=refs[t['id']];r.head=t['head']
+            r.lock_sizes=t['locked'];r.rotationIndex=t['rotation']
+            r.rect=Rect(*t['dst']);r.screenRect=Rect(*t['src'])
+        verify(f,server)
+        need(protected()==before,'Protected configuration changed')
+        save(f)
+        verify(f,server)
+        created.append(binding(f))
+    need(protected()==before,'Protected configuration changed after save')
+except (Exception, ValueError, RuntimeError, TypeError, AttributeError, LookupError, ArithmeticError, IOError, NameError) as error:
+    failures=[]
+    for f,fp,expected_uid in reversed(batch):
+        try:
+            st_now=state.stage
+            current=[d3pb_identity_text(state.projectName),d3pb_identity_text(st_now.path),d3pb_identity_text(st_now.uid)]
+            need(current==identity and protected()==before,'Protected configuration changed during rollback')
+            need(path(f)==fp and uid(f)==expected_uid,'Resource identity changed during rollback')
+            detached(f)
+            f.moveToTrash()
+            need(not resourceManager.exists(fp),'Resource still exists after rollback')
+        except (Exception, ValueError, RuntimeError, TypeError, AttributeError, LookupError, ArithmeticError, IOError, NameError) as cleanup:
+            failures.append([fp,str(cleanup)])
+    result.update(status='ROLLBACK_INCOMPLETE' if failures else 'ROLLED_BACK',message=str(error),rollback=failures)
+    return result
+result.update(status='CREATED' if created else 'EXISTING',created=created)
+return result

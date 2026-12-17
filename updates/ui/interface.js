@@ -74,7 +74,7 @@ function hybridMenus(groups){
    function explain(){
     const local=mode.value==='feeds'&&feed.value==='plan';
     apply.textContent=local?'Рассчитать виртуальный план':'Начать синхронизацию…';
-    note.textContent=local?'Локально, без записи в Designer.':mode.value==='feeds'?'Физические выходы · только Solo. Проверь привязки.':'Возможна запись в Designer. Физические выходы исключены.';
+    note.textContent=local?'Локально, без записи в Designer.':mode.value==='feeds'&&feed.value==='detached'?'Отдельные Feed Scene. Активные Machine и выходы не изменяются.':mode.value==='feeds'?'Физические выходы · только Solo. Проверь привязки.':'Возможна запись в Designer. Физические выходы исключены.';
    }
    mode.addEventListener('change',explain);feed.addEventListener('change',explain);box.addEventListener('click',explain,{signal:dialogSignal.signal});explain();sync02(mode,feed,apply);
    const actions=document.createElement('div');actions.className='row';

@@ -4106,7 +4106,7 @@ function overviews02(){
   const root=document.getElementById(id);
   if(root)new MutationObserver(()=>localize(root)).observe(root,{childList:true})
  }
- const home=$('.home300');home.querySelector('.note').textContent='D3 PROJECT BUILDER   ·   0.8.0';
+ const home=$('.home300');home.querySelector('.note').textContent='D3 PROJECT BUILDER · '+VERSION;
  home.querySelector('.muted').textContent='Открой сохранённый проект или создай новую сцену';
 
  sync.textContent='Синхронизация';sync.id=sync.id||'hySyncButton';

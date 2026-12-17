@@ -14,7 +14,7 @@ const assert=require('node:assert/strict'),fs=require('fs'),pw=require('playwrig
   if(!req.url().startsWith(url))return r.abort();
   if(req.method()==='POST'&&req.url().endsWith('/show/0310')){
    const op=req.postDataJSON().op;ops.push(op);
-   if(['probe','version','smartConnect'].includes(op))return r.fulfill({json:{show0310:true,status:'OK',bridgeVersion:'0.8.0',ready:true,root:'test',stage:[],identity:['Demo',op==='probe'&&++probes>1?'Changed':'DemoStage','uid']}});
+   if(['probe','version','smartConnect'].includes(op))return r.fulfill({json:{show0310:true,status:'OK',bridgeVersion:process.env.D3PB_TEST_VERSION||'0.8.0',ready:true,root:'test',stage:[],identity:['Demo',op==='probe'&&++probes>1?'Changed':'DemoStage','uid']}});
    if(!['projectList','projectRead','projectSave','projectDelete','reportSave'].includes(op))return r.abort()
   }else if(req.method()==='POST'&&!req.url().endsWith('/recovery'))return r.abort();
   return r.continue()
@@ -124,6 +124,6 @@ const assert=require('node:assert/strict'),fs=require('fs'),pw=require('playwrig
  await p.click('#all312');await p.waitForFunction(()=>document.querySelector('.hySummary').textContent.includes('изменился'));
  assert.equal(probes,2);assert(!ops.includes('verifyRoot'));await p.click('#modalCancel');
  const ids=await p.evaluate(()=>{const a=project.objects.map(o=>o.id);setProject(loadProject(JSON.stringify(snapshot0214(project))));return [a,project.objects.map(o=>o.id)]});
- assert(ids[0].length);assert.deepEqual(...ids);assert.deepEqual(errors,[]);console.log('0.8.0 OK',ids[0].length)
+ assert(ids[0].length);assert.deepEqual(...ids);assert.deepEqual(errors,[]);console.log('Editor UI OK',ids[0].length)
  }catch(e){console.log(await p.evaluate(()=>document.body.innerText.slice(-600)));throw e}finally{await b.close()}
 })()

@@ -51,8 +51,8 @@ def transition(tmp):
     editor=tmp/'Library/Application Support/D3 Project Builder/D3_Project_Builder.html'
     editor.parent.mkdir(parents=True)
     shutil.copyfile(res/editor.name,editor)
-    py=Path('updates/show0310.py').read_bytes()
-    js=Path('updates/show0310.js').read_bytes()
+    py=subprocess.check_output(['git','show','v0.8.0:updates/show0310.py'])
+    js=subprocess.check_output(['git','show','v0.8.0:updates/show0310.js'])
     manifest=json.dumps(dict(version='0.8.0',ref='a'*40,jsSha256=hashlib.sha256(js).hexdigest(),
                              pythonSha256=hashlib.sha256(py).hexdigest())).encode()
     def offline(argv,**kwargs):

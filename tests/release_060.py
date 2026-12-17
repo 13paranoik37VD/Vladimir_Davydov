@@ -29,7 +29,7 @@ with tempfile.TemporaryDirectory() as tmp:
     with subprocess.Popen(['python3','-u','bridge.py','--seed',editor.name,'--port','18767','--no-browser'],cwd=res,env=env,stdout=subprocess.PIPE) as proc:
         try:
             assert b'18767' in proc.stdout.readline()
-            subprocess.run(['node','tests/ui_060.js'],check=True)
+            subprocess.run(['node',os.environ.get('D3PB_UI_TEST','tests/ui_060.js')],check=True)
             assert list((home/'Documents/D3 Project Builder/Projects').rglob('*.d3pb'))
         finally:proc.terminate()
     subprocess.run(['codesign','--verify','--strict','--deep',app],check=True)

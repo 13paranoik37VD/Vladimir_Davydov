@@ -645,9 +645,13 @@ def workspace_op(d):
                 if current:folder=safe_dir(current,'Reports')
             subprocess.run(['/usr/bin/open',str(folder)],check=True)
             return dict(result,path=str(folder))
-        if op=='projectList':return dict(result,projects=workspace_entries(projects))
+        if op in ('projectList','projectSave','projectDelete'):
+            trash=safe_dir(root,'Deleted Projects')
+            deleted={path.name.split('@',1)[0] for path in trash.glob('*@*.d3pb') if path.is_file() and not path.is_symlink()}
+        if op=='projectList':return dict(result,projects=workspace_entries(projects),deletedIds=sorted(deleted))
         if op=='projectSave':
             p=workspace_project(d.get('project'));pid=workspace_id(p['projectId300']);title=named_title(p['name'])
+            if pid in deleted:raise ValueError('Project archived in Deleted Projects; open it as a new copy')
             prior=[r for r in workspace_entries(projects) if r['id']==pid]
             if len(prior)>1:raise ValueError('Multiple files for this project; resolve in Finder')
             if prior and d.get('ifAbsent') is True:return dict(result,status='EXISTING',path=str(projects/prior[0]['filename']))
@@ -692,8 +696,7 @@ def workspace_op(d):
             if p.is_symlink() or p.stat().st_size>PROJECT_MAX:raise ValueError('Unsafe project file')
             value=workspace_project(json.loads(p.read_bytes()))
             if value['projectId300']!=pid:raise ValueError('Project ID differs')
-            trash=safe_dir(root,'Deleted Projects')
-            backup=unique_name(trash,p.stem+'_Deleted_'+stamp056(),'.d3pb')
+            backup=unique_name(trash,pid+'@'+stamp056(),'.d3pb')
             os.replace(p,backup)
             return dict(result,path=str(backup))
         if op=='projectRead':

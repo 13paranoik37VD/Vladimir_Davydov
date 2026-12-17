@@ -15,7 +15,7 @@ const assert=require('node:assert/strict'),fs=require('fs'),pw=require('playwrig
   if(req.method()==='POST'&&req.url().endsWith('/show/0310')){
    const op=req.postDataJSON().op;ops.push(op);
    if(['probe','version','smartConnect'].includes(op))return r.fulfill({json:{show0310:true,status:'OK',bridgeVersion:'0.8.0',ready:true,root:'test',stage:[],identity:['Demo',op==='probe'&&++probes>1?'Changed':'DemoStage','uid']}});
-   if(!['projectList','projectRead','projectSave','reportSave'].includes(op))return r.abort()
+   if(!['projectList','projectRead','projectSave','projectDelete','reportSave'].includes(op))return r.abort()
   }else if(req.method()==='POST'&&!req.url().endsWith('/recovery'))return r.abort();
   return r.continue()
  });
@@ -56,20 +56,47 @@ const assert=require('node:assert/strict'),fs=require('fs'),pw=require('playwrig
  await p.click('#virtual0534');await p.click('#all312');await p.waitForTimeout(400);
  console.log(ops);assert(!ops.some(op=>['probe','feed','feed_move'].includes(op)));
  await p.click('#modalCancel');await hit('#hyTop','Калибровка');await p.waitForSelector('#iceSurface0528');await p.click('#iceAssign0528');await p.click('#iceCalc0528');await p.waitForSelector('#iceMap0528');await p.click('#iceMirrorX0532');await p.screenshot({path:'../release-cal.png'});
- await p.click('#modalCancel');await hit('.global-tools','Классика');await p.waitForSelector('[data-tab=stage]');await hit('.global-tools','Гибрид');
- await hit('.global-tools','Инструкция');await p.waitForSelector('.hyGuide');await p.click('#modalOK');
+ await p.click('#iceClose080');
+ await p.waitForSelector('#modal',{state:'hidden'});
+ assert.equal(await p.getByRole('button',{name:/^(Классика|Гибрид|Инструкция)$/}).count(),0);
+ assert.deepEqual(await p.evaluate(()=>Array.from(document.querySelector('header').children).filter(e=>e.id==='projectName'||e.id==='save'||e.id==='hySyncButton'||e.textContent==='Проекты').map(e=>e.id||e.textContent)),['projectName','Проекты','save','hySyncButton']);
+ assert.equal(await p.evaluate(()=>blank().server.split),true);
+ await p.setViewportSize({width:980,height:700});
+ await hit('#hyTop','Сцена');
+ await p.locator('.leftCreate080 #addPJ').waitFor();
+ await p.setViewportSize({width:1366,height:768});
  await hit('header','Синхронизация');await p.screenshot({path:'../release-sync.png'});assert.equal(await p.inputValue('#feedMode058'),'plan');await p.click('#modalCancel');
- await hit('.global-tools','Проекты');await p.click('#saveHome300');
+ await hit('header','Проекты');await p.click('#saveHome300');
  await p.waitForFunction(()=>document.querySelector('.homeStatus300').innerText.includes('Сохран'));
  const before=await p.evaluate(()=>project.objects.map(o=>o.id));
  await p.fill('#newName300','Second');await p.click('#newHome300');
  await p.waitForSelector('.home300',{state:'hidden'});
- await hit('.global-tools','Проекты');
+ await hit('header','Проекты');
  await p.locator('.projectCard300').filter({hasText:'Ice arena'}).first().click();
  await p.waitForSelector('.home300',{state:'hidden'});
  assert(ops.includes('projectRead'));assert.deepEqual(before,await p.evaluate(()=>project.objects.map(o=>o.id)));
- assert(!ops.some(op=>!['projectList','projectRead','projectSave','reportSave'].includes(op)));
+ assert(!ops.some(op=>!['projectList','projectRead','projectSave','projectDelete','reportSave'].includes(op)));
 
+ await hit('header','Проекты');
+ const second=p.locator('.projectsList300 > div').filter({hasText:'Second'});
+ await second.getByRole('button',{name:'Удалить'}).click();
+ await second.waitFor({state:'detached'});
+ await p.keyboard.press('Escape');await p.waitForSelector('.home300',{state:'hidden'});
+ await hit('header','Проекты');
+ assert.equal(await second.count(),0);
+ await p.keyboard.press('Escape');await p.waitForSelector('.home300',{state:'hidden'});
+ await p.evaluate(()=>{
+  const makeClip=(id,start)=>({id,name:id,start,duration:1,targets:[project.objects[0].id],assetId:''});
+  ensureShow().timelines=[{id:'one',name:'One',clips:[makeClip('A',1),makeClip('B',4)]},{id:'two',name:'Two',clips:[makeClip('C',2)]}];
+  activeTL='one';switchTab('show');
+ });
+ await p.locator('.tlrow > span').filter({hasText:'A'}).dragTo(p.locator('.tlrow > span').filter({hasText:'B'}));
+ const order=()=>p.evaluate(()=>showData().timelines.map(t=>t.clips.map(c=>[c.id,c.start])));
+ assert.deepEqual(await order(),[[['B',4],['A',1]],[['C',2]]]);
+ await p.evaluate(()=>{undo();renderShow()});
+ assert.deepEqual(await order(),[[['A',1],['B',4]],[['C',2]]]);
+ await p.evaluate(()=>{redo();renderShow()});
+ assert.deepEqual(await order(),[[['B',4],['A',1]],[['C',2]]]);
  assert.equal(await p.evaluate(()=>project.objects[0].hyView.opacity),50);
  await hit('header','Синхронизация');
  await p.locator('.hyRows button').nth(1).click();

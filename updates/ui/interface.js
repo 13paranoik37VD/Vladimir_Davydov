@@ -12,6 +12,7 @@ function hybridMenus(groups){
  const labels=hybridLabels(),translate=x=>Object.hasOwn(labels,x)?labels[x]:x;
  return groups.map(g=>({title:translate(g.title),items:g.items.map(i=>({...i,title:translate(i.title)}))}))
 }
+
 ;(function(){
  const labels=hybridLabels(),body=document.body,bar=$('.toolbar'),tools=$('.global-tools'),nav=$('.workspace-tabs'),ice=$('#iceStudio0528');
  const projection=[...nav.children].find(b=>!b.dataset.tab&&b.textContent.trim()==='Projection');
@@ -30,10 +31,9 @@ function hybridMenus(groups){
  }
  const go=t=>()=>switchTab(t);
  const tabs=[button(top,'Сцена',go('stage')),button(top,'Контент',go('mapping')),button(top,'Выходы',go('feed')),button(top,'Калибровка',()=>ice.click())];
- const classic=button(tools,'Классика',()=>{body.classList.toggle('hybrid');classic.textContent=body.classList.contains('hybrid')?'Классика':'Гибрид';refresh();requestAnimationFrame(resize)});
- button(tools,'Инструкция',()=>modal('D3 Project Builder · инструкция',HYBRID_GUIDE,null,'Закрыть'));
+ body.classList.add('hybrid');
  const modes={
-  stage:[['Объекты',go('stage')],['Проекция',()=>projection.click()],['Вписать',()=>$('#fit').click()],['Проверить сцену',go('check')]],
+  stage:[['Объекты',go('stage')],['Проекция',()=>projection.click()],['Показать всю сцену',()=>$('#fit').click()],['Проверить сцену',go('check')]],
   content:[['Раскладка',go('mapping')],['Шкала времени',go('show')],['Слои',go('layers')],['Библиотека PNG',()=>$('#mediaLibrary').click()]],
   feed:[['Раскладка выходов',go('feed')],['План Feeds',()=>{sync.click();const panel=$('#panel0534');if(panel&&$('#modal').open){$('#mode057').value='feeds';panel.open=true;panel.scrollIntoView({block:'start'})}}]],
   other:[['Базовая калибровка',go('calibration')],['Калибровка льда',()=>ice.click()]]
@@ -54,13 +54,14 @@ function hybridMenus(groups){
  new MutationObserver(refresh).observe(nav,{attributes:true,attributeFilter:['class'],subtree:true});
  new MutationObserver(refresh).observe(body,{attributes:true,attributeFilter:['class']});
  const dialog=$('#modal'),box=$('#modalBody');
- /* workspaces */
- function adapt(){
+  function adapt(){
   const isSync=!!$('#mode057'),isIce=!!$('#iceSurface0528');
   dialog.classList.toggle('hyIce',isIce);dialog.classList.toggle('hySync',isSync);
+  const oldClose=$('#iceClose080');if(oldClose)oldClose.remove();
+  if(isIce){const close=document.createElement('button');close.type='button';close.id='iceClose080';close.textContent='×';close.setAttribute('aria-label','Закрыть калибровку');close.style.cssText='float:left;margin-right:10px;min-width:28px';close.onclick=()=>$('#modalCancel').click();$('#modalTitle').prepend(close)}
   if(!isSync&&!isIce)return;
   caption($('#modalOK'));
-  $('#modalTitle').textContent=isIce?'Калибровка льда':'Синхронизация с Designer';
+  const title=$('#modalTitle');const close=$('#iceClose080');title.textContent=isIce?'Калибровка льда':'Синхронизация с Designer';if(close)title.prepend(close);
   box.querySelectorAll('button,summary,h3,label,option[value]').forEach(el=>{
    if(el.tagName==='OPTION'&&!['mode057','units310','feedMode058'].includes(el.parentElement.id))return;
    caption(el)
@@ -90,7 +91,39 @@ function hybridMenus(groups){
  }
  const home=$('.home300');home.querySelector('.note').textContent='D3 PROJECT BUILDER   ·   0.8.0';
  home.querySelector('.muted').textContent='Открой сохранённый проект или создай новую сцену';
- button(home.querySelector('.homeActions300'),'Инструкция',()=>{home.close();modal('D3 Project Builder · инструкция',HYBRID_GUIDE,null,'Закрыть')});
+
  sync.textContent='Синхронизация';sync.id=sync.id||'hySyncButton';
+ const connection=document.createElement('button');connection.type='button';connection.id='designerConnection080';connection.setAttribute('aria-live','polite');sync.after(connection);
+ const desktopEndpoint=location.protocol==='http:'&&location.hostname==='127.0.0.1';
+ async function readConnection(ep,signal){
+  const infoResponse=await fetch('/bridge/info',{cache:'no-store',signal});
+  if(!infoResponse.ok)throw Error('Bridge unavailable');
+  const {token}=await infoResponse.json();
+  const response=await fetch('/bridge/show/0310',{method:'POST',signal,headers:{'X-D3PB-Token':token,'Content-Type':'application/json'},body:JSON.stringify({host:ep.host,port:ep.port,op:'probe'})});
+  if(!response.ok)throw Error('Designer probe failed');
+  const payload=await response.json();
+  return payload.value??payload;
+ }
+ const endpoint=()=>{try{const e=JSON.parse(localStorage.getItem('d3pb-endpoint')||'{}');return typeof e.host==='string'&&e.host.trim()&&Number.isInteger(e.port)&&e.port>0&&e.port<=65535?e:null}catch{return null}};
+ const key=e=>e?e.host+':'+e.port:'';
+ let checking=false,last=null,retryAfter=0;
+ function paintConnection(){
+  const ep=endpoint(),same=last&&last.key===key(ep),fresh=same&&Date.now()-last.at<30000;
+  const state=!ep?'unset':!desktopEndpoint?'offline':checking?'checking':fresh&&last.ok?'online':fresh?'offline':'unknown';
+  const labels={unset:'d3: не настроен',offline:'d3: нет связи',checking:'d3: проверка…',online:'d3: подключён',unknown:'d3: не проверен'};
+  if(connection.textContent!==labels[state])connection.textContent=labels[state];connection.style.color=state==='online'?'#65d68a':state==='offline'?'#ff8080':state==='checking'?'#e4b85c':'var(--muted)';
+  connection.title=(ep?key(ep):'Адрес не задан')+(same?' · '+new Date(last.at).toLocaleTimeString():'')+' · '+labels[state];
+ }
+ async function checkConnection(){
+  if(checking||Date.now()<retryAfter||$('#modal').open)return;
+  const ep=endpoint();if(!ep||!desktopEndpoint){last=null;paintConnection();return}
+  checking=true;paintConnection();
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);
+  try{const r=await readConnection(ep,controller.signal);if(key(endpoint())===key(ep))last={key:key(ep),at:Date.now(),ok:r.status==='OK'&&Array.isArray(r.identity)&&r.identity.length===3&&r.identity.every(v=>typeof v==='string'&&v.trim())&&Array.isArray(r.stage)}}
+  catch{if(key(endpoint())===key(ep))last={key:key(ep),at:Date.now(),ok:false}}
+  finally{clearTimeout(timer);if(controller.signal.aborted)retryAfter=Date.now()+30000;checking=false;paintConnection()}
+ }
+ connection.onclick=()=>{const ep=endpoint();if(!ep){sync.click();return}alert(connection.title);checkConnection()};
+ setInterval(()=>{if(!document.hidden)checkConnection()},10000);setInterval(paintConnection,1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkConnection()});paintConnection();checkConnection();
  body.classList.add('hybrid');layout02();overviews02();refresh();requestAnimationFrame(resize)
 })();

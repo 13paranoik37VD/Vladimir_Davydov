@@ -3,6 +3,15 @@ function layout02(){
  const glyphs=['M12 2 2 7v10l10 5 10-5V7L12 2ZM2 7l10 5 10-5M12 12v10','M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z','M3 5h6v5H3zM15 14h6v5h-6zM9 8h6v9M3 17h12','M12 2v5m0 10v5M2 12h5m10 0h5M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0','M4 10a8 8 0 0 1 14-4l2 3m0-6v6h-6M20 14a8 8 0 0 1-14 4l-2-3m0 6v-6h6'];
  [...tabs,sync].forEach((b,i)=>b.insertAdjacentHTML('afterbegin','<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="'+glyphs[i]+'"/></svg>'));
  const actions=$('.stage-actions'),header=$('header'),camera=document.createElement('select');
+ const projects=[...tools.querySelectorAll('button')].find(b=>['Projects','Проекты','Мои проекты'].includes(b.textContent.trim()));
+ if(projects){projects.textContent='Проекты';$('#projectName').after(projects);projects.after($('#save'))}
+ const creation=document.createElement('div');
+ creation.className='leftCreate080';
+ for(const id of ['shapeMenu','addIce','addPJ']){
+  const control=$('#'+id);if(control){control.classList.remove('d3pbHidden050');creation.append(control)}
+ }
+ $('#tree').before(creation);
+ const css=document.createElement('style');css.textContent='body.hybrid.stage-tools-hidden .leftCreate080 #shapeMenu,body.hybrid.stage-tools-hidden .leftCreate080 #addIce,body.hybrid.stage-tools-hidden .leftCreate080 #addPJ{display:initial}body.hybrid .leftCreate080{display:flex;flex-wrap:wrap;gap:5px;padding:8px;border-bottom:1px solid var(--line)}.leftCreate080 button,.leftCreate080 select{max-width:100%;min-width:0}.leftCreate080 .command-label{display:none}header .brand{display:flex;align-items:center;gap:6px}header .brandmark{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}#modal.hyIce #modalCancel{order:-1;margin-right:auto}';document.head.append(css);
  camera.id='hyCamera';camera.setAttribute('aria-label','Вид сцены');
  const views=[...document.querySelectorAll('.viewbar [data-view]')];
  views.forEach((v,i)=>camera.add(new Option(['Перспектива','Сверху','Спереди','Сбоку'][i]||v.textContent,i)));
@@ -12,11 +21,11 @@ function layout02(){
  for(const v of views)new MutationObserver(align).observe(v,{attributes:true,attributeFilter:['class']});
  align();
  const dock=()=>{
-  if(body.classList.contains('hybrid')){header.append(sync);bar.append(sub,actions)}
+  if(body.classList.contains('hybrid')){$('#save').after(sync);sync.after(connection);bar.append(sub,actions)}
   else{tools.append(sync);bar.after(sub,actions)}
   requestAnimationFrame(resize)
  };
- const old=classic.onclick;classic.onclick=()=>{old();dock()};dock();
+ dock();
  // Keep the command strip intact and show the secondary tools on a single row.
  const names={'SCENE OBJECTS':'Объекты','OBJECT INSPECTOR':'Свойства','PROJECTION OBJECTS':'Объекты проекции','PROJECTION INSPECTOR':'Параметры проекции','Scene objects':'Объекты','Object inspector':'Свойства','Scene Objects':'Объекты','Object Inspector':'Свойства','Projection targets':'Цели проекции','Projector optics':'Оптика','Local bridge':'Локально','Offline':'Автономно'};
  const relabel=el=>{for(const t of el.childNodes)if(t.nodeType===3&&Object.hasOwn(names,t.data.trim()))t.data=names[t.data.trim()]+' '};
@@ -215,5 +224,5 @@ function overviews02(){
   const open=()=>{switchTab(t);deck(t)};
   tabs[i].onclick=open;modes[i===1?'content':'feed'].unshift(['Обзор',open])
  }
- const old=classic.onclick;classic.onclick=()=>{close();old()}
+
 }

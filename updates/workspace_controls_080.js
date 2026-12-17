@@ -71,7 +71,13 @@
    grid.ondrop=e=>{if(!dragAsset)return;e.preventDefault();grid.classList.remove('drop080');const rect=(grid.querySelector('.tltrack')||grid.querySelector('.tlruler')||grid).getBoundingClientRect(),id=dragAsset;dragAsset='';add(id,(e.clientX-rect.left)/Math.max(1,rect.width))};
    (grid.closest('.tlZoom064')||grid).before(panel)
   };
-  const bar=$('.engineering070');if(bar){const status=document.createElement('span'),b=document.createElement('button');status.setAttribute('role','status');b.textContent='Проверить связь';b.onclick=async()=>{let ep;try{ep=JSON.parse(localStorage.getItem('d3pb-endpoint')||'{}');if(!ep.host||!Number.isInteger(ep.port))throw Error('Сначала сохрани адрес подключения в Build / Sync');b.disabled=true;const a=await iceSend0528(ep,{op:'probe'});if(a.status!=='OK')throw Error('Probe не подтверждён');await iceSend0528(ep,{op:'topology050'});const v=await iceSend0528(ep,{op:'probe'});if(v.status!=='OK'||JSON.stringify(a.identity)!==JSON.stringify(v.identity))throw Error('Stage изменился');}catch(e){if(ep)observeDesigner080(ep,{op:'probe'},null,e);say(e.message,'warn')}finally{b.disabled=false;status.textContent=designerStatus080()}};bar.append(b,status);const refresh=()=>status.textContent=designerStatus080();refresh();setInterval(refresh,1000)}
+  const bar=$('.engineering070');
+  if(bar){
+   const status=document.createElement('span');
+   bar.append(status);
+   const refresh=()=>{const text=designerStatus080();if(status.textContent!==text)status.textContent=text};
+   refresh();setInterval(refresh,1000);
+  }
  }
  try{installWorkspaceControls080()}catch(e){console.error('Workspace controls initialization',e)}
  // D3PB_WORKSPACE_CONTROLS_080_END

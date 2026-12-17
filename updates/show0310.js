@@ -10,9 +10,7 @@ const appVersion=VERSION;
  function isFeedSource062(o){return !!o&&(['led','ring','curve','projector'].includes(o.type)||o.type==='model'&&o.mapped===true&&o.hasUV===true&&o.exportRole0517==='led'||o.type==='mask'&&o.feedRole062==='led')}
  isFeedSource=isFeedSource062;
  feedResult=null;
- // New projects default to external splitter; preserve explicitly saved settings.
- const blankBeforeSplitter080=blank;
- blank=function(){const p=blankBeforeSplitter080.apply(this,arguments);p.server.split=true;return p};
+
 
 
  // Local folders use the authenticated Mac Bridge, never Designer on Windows.
@@ -97,6 +95,54 @@ const appVersion=VERSION;
   }
   return originalDownload(name,data,mime)
  };
+ // Archive and remove the IndexedDB entry in one transaction.
+ async function deleteLibrary080(id){
+  if(!db)return;
+  await new Promise((ok,no)=>{
+   const tx=db.transaction('projects','readwrite'),st=tx.objectStore('projects');
+   tx.oncomplete=ok;tx.onabort=()=>no(tx.error||Error('Удаление отменено'));
+   const index=st.get('v300:index'),entry=st.get('v300:project:'+id);
+   entry.onsuccess=()=>{if(entry.result!==undefined){st.put(entry.result,'v300:deleted:'+id);st.delete('v300:project:'+id)}};
+   index.onsuccess=()=>st.put((index.result||[]).filter(row=>row.id!==id),'v300:index');
+  });
+  archiveCache300.delete(id)
+ }
+ function appendDelete080(list,item,row,onDisk){
+  const wrap=document.createElement('div'),del=document.createElement('button');
+  del.type='button';del.textContent='Удалить';del.className='danger';wrap.append(item,del);list.append(wrap);
+  del.disabled=row.id===projectID300(project);
+  if(del.disabled)del.title='Сначала открой другой проект';
+  del.onclick=async()=>{
+   if(homeBusy300||row.id===projectID300(project)||!confirm('Удалить проект «'+row.name+'»? Резервная копия сохраняется.'))return;
+   let removed=false;
+   await homeAction300(async()=>{
+    if(onDisk){
+     await diskQueue.catch(()=>{});
+     await workspace('projectDelete',{id:row.id});
+     removed=true;
+    }
+    if(!onDisk){
+     const archive=await readArchive300(row.id);
+     originalDownload(archive.name+'.d3pb',JSON.stringify(archive,null,2),'application/json');
+    }
+    await deleteLibrary080(row.id);
+    removed=true;
+   });
+   if(removed)await openHome300();
+  };
+ }
+ const openBrowserHome080=openHome300;
+ openHome300=async function(startup=false){
+  await openBrowserHome080(startup);
+  if(!db||!home300?.open||homeBusy300)return;
+  const rows=(await dbGet300('v300:index')||[]).slice().sort((a,b)=>b.time-a.time);
+  const list=home300.querySelector('.projectsList300'),cards=[...list.children];
+  if(cards.length!==rows.length||cards.some(x=>!x.matches('.projectCard300')))return;
+  cards.forEach((card,i)=>appendDelete080(list,card,rows[i],false));
+ };
+ // New projects default to external splitter; preserve explicitly saved settings.
+ const blankBeforeSplitter080=blank;
+ blank=function(){const p=blankBeforeSplitter080.apply(this,arguments);p.server.split=true;return p};
  if(localDesktop){
   const oldArchive=archive300;
   archive300=async function(p){const entry=await oldArchive(p);if(hasProject300(p)){try{await saveDisk(p)}catch(e){warnWorkspace(e)}}return entry};
@@ -123,21 +169,6 @@ const appVersion=VERSION;
    }catch(e){warnWorkspace(e);originalDownload(p.name+'.d3pb',JSON.stringify(p,null,2),'application/json');await autoSave()}
   };
   $('#save').onclick=()=>saveProject();
-  async function deleteLibrary080(id){
-   if(!db)throw Error('Локальная библиотека недоступна');
-   await new Promise((ok,no)=>{const tx=db.transaction('projects','readwrite'),st=tx.objectStore('projects');tx.oncomplete=ok;tx.onabort=()=>no(tx.error||Error('Удаление отменено'));tx.onerror=()=>no(tx.error);const q=st.get('v300:index');q.onsuccess=()=>{st.put((q.result||[]).filter(x=>x.id!==id),'v300:index')}});
-   archiveCache300.delete(id)
-  }
-  function appendDelete080(list,item,row,onDisk){
-   const wrap=document.createElement('div'),del=document.createElement('button');del.type='button';del.textContent='Удалить';del.className='danger';wrap.append(item,del);list.append(wrap);
-   del.disabled=row.id===projectID300(project);del.title=del.disabled?'Сначала открой другой проект':'Удалить из списка проектов';
-   del.onclick=async()=>{if(homeBusy300||row.id===projectID300(project)||!confirm('Удалить проект «'+row.name+'»? Резервная копия сохраняется.'))return;del.disabled=true;try{
-    if(!db)throw Error('Локальная библиотека недоступна');
-    if(onDisk){await diskQueue.catch(()=>{});await workspace('projectDelete',{id:row.id})}
-    else{const p=await readArchive300(row.id);originalDownload(p.name+'.d3pb',JSON.stringify(p,null,2),'application/json')}
-    await deleteLibrary080(row.id);await openHome300()
-   }catch(e){say(e.message,'warn');del.disabled=false}};
-  }
   const oldOpenHome=openHome300;
   openHome300=async function(startup=false){
    const generation=++homeGeneration;
@@ -145,6 +176,7 @@ const appVersion=VERSION;
    if(!home300?.open||homeBusy300||generation!==homeGeneration)return;
    const list=home300.querySelector('.projectsList300'),status=home300.querySelector('.homeStatus300');
    const originalCards=Array.from(list.children);
+   for(const card of originalCards)for(const button of card.querySelectorAll('.danger'))button.disabled=true;
    status.textContent='Чтение папки Projects…';
    try{
     let res=await workspace('projectList'),rows=res.projects||[],ids=new Set(rows.map(x=>x.id));
@@ -155,6 +187,8 @@ const appVersion=VERSION;
     if(!Array.isArray(library))library=[];
     library.sort((a,b)=>b.time-a.time);
     // Migrate only missing files, never replace a file with an older library copy.
+    const deleted=new Set(res.deletedIds||[]);
+    library=library.filter(x=>!deleted.has(x.id));
     const missing=library.filter(x=>!ids.has(x.id));
     let failed=[];
     for(const row of missing){
@@ -2698,7 +2732,7 @@ function installProjectionView0510(){
  try{installEngineering070()}catch(e){console.error('Engineering batch initialization',e)}
  const renderLayerOrder080=renderShow;
  renderShow=function(){renderLayerOrder080.apply(this,arguments);const tl=showData().timelines.find(x=>x.id===activeTL);if(!tl)return;
- let source=null;for(const row of $('.tlrow')){const label=row.querySelector('span'),id=row.querySelector('[data-clip]')?.dataset.clip;if(!label||!id)continue;
+ let source=null;for(const row of $$('.tlrow')){const label=row.querySelector('span'),id=row.querySelector('[data-clip]')?.dataset.clip;if(!label||!id)continue;
  label.draggable=true;label.style.cursor='grab';label.title='Перетащить слой';
  label.ondragstart=e=>{source=id;e.dataTransfer.setData('application/x-d3-layer',id);e.dataTransfer.effectAllowed='move'};
  label.ondragend=()=>{source=null};
@@ -2901,7 +2935,13 @@ function installProjectionView0510(){
    grid.ondrop=e=>{if(!dragAsset)return;e.preventDefault();grid.classList.remove('drop080');const rect=(grid.querySelector('.tltrack')||grid.querySelector('.tlruler')||grid).getBoundingClientRect(),id=dragAsset;dragAsset='';add(id,(e.clientX-rect.left)/Math.max(1,rect.width))};
    (grid.closest('.tlZoom064')||grid).before(panel)
   };
-  const bar=$('.engineering070');if(bar){const status=document.createElement('span'),b=document.createElement('button');status.setAttribute('role','status');b.textContent='Проверить связь';b.onclick=async()=>{let ep;try{ep=JSON.parse(localStorage.getItem('d3pb-endpoint')||'{}');if(!ep.host||!Number.isInteger(ep.port))throw Error('Сначала сохрани адрес подключения в Build / Sync');b.disabled=true;const a=await iceSend0528(ep,{op:'probe'});if(a.status!=='OK')throw Error('Probe не подтверждён');await iceSend0528(ep,{op:'topology050'});const v=await iceSend0528(ep,{op:'probe'});if(v.status!=='OK'||JSON.stringify(a.identity)!==JSON.stringify(v.identity))throw Error('Stage изменился');}catch(e){if(ep)observeDesigner080(ep,{op:'probe'},null,e);say(e.message,'warn')}finally{b.disabled=false;status.textContent=designerStatus080()}};bar.append(b,status);const refresh=()=>status.textContent=designerStatus080();refresh();setInterval(refresh,1000)}
+  const bar=$('.engineering070');
+  if(bar){
+   const status=document.createElement('span');
+   bar.append(status);
+   const refresh=()=>{const text=designerStatus080();if(status.textContent!==text)status.textContent=text};
+   refresh();setInterval(refresh,1000);
+  }
  }
  try{installWorkspaceControls080()}catch(e){console.error('Workspace controls initialization',e)}
  // D3PB_WORKSPACE_CONTROLS_080_END
@@ -3168,7 +3208,6 @@ function hybridMenus(groups){
 const style=document.createElement('style');
 style.textContent="#hyTop,#hySub,body.hybrid .toolbar .workspace-tabs,body.hybrid #iceStudio0528{display:none!important}\nbody.hybrid{--bg:#101317;--panel:#191d23;--panel2:#222932;--line:#303944;--accent:#76dbed;--text:#e5eaf0;--muted:#a1afbe;font-family:-apple-system,BlinkMacSystemFont,sans-serif}\nbody.hybrid header,body.hybrid .toolbar{background:#161b21;padding:6px 14px;min-height:46px;border-bottom:1px solid var(--line)}\nbody.hybrid .toolbar{background:#11151a;padding-block:0;gap:4px;flex-wrap:wrap}\nbody.hybrid #hyTop,body.hybrid #hySub{display:flex!important;align-items:center;gap:4px}\n#hyTop button,#hySub button{background:transparent;border:0;color:#aab8c7;font-weight:550;padding:9px 14px;font-size:13px;border-radius:6px}\n#hyTop button{height:46px;border-radius:0;border-bottom:2px solid transparent}\n#hyTop .chosen{color:#86e5f6;border-color:#76dbed}\n#hySub{flex:none;padding:6px 14px;background:#1a2027;border-bottom:1px solid #333c46}\n#hySub button{font-size:12px;padding:6px 12px}\n#hySub span{margin-left:auto;color:#95a6b8;font-size:11px}\n#hyTop button:hover,#hySub button:hover,#hySub .chosen{background:#263b45;color:#92e8f7}\nbody.hybrid .global-tools{gap:6px;flex-wrap:wrap}\nbody.hybrid .global-tools>button,body.hybrid .compactMore050>summary{padding:7px 10px;border-radius:6px;background:#222933;color:#dfe9f3;border:1px solid #37414c}\nbody.hybrid .global-tools>.primary,body.hybrid dialog button.primary{background:#80dced;color:#112630;border-color:#80dced;font-weight:650}\nbody.hybrid .global-tools>.primary{order:10}\nbody.hybrid aside,body.hybrid .stage-actions,body.hybrid .viewbar{background:#191e25}\nbody.hybrid dialog{background:#191f26;color:#e8eef4;border:1px solid #404e5d;border-radius:14px;padding:24px;box-shadow:0 24px 80px #0007}\nbody.hybrid dialog::backdrop{background:#060a10b8}\nbody.hybrid dialog .section,body.hybrid .projectCard300{background:#202730;border:1px solid #36414e;border-radius:9px;padding:14px;margin:10px 0}\nbody.hybrid dialog summary{cursor:pointer;color:#a4e7f2;font-weight:600}\nbody.hybrid dialog h3{color:#93e5f4}\nbody.hybrid .home300 h2{font-size:29px;letter-spacing:-.7px}\nbody.hybrid .home300 .note:first-of-type{color:#7edbed}\nbody.hybrid dialog.hySync{width:min(770px,95vw);max-width:95vw;max-height:92vh}\nbody.hybrid dialog.hyIce{width:98vw;max-width:98vw;height:97vh;max-height:97vh;padding:22px 4vw}\nbody.hybrid .hyIce #modalBody{max-width:1440px;margin:auto}\nbody.hybrid .hyIce h2,body.hybrid .hySync h2{font-size:23px;margin:0 0 15px}\nbody.hybrid .hyIce .row{flex-wrap:wrap}\nbody.hybrid .hySync #mode057{display:block;width:100%;margin:7px 0 12px;font-size:14px}\n.hyGuide{line-height:1.55;max-width:720px}\n.hyGuide h3{margin:18px 0 4px}\n.hyGuide p{margin:4px 0 8px}\n@media(max-width:1100px){#hyTop button{padding:6px 8px;font-size:12px}body.hybrid .global-tools>button{padding:6px;font-size:11px}body.hybrid .global-tools{gap:3px}}\nbody.hybrid .worktitle025,body.hybrid .projjump025{display:none!important}\nbody.hybrid .tree-actions button{padding-inline:6px}\n/* Hybrid 02 */\n:root:has(body.hybrid){--leftW:clamp(195px,17vw,265px);--rightW:clamp(246px,21vw,322px)}body.hybrid{font-size:13px}\nbody.hybrid header{height:55px;padding:8px 18px;background:#161a20;gap:12px}\nbody.hybrid header .brandmark{background:#76dbed;color:#10242e;font-weight:900;padding:6px;border-radius:8px}\nbody.hybrid header .brand small{display:none}\nbody.hybrid header .primary,#hyTop button{display:inline-flex;align-items:center;gap:8px}\nbody.hybrid header .primary{background:#76dbed;color:#10242e;border:0;border-radius:7px;padding:10px 15px;font-weight:650;font-size:13px}\nbody.hybrid .toolbar{padding:0 12px;background:#191d23;justify-content:flex-start}\nbody.hybrid .global-tools{margin-left:auto}\nbody.hybrid #hySub{order:5;flex:1 0 57%;border:0;padding:4px 0;background:none}\nbody.hybrid #hySub span{display:none}\nbody.hybrid .stage-actions{order:6;flex:0 1 auto;padding:2px 0;min-height:32px;border:0;gap:5px}\nbody.hybrid .stage-actions .command-group{margin:0;padding:0;border:0}\nbody.hybrid .toolbar .stage-actions select{max-width:118px}\nbody.hybrid .heading{font-size:14px;letter-spacing:0;text-transform:none;padding:15px 14px;background:#191d23}\nbody.hybrid .tree-group024 summary{background:none;color:#a6b5c5;text-transform:none;letter-spacing:0;font-size:12px;margin:6px 0}\nbody.hybrid .tree-row{height:32px;border:0;border-radius:6px;margin:1px 5px;padding:0 9px;font-size:13px}\nbody.hybrid .tree-row.active{background:#234451;color:#87e8fa}\nbody.hybrid .tree-row .vis{background:transparent;color:#97acb9}\nbody.hybrid #inspector .section,body.hybrid .hyMaterial{margin:0;padding:15px;border:0;border-bottom:1px solid #303944;border-radius:0;background:#191d23}\nbody.hybrid #inspector h3{font-size:13px;letter-spacing:0;text-transform:none;margin:0 0 12px}\nbody.hybrid .inspector024{padding:14px;color:#76dbed}\nbody.hybrid #inspector input:not([type=checkbox],[type=range],[type=color]){background:#101419;border:1px solid #35404b;border-radius:5px;min-height:31px}\n.hyMaterial{padding:10px}.hyChoices{display:flex;gap:6px;margin-bottom:12px}.hyChoices button{flex:1;padding:8px}.hyChoices .chosen{color:#8ae8fb;background:#234451;border-color:#487581}\n.hyMaterial label{display:block;color:#bbc8d6}.hyMaterial output{float:right;color:#76dbed}.hyMaterial input{width:100%;margin:12px 0;accent-color:#76dbed}.hyMaterial small{color:#98a9ba}\n#hyCamera{display:none}body.hybrid #hyCamera{display:inline-block;width:110px}\nbody.hybrid .viewbar{padding:7px;gap:5px;background:#11171e}\nbody.hybrid .viewbar label{font-size:11px}\nbody.hybrid .viewbar label:has(input:checked){color:#8adcec}\nbody.hybrid .viewbar #moveAxis{width:72px}\nbody.hybrid .viewbar #gizmoMode{width:85px}\nbody.hybrid dialog.hyIce{width:100vw;max-width:100vw;height:100vh;max-height:100vh;border:0;border-radius:0;padding:20px}\nbody.hybrid .hyIce #modalBody{display:grid;grid-template-columns:185px minmax(0,1fr) 220px;height:calc(100vh - 150px);max-height:none;gap:14px;overflow:hidden}\n.hySteps,.hyBody,.hyCard{overflow:auto;min-width:0}\n.hySteps,.hyCard{background:#151b22;border-radius:9px;padding:10px;color:#a7bac9;white-space:pre-line;line-height:1.55}\n.hySteps button{display:block;text-align:left;width:100%;background:transparent;border:0;padding:14px 8px;font-size:13px;margin:3px 0}\n.hySteps button.now,.hyRows .now{background:#234451;color:#8ee9fa}\n.hyCard{padding:16px}.hyCard b{display:block;color:#f0f5ff;font-size:15px;overflow-wrap:anywhere}\n.hyCard select{width:100%;font-size:16px}\n#iceMapView0530 circle{cursor:pointer;r:6px}\n#iceMapView0530 circle.now{stroke:#ffb752;stroke-width:6;r:9px}\n#iceMapView0530 text{pointer-events:none}\n.hyIce [hidden],.hySync [hidden]{display:none!important}\n.hyFlow{display:flex;gap:9px;margin:14px 0}\n.hyFlow span{flex:1;border-top:2px solid #38424d;padding:8px;color:#9badbe}\n.hyFlow .now{color:#76dbed;border-color:#76dbed}\n.hyRows button{display:grid;grid-template-columns:26px 1fr 1.3fr;align-items:center;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid #36414e;padding:12px;white-space:normal}\n.hyRows button small{text-align:right;color:#a8bac9;font-size:12px}\n.hyNext,#hyBack{margin-top:10px;padding:10px;width:100%}\n.hySummary{white-space:pre-line;padding:15px;margin-bottom:10px;background:#13212a;color:#aedfec;line-height:1.6;overflow-wrap:anywhere}\n.hySync #mode057{max-width:100%}\nbody.hybrid .server,body.hybrid .feedtop{background:#191f26;border-color:#36414e}\n@media(max-width:1150px){body.hybrid .hyIce #modalBody{grid-template-columns:150px minmax(0,1fr) 179px}body.hybrid .global-tools{gap:2px}body.hybrid .toolbar #hySub{flex-basis:51%}body.hybrid #hyTop button{padding-inline:7px}}\n#hyOverview{display:none}.hyOver .center{position:relative}\n.hyOver .center>#hyOverview{position:absolute;inset:0;display:grid;grid-template-columns:clamp(180px,17vw,265px) minmax(0,1fr) clamp(215px,21vw,322px);background:#101418;z-index:18}\n#hyOverview>*{padding:18px;overflow:auto;min-width:0}\n#hyOverview h2{margin:0 0 16px;font-size:16px}\n#hyOverview aside{border:1px solid #303944;padding:17px 11px}\n#hyOverview button{display:block;width:100%;text-align:left;background:#1c242c;border:1px solid transparent;padding:10px;margin-bottom:4px;white-space:normal;overflow-wrap:anywhere;border-radius:7px}\n#hyOverview button:hover,#hyOverview .now{border-color:#76dbed;color:#76dbed;background:#234451}\n#hyOverview p{color:#a7bac9;white-space:pre-line;line-height:1.55;overflow-wrap:anywhere}\n#hyOverview img{display:block;width:100%;height:45vh;object-fit:contain;background:#0a1014;margin:0 0 16px}\n#hyOverview select{width:100%;margin-bottom:12px}\n.hyServers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:13px}\n.hyServers section{display:grid;grid-template-columns:1fr 1fr;gap:7px;padding:12px;background:#191f26;border:1px solid #36414e;border-radius:10px}\n.hyServers section>b{grid-column:1/-1;margin-bottom:6px}\n#hyOverview .hyServers button{background:linear-gradient(115deg,#203744,#192732);line-height:1.6}\n#hyOverview .hyServers button.vacant{background:transparent;border:1px dashed #425363}\n.hyServers button b{display:block;color:#86e2f5}\n.hyServers small{color:#b0c1ce}\n.hyTrack{position:relative;height:24px;margin-top:8px;background:#101419}\n.hyTrack i{position:absolute;background:#315a69;border:1px solid #72bfd2;top:0;bottom:0}\n.hyMaterial .wide{margin-top:12px;width:100%;padding:8px}\n.hySync #mode057,.hySync label:has(>#mode057){display:none!important}\nbody.hybrid .hySync .section{padding:11px}\n.hySync .hyRows button{padding:10px 8px}\n.hySync .hyRows button b{text-align:left}\n.hyCard button{white-space:normal;width:100%}\nbody.hybrid .hyIce #iceMapView0530 svg{max-height:49vh}\nbody.hybrid .hyIce .section[hidden]{display:none!important}\nbody.hybrid header #save{background:#272e36;color:#dee7ef;border-color:#37414c}\n";
 document.head.append(style);
-const HYBRID_GUIDE="<article class=\"hyGuide\"><h3>Первый запуск</h3><p>Запусти D3 Project Builder.app. В окне «Мои проекты» выбери «Демо ледовой арены» или «Открыть .d3pb…».</p><p>Кнопка «Проекты» возвращает в библиотеку. «Сохранить в библиотеку» сохраняет локальный проект. «Сохранить копию…» выгружает отдельный файл .d3pb. Папки Projects и Reports находятся в ~/Documents/D3 Project Builder. Обновления доступны в меню Disguise.</p><h3>Сцена и проекция</h3><p>В разделе «Сцена» выбери «Объекты». Слева выбери объект, справа проверь размеры и положение. Добавляй LED и поверхности с панели сцены. В меню macOS «Создать» доступны проекторы, PNG и импорт OBJ. Через «Камера» переключай виды. «Вписать» возвращает сцену в кадр.</p><p>«Сцена» → «Проекция» открывает инструменты проектирования в той же 3D-сцене. Выбери проектор, проверь оптику и назначенные поверхности. В меню «Проекторы» доступны групповая настройка, оптимизация и автоматическое заполнение. «Объекты» возвращает обычный режим.</p><h3>Лёд и полотно</h3><p>В разделе «Сцена» выбери поверхность в дереве слева. Справа в «Вид поверхности» нажми «Лёд» или «Полотно». У ледовых поверхностей с названием ICE или «Лёд» и сохранённой калибровки по умолчанию видна хоккейная разметка. Для других поверхностей исходный вид сохраняется.</p><p>Нажми «+ PNG на поверхность» и выбери файл. Включи «Контент» в панели 3D. В режиме «Лёд» прозрачность по умолчанию 30%, в режиме «Полотно» 0%. При 100% PNG полностью скрыт. Собственная прозрачность файла учитывается дополнительно. Положение и размер изображения настраиваются в «Контент» → «Раскладка». Если поверхность уже использует раскладку, назначение областей проверь там.</p><p>На льду сдвинь ползунок вправо, чтобы отчётливее видеть разметку. Выбор сохраняется в проекте. Подложка и её скругление служат для предпросмотра в 3D. Они не меняют физический контур, UV, оптику, монтажные размеры и сигнал Designer. При просмотре калибровки приоритет имеет её собственная визуализация.</p><h3>Контент</h3><p>В «Обзоре» выбери материал слева и поверхность справа. В центре виден исходный PNG. «Вид на сцене» возвращает к результату на поверхности. «Библиотека PNG» открывает изображения. В «Раскладке» выбери поверхность и проверь привязку изображения и маски. «Слои» открывают прежнюю панель Layers. На «Шкале времени» проверь дорожки, начало и длительность клипов. Эти действия локальные.</p><h3>Выходы и виртуальный план</h3><p>На вкладке «Выходы» откроется виртуальный план. Нажми две карточки для обмена содержимым выходов. Повторный щелчок по первой отменяет выбор. В «Раскладке выходов» проверь количество серверов, выходов и разрешение. Разложи прямоугольники по выходам. Нажми «План Feeds» и убедись, что выбран «Виртуальный план · без записи». Нажми «Рассчитать локально». Проверь предупреждения о размерах, пересечениях и нехватке выходов. Для выгрузки используй «План CSV».</p><p>Для этой проверки подключение к Designer не требуется. Head 0 зарезервирован для интерфейса. Не переключайся на физические выходы для проверки макета. Кнопка отката касается реальной сцены Designer.</p><h3>Калибровка льда</h3><p>«Калибровка» открывает полноэкранную панель прежнего Ice Calibration. Выбери поверхность или создай ледовую площадку. Задай размеры, назначь проекторы или используй авторасстановку. Для предварительного просмотра нажми «Рассчитать точки и сетку». Можно сразу нажать «Сохранить в сцене как Screen2 OBJ». Если сетки нет или геометрия изменилась, программа пересчитает её перед подтверждением. Для выгрузки отдельного файла открой «Маркеры» и нажми OBJ. Сохрани результат в локальной сцене как Screen2 OBJ, если хочешь оставить его в проекте. Перед закрытием сохрани нужные расчёты. Крестик возвращает к предыдущему разделу.</p><p>После расчёта выбери «Маркеры». Нажми точку на карте или выбери ID справа. В карточке показаны размеры для рулетки. Раздел «Разметка» открывает также калькулятор двух рулеток. В карте проверь точки P для QuickCal и независимые C для проверки швов. Поворот и отражения меняют только вид карты. Для печати выгрузи монтажную карту, открой HTML в браузере и нажми ⌘P. Доступны ведомость, карточки и CSV. Не путай расстояние вдоль оси с прямой диагональю от A или B.</p><p>Для работы на площадке сохранены измерения рулетками, QuickCal, пульт планшета, блокировка калибровки и Dynamic Blend. Не снимай блокировку для обхода предупреждений. Проверку швов выполняют после измерений C. Для локального теста пропусти команды подключения и передачи.</p><h3>Синхронизация</h3><p>Кнопка «Синхронизация» открывает настройки. Выбери одну строку с нужным объёмом переноса. Для виртуальной раскладки используй «Только выходы». Для реальной передачи открой «Подключение», проверь адрес и нажми «Проверить подключение и сцену». На втором шаге проверь идентичность проекта и Stage. Это проверка подключения, подробное сравнение всех объектов не выполняется. Начало синхронизации запускает штатные проверки и подтверждение. Итог смотри в «Результате» и журнале. Параметры подключения, выходов, дополнительные настройки и журнал раскрываются отдельно. Запись в Designer возможна. Для знакомства с интерфейсом ограничься виртуальным планом.</p><p>Перед реальным переносом проверь резервную копию, Solo, адрес, проект и Stage. При несовпадении остановись. Если Designer не зарегистрировал ресурс и показывает WAIT_REOPEN, сохрани отчёт и проверь регистрацию перед повтором. В этой версии всё ещё может потребоваться переоткрытие проекта.</p><h3>Как сравнить с прежним интерфейсом</h3><p>«Классика» показывает прежнюю панель вкладок с тем же открытым проектом. «Гибрид» возвращает новую навигацию. Прежняя базовая калибровка доступна через меню «Вид». Для проверки сохранения экспортируй копию, открой её снова и сравни объекты, назначения проекторов, PNG, шкалу, выходы и сохранённые точки.</p><p>Если заметишь ошибку, запиши раздел, действие и ожидаемый результат. Для проблемы с синхронизацией приложи отчёт без сетевых адресов и личных данных.</p></article>";
 // Only the stage renderer enters this scope. Feed raster and export use normal media.
 // Alpha-preserving variants of the editor's direct, mapped, layered and mask passes.
 function directObjectMedia(o){if(!mediaShow||!o)return null;let a=mediaAsset(o.mediaId),el=mediaElement(a),[W,H]=resolution(o);if(!a||!mediaReady(el)||W<1||H<1)return null;let mask=o.type==='mask'?texture(o):null;if(o.type==='mask'&&!mask)return null;let key='hyView:'+'obj:'+o.id+':'+a.id+':'+W+':'+H+':'+(o.mediaFit||'native')+':'+(a.kind==='video'?mediaTick:0);let r=mediaFrameCache.get(key);if(r)return r;let [w,h]=mediaSize(W,H),c=mediaCanvas(w,h),g=c.getContext('2d');mediaFit(g,el,w,h,W,H,o.mediaFit||'native');if(mask){g.globalCompositeOperation='destination-in';g.drawImage(mask,0,0,w,h)}if(mediaFrameCache.size>100)mediaFrameCache.clear();mediaFrameCache.set(key,c);return c}
@@ -3305,9 +3344,13 @@ function layout02(){
  const actions=$('.stage-actions'),header=$('header'),camera=document.createElement('select');
  const projects=[...tools.querySelectorAll('button')].find(b=>['Projects','Проекты','Мои проекты'].includes(b.textContent.trim()));
  if(projects){projects.textContent='Проекты';$('#projectName').after(projects);projects.after($('#save'))}
- const creation=actions.querySelector('.command-group');
- if(creation&&$('#tree')){creation.classList.add('leftCreate080');$('#tree').before(creation)}
- const css=document.createElement('style');css.textContent='body.hybrid .leftCreate080{display:flex;flex-wrap:wrap;gap:5px;padding:8px;border-bottom:1px solid var(--line)}.leftCreate080 button,.leftCreate080 select{max-width:100%;min-width:0}.leftCreate080 .command-label{display:none}header .brand{display:flex;align-items:center;gap:6px}header .brandmark{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}#modal.hyIce #modalCancel{order:-1;margin-right:auto}';document.head.append(css);
+ const creation=document.createElement('div');
+ creation.className='leftCreate080';
+ for(const id of ['shapeMenu','addIce','addPJ']){
+  const control=$('#'+id);if(control){control.classList.remove('d3pbHidden050');creation.append(control)}
+ }
+ $('#tree').before(creation);
+ const css=document.createElement('style');css.textContent='body.hybrid.stage-tools-hidden .leftCreate080 #shapeMenu,body.hybrid.stage-tools-hidden .leftCreate080 #addIce,body.hybrid.stage-tools-hidden .leftCreate080 #addPJ{display:initial}body.hybrid .leftCreate080{display:flex;flex-wrap:wrap;gap:5px;padding:8px;border-bottom:1px solid var(--line)}.leftCreate080 button,.leftCreate080 select{max-width:100%;min-width:0}.leftCreate080 .command-label{display:none}header .brand{display:flex;align-items:center;gap:6px}header .brandmark{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}#modal.hyIce #modalCancel{order:-1;margin-right:auto}';document.head.append(css);
  camera.id='hyCamera';camera.setAttribute('aria-label','Вид сцены');
  const views=[...document.querySelectorAll('.viewbar [data-view]')];
  views.forEach((v,i)=>camera.add(new Option(['Перспектива','Сверху','Спереди','Сбоку'][i]||v.textContent,i)));
@@ -3563,23 +3606,34 @@ function overviews02(){
 
  sync.textContent='Синхронизация';sync.id=sync.id||'hySyncButton';
  const connection=document.createElement('button');connection.type='button';connection.id='designerConnection080';connection.setAttribute('aria-live','polite');sync.after(connection);
+ const desktopEndpoint=location.protocol==='http:'&&location.hostname==='127.0.0.1';
+ async function readConnection(ep,signal){
+  const infoResponse=await fetch('/bridge/info',{cache:'no-store',signal});
+  if(!infoResponse.ok)throw Error('Bridge unavailable');
+  const {token}=await infoResponse.json();
+  const response=await fetch('/bridge/show/0310',{method:'POST',signal,headers:{'X-D3PB-Token':token,'Content-Type':'application/json'},body:JSON.stringify({host:ep.host,port:ep.port,op:'probe'})});
+  if(!response.ok)throw Error('Designer probe failed');
+  const payload=await response.json();
+  return payload.value??payload;
+ }
  const endpoint=()=>{try{const e=JSON.parse(localStorage.getItem('d3pb-endpoint')||'{}');return typeof e.host==='string'&&e.host.trim()&&Number.isInteger(e.port)&&e.port>0&&e.port<=65535?e:null}catch{return null}};
  const key=e=>e?e.host+':'+e.port:'';
- let checking=false,last=null;
+ let checking=false,last=null,retryAfter=0;
  function paintConnection(){
   const ep=endpoint(),same=last&&last.key===key(ep),fresh=same&&Date.now()-last.at<30000;
-  const state=!ep?'unset':!localDesktop?'offline':checking&&!fresh?'checking':fresh&&last.ok?'online':fresh?'offline':'unknown';
+  const state=!ep?'unset':!desktopEndpoint?'offline':checking?'checking':fresh&&last.ok?'online':fresh?'offline':'unknown';
   const labels={unset:'d3: не настроен',offline:'d3: нет связи',checking:'d3: проверка…',online:'d3: подключён',unknown:'d3: не проверен'};
-  connection.textContent=labels[state];connection.style.color=state==='online'?'#65d68a':state==='offline'?'#ff8080':state==='checking'?'#e4b85c':'var(--muted)';
+  if(connection.textContent!==labels[state])connection.textContent=labels[state];connection.style.color=state==='online'?'#65d68a':state==='offline'?'#ff8080':state==='checking'?'#e4b85c':'var(--muted)';
   connection.title=(ep?key(ep):'Адрес не задан')+(same?' · '+new Date(last.at).toLocaleTimeString():'')+' · '+labels[state];
  }
  async function checkConnection(){
-  if(checking)return;
-  const ep=endpoint();if(!ep||!localDesktop){last=null;paintConnection();return}
+  if(checking||Date.now()<retryAfter||$('#modal').open)return;
+  const ep=endpoint();if(!ep||!desktopEndpoint){last=null;paintConnection();return}
   checking=true;paintConnection();
-  try{const r=await iceSend0528(ep,{op:'probe'});if(key(endpoint())===key(ep))last={key:key(ep),at:Date.now(),ok:r.status==='OK'&&Array.isArray(r.identity)&&r.identity.length===3&&r.identity.every(Boolean)&&Array.isArray(r.stage)}}
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);
+  try{const r=await readConnection(ep,controller.signal);if(key(endpoint())===key(ep))last={key:key(ep),at:Date.now(),ok:r.status==='OK'&&Array.isArray(r.identity)&&r.identity.length===3&&r.identity.every(v=>typeof v==='string'&&v.trim())&&Array.isArray(r.stage)}}
   catch{if(key(endpoint())===key(ep))last={key:key(ep),at:Date.now(),ok:false}}
-  finally{checking=false;paintConnection()}
+  finally{clearTimeout(timer);if(controller.signal.aborted)retryAfter=Date.now()+30000;checking=false;paintConnection()}
  }
  connection.onclick=()=>{const ep=endpoint();if(!ep){sync.click();return}alert(connection.title);checkConnection()};
  setInterval(()=>{if(!document.hidden)checkConnection()},10000);setInterval(paintConnection,1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkConnection()});paintConnection();checkConnection();

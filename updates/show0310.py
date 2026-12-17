@@ -304,7 +304,32 @@ def protected_feed534(base,q,solo,execute):
             (folder/(key+'.pending.json')).unlink(missing_ok=True)
         return reply
 
+# Python 2 Designer exposes some names as bytes while JSON returns Unicode.
+REMOTE_IDENTITY_TEXT = """
+def d3pb_identity_text(value):
+    if isinstance(value, bytes):
+        try:return value.decode('utf-8')
+        except UnicodeDecodeError:return value.decode('mbcs')
+    try:
+        if isinstance(value, unicode):return value
+    except NameError:pass
+    if isinstance(value, str):return value
+    return d3pb_identity_text(str(value))
+"""
+
+def unicode_identity_script(script):
+    name="str(getattr(state,'projectName','') or '')"
+    if name not in script:
+        return script
+    script=script.replace(name,"d3pb_identity_text(getattr(state,'projectName','') or '')")
+    script=script.replace('str(st.path),str(st.uid)','d3pb_identity_text(st.path),d3pb_identity_text(st.uid)')
+    script=script.replace('str(s.path),str(s.uid)','d3pb_identity_text(s.path),d3pb_identity_text(s.uid)')
+    return REMOTE_IDENTITY_TEXT+script
+
 def show0310(d,target,solo,execute):
+    bridge_execute=execute
+    def execute(base,script):
+        return bridge_execute(base,unicode_identity_script(script))
     op=d.get('op')
     if op in ('workspaceInfo','workspaceOpen','projectList','projectSave','projectRead','projectDelete','reportSave','artifactSave'): return workspace_op(d)
     if op in ('updateCheck','updateInstall'): return local_show_update(d)

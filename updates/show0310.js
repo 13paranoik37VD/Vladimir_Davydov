@@ -388,6 +388,13 @@ function open0310(prefill={}){
  });
  $('#autoRoot043').onclick=guard(async()=>{const p=params();manualRoot050=false;await smartCheck043(p,true);out(await probe(p))});
 
+ function rootFailure080(result){
+  const detail=String(result?.serverResponse?.status?.message||result?.message||'');
+  if(detail.includes('Active project or Stage changed'))return 'Designer отклонил сверку проекта или Stage. Проверь открытый проект и повтори проверку.';
+  if(detail.includes('Wrong active project root'))return 'Designer отклонил папку текущего проекта. В разделе подключения нажми «Найти папку проекта».';
+  if(result?.status==='CONNECTION_ERROR')return 'Связь с Designer потеряна при проверке папки проекта.';
+  return 'Не удалось подтвердить папку проекта Windows ('+String(result?.status||'нет ответа')+'). Подробности в журнале операций.';
+ }
  async function ready(p,write=true){const version=await send(p,{op:'version'});if(version.bridgeVersion!==VERSION)throw Error('Bridge '+String(version.bridgeVersion||'?')+' / требуется '+VERSION+' (UI '+appVersion+') — полностью перезапусти приложение из Applications');await smartCheck043(p,!manualRoot050);const v=await probe(p);if(write)assertSmartBindings080(project,v,true);if(!$('#result310')||!$('#modal').open)throw Error('Cancelled');try{localStorage.setItem('d3pb-endpoint',JSON.stringify({host:p.host,port:p.port}));localStorage.setItem('d3pb-mesh-root:'+p.host,p.root)}catch{}mediaCache.clear();uploadCache.clear();return v}
  function guard(fn){return async()=>{if(busy||restartRequired)return;busy=true;const from=log.length,reportProject={projectId300:projectID300(project),name:project.name};const buttons=['#all312','#map310','#maps310','#timeline310','#probe310','#update311','#advanced312','#find043','#autoRoot043','#servers043','#host310','#port310','#root310','#topology050','#feeds050','#undo0534','#virtual0534','#sync050','#screenPose0522','#projectorPose0522','#repair054','#calibration051','#newTracks051','#blend050','#gamma050','#power050','#tracks050','#feedUnits050','#units310','#tl310','#existing310','#mode057','#timing057','#pjSync058','#feedMode058','#feedMap058','#headSizes058','#headMap0534','#feedBind0534','#feedCSV0534','#feedInventory058','#feedSuggest0532'].map(id=>$(id)).filter(Boolean);for(const b of buttons)b.disabled=true;try{await fn()}catch(e){out({status:'ERROR',message:e.message||String(e)})}finally{if(localDesktop&&log.length>from&&!restartRequired){try{const saved=await saveReportDisk('Build_'+appVersion,{version:appVersion,entries:log.slice(from)},reportProject);if($('#progress310'))$('#progress310').title='Отчёт: '+saved.path}catch(e){warnWorkspace(e);if($('#progress310'))$('#progress310').title='Не удалось сохранить отчёт: '+e.message}}busy=false;for(const b of buttons)if(b.isConnected&&!restartRequired)b.disabled=false}}}let restartRequired=false;
  const key=n=>String(n||'').replace(/\\/g,'/').split('/').pop().replace(/\.apx$/i,'').toLowerCase();
@@ -713,7 +720,7 @@ function open0310(prefill={}){
    assertOpen();const exists=stageMatch(v,j);const local=project.objects.find(o=>o.id===j.body.id);if(exists&&iceLocked0528(local)){out({operation:'stage',status:'EXISTING',name:j.name,kind:j.kind,calibrationProtected:true});continue}if(exists&&(!j.mesh||!$('#repair054').checked)){out({operation:'stage',status:'EXISTING',name:j.name,kind:j.kind,meshAudit:j.mesh?'disabled':undefined,uvOrientation0520:j.body.uvExport0515||undefined});continue}
    if(j.kind==='projector'&&pending.length){out({operation:'stage',status:'DEFERRED',name:j.name,message:'Сначала зарегистрируй OBJ'});continue}
    $('#progress310').textContent='Stage: '+j.name;
-   const check=await send(p,{op:'verifyRoot',identity});if(check.status!=='ROOT_OK')throw Error('Не подтверждена папка проекта Windows');
+   const check=await send(p,{op:'verifyRoot',identity});if(check.status!=='ROOT_OK')throw Error(rootFailure080(check));
    let result,request=null;
    try{
     if(j.kind==='projector'){
@@ -987,7 +994,7 @@ function open0310(prefill={}){
   let v=await ready(p);
   if(reviewed&&(reviewed.host!==p.host||reviewed.port!==p.port||!sameIdentity(reviewed.identity,v.identity)))throw Error('Проект или Stage изменился. Повтори проверку.');
   const identity=v.identity.slice(),trackUid=v.timeline?.uid;const trackJobs=doTimeline?await tracks050(p,v,tl):[];if(trackJobs.some(j=>!j.track&&!j.create)&&!trackUid)throw Error('Открой нужный Track в Designer');
-  const root=await send(p,{op:'verifyRoot',identity});if(root.status!=='ROOT_OK'){out(root);throw Error('Папка текущего проекта не подтверждена')}
+  const root=await send(p,{op:'verifyRoot',identity});if(root.status!=='ROOT_OK'){out(root);throw Error(rootFailure080(root))}
   if(!confirm('Build / Sync ['+mode+'] → Solo-проект '+v.identity[0]+'\n'+stage.objects.length+' объектов Stage; '+screens.length+' экранов; '+trackJobs.reduce((n,j)=>n+j.tl.clips.length,0)+' клипов в '+trackJobs.length+' Timeline; новых Track: '+trackJobs.filter(j=>j.create).length+'.\n'+trackJobs.map(j=>j.tl.name+' → '+(j.create?'новый Track '+j.tl.name:j.track?.path||v.timeline?.path)).join('\n')+'\n'+p.root+'\nFeed layout: '+($('#feeds050').checked?'да':'нет')+'; режим Feeds: '+($('#feedMode058').value==='plan'?'виртуальный':'физический')+'; исправление ранее импортированных OBJ: '+($('#repair054').checked?'да, только подтверждённые':'нет')+'; изменение совпадающих позиций: '+($('#screenPose0522').checked?'да':'нет')+'.\nПроекторы: '+($('#calibration051').checked?'ЗАМЕНИТЬ наведение, оптику и roll':$('#projectorPose0522').checked?'ЗАМЕНИТЬ position / aim; сохранить оптику и roll':'сохранить настройки Designer')+' (с отчётом до изменения)'+'.\nФизическая раскладка может изменить изображение на дисплеях. Продолжить?'))return;
   out({status:'BUILD_STARTED',mode,identity,root:root.root,objects:stage.objects.length,timeline:tl?.name||null,hotfix:'0528',iceCalibrationLocked:!!project.ice0528?.locked,screenPoseRequested:doStage&&$('#screenPose0522').checked,projectorPoseRequested:doStage&&($('#projectorPose0522').checked||$('#calibration051').checked),fullCalibrationRequested:doStage&&$('#calibration051').checked,dynamicBlendRequested:mode==='all'&&$('#blend050').checked});
   let projectorBaseline=null,projectorDesired=null;

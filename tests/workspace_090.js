@@ -16,7 +16,7 @@ const {chromium}=require('playwright');
  try{
   page.on('pageerror',e=>errors.push(String(e)));
   page.on('dialog',d=>{
-   return d.type()==='prompt'?d.accept('1'):d.accept()
+   assert.notEqual(d.type(),'prompt');return d.accept()
   });
   await page.route('**/*',async route=>{
    const r=route.request();
@@ -42,6 +42,14 @@ const {chromium}=require('playwright');
     assert.equal(q.surface.uid,surface.uid);assert.equal(q.projectors[0].uid,pj.uid);
     return answer(q.stamp?{status:'APPLIED',references:q.points.map(p=>({name:p.name,uid:'32'}))}:
      {status:'REFS_PREVIEW',stamp:'b'.repeat(64),create:q.points.map(p=>p.name),existing:[]});
+   case 'calEditor090':
+    assert.equal(q.projector.uid,pj.uid);assert.equal(q.confirm,true);
+    return answer({status:'EDITOR_REQUESTED',open:q.open,projector:pj.uid});
+   case 'iceAudit0528':{
+    const point=requests.findLast(q=>q.op==='calRefs090').points[0];
+    return answer({status:'OK',references:[{uid:'32',name:point.name,parent:surface.uid,world:point.world}],
+     projectors:[{uid:pj.uid,method:'QuickCal',points:[{uid:'32',poses:1,pixel:[405,201]}]}]})
+   }
    case 'calLineup090':
     assert.deepEqual(q.pixel,[400,200]);assert.equal(q.confirm,true);
     return answer({status:'LINEUP_CONFIRMED',projector:{uid:pj.uid,method:'QuickCal'},reference:{uid:'32'},pixel:q.pixel});
@@ -80,7 +88,8 @@ const {chromium}=require('playwright');
   reset=true;await page.click('#hyBack');
   await page.click('#hyReview');await page.click('#all312');
   await page.waitForFunction(()=>document.querySelector('.hyFlow .now')?.textContent.includes('Результат'));
-  assert.equal(requests.filter(q=>q.op==='feed058'&&!q.preview).length,2);
+  assert.equal(requests.filter(q=>q.op==='feed058'&&!q.preview).length,1);
+  assert.match(await page.innerText('.hySummary'),/уже подтвердил назначения/);
   await page.click('#hyBack');
   await page.click('#feedInventory058');
   await page.waitForFunction(()=>!document.querySelector('#feedInventory058').disabled&&document.querySelector('[data-machine]').options.length===2);
@@ -92,7 +101,7 @@ const {chromium}=require('playwright');
   await page.selectOption('#feedMode058','machines');
   await page.click('#hyReview');await page.click('#all312');
   await page.waitForFunction(()=>document.querySelector('.hyFlow .now')?.textContent.includes('Результат'));
-  assert.equal(requests.filter(q=>q.op==='feed058'&&!q.preview).length,3);
+  assert.equal(requests.filter(q=>q.op==='feed058'&&!q.preview).length,1);
   assert(!requests.some(q=>q.op==='verifyRoot'));
   await page.click('#modalCancel');
   await page.locator('#hyTop').getByRole('button',{name:'Калибровка',exact:true}).click();
@@ -112,14 +121,23 @@ const {chromium}=require('playwright');
   await page.fill('#calHost090','192.0.2.1');
   await page.click('#calTransfer090');
   await page.getByText('Designer подтвердил точки: 1').waitFor();
-  await page.fill('#calPixelX090','400');await page.fill('#calPixelY090','200');
+  await page.click('#calOpenEditor090');
+  await page.getByText(/В Designer выбери Line up points/).waitFor();
+  await page.click('#calCloseEditor090');
+  await page.getByText('Designer получил команду возврата к контенту.').waitFor();
+  await page.click('#calRaster090');
+  await page.fill('#calPixelX090','399');await page.fill('#calPixelY090','200');
+  await page.locator('#calRaster090').focus();await page.keyboard.press('ArrowRight');
+  assert.equal(await page.inputValue('#calPixelX090'),'400');
   await page.click('#calLineup090');
   await page.waitForFunction(()=>!document.querySelector('#calLineup090').disabled);
   assert.match(await page.innerText('#calStatus090'),/QuickCal подтверждён: PJ_01/);
+  await page.click('#calRead090');
+  await page.getByText(/Совмещение считано/).waitFor();
   await page.click('#modalOK');
   await page.click('#save');
   const saved=await page.evaluate(()=>loadProject(JSON.stringify(snapshot0214(project))).universalCal090);
-  assert.deepEqual(saved.results[0].pixel,[400,200]);
+  assert.deepEqual(saved.results[0].pixel,[405,201]);
   assert.equal(saved.points[0].xyz[0],1.25);
   assert.deepEqual(errors,[]);
   console.log('Compact 800×600 raster and zoom, physical Auto and repeat, volume/plane picking, QuickCal and save verified.');

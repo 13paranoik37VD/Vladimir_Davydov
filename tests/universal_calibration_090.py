@@ -63,6 +63,28 @@ class UniversalCalibration(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'Existing reference differs'):
             self.send(points=[dict(self.q['points'][0],world=[11,2,0])])
 
+    def test_editor_requires_external_output(self):
+        p=self.env['state'].stage.projectors[0]
+        p.config=object()
+        calls=[]
+        self.d3.state=Record(activeEditorMan=Record(sendActiveGuiEditor=lambda config,mode:calls.append((config,mode))))
+        feed=Record(uid='feed',headConfigs=[Record(name='GUI',resolution=Record(x=1920,y=1080)),
+                                           Record(name='',resolution=Record(x=800,y=600))],
+                    feedRects=[Record(referenceDisplay=p,head=0)])
+        self.env['state'].feed=feed
+        m=Record(uid='machine',feed=feed,hasDedicatedGui=True,isGuiVisible=True,
+                 findDisplayAdapterList=lambda:Record(allOutputs=lambda:[Record(mode='1920x1080@60'),Record(mode='800x600@60')],
+                                                      allVfcs=lambda:[]))
+        self.env['d3NetManager']=Record(localMachine=m)
+        op=dict(op='calEditor090',projector=self.q['projectors'][0],open=True,confirm=True)
+        with self.assertRaisesRegex(ValueError,'confirmed external outputs'):
+            self.send(**op)
+        self.assertFalse(calls)
+        feed.feedRects[0].head=1
+        self.assertEqual(self.send(**op)['status'],'EDITOR_REQUESTED')
+        self.assertEqual(self.send(**dict(op,open=False))['status'],'EDITOR_REQUESTED')
+        self.assertEqual(calls,[(p.config,True),(p.config,False)])
+
     def test_quickcal_confirmed_pixel(self):
         identity=self.q['identity']
         fake=dict(status='LINEUP_TARGET',identity=identity,

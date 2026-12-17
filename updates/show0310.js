@@ -946,6 +946,7 @@ function open0310(prefill={}){
    if(plan.serverCount!==1||physical.length!==1||!plan.tiles.length||plan.tiles.some(t=>t.output!==1))throw Error('Есть физический выход. Сверь назначения во вкладке Feeds и выбери физический режим.');
    const m=physical[0];
    groups=feedRoutes0534(inv,plan,m.uid,'',false);
+   $('#feedMap058').value=m.uid;$('#headMap0534').value='';
    return buildFeeds050(p,{identity:inv.identity},groups)
   }
   if(inv.machines.some(m=>['manual','missing','ambiguous','raster_mismatch'].includes(m.physical?.status)))
@@ -990,39 +991,43 @@ function open0310(prefill={}){
   }else throw Error('Invalid Feed mode');
   const batch=crypto.randomUUID();
   const requests=groups.map(g=>({batch,verifiedHeads:g.feed.heads.map(h=>[h.name,h.resolution]),op:'feed058',deviceCheck:true,identity:v.identity,feedUid:g.feed.uid,feedPath:g.feed.path,machineUid:g.machineUid,units:$('#feedUnits050').value,headResolution:plan.headResolution,tiles:g.tiles,createHeads:false,sync:$('#sync050').checked}));
-  const details=[],conflicts=[];
+  const details=[],conflicts=[],writes=[];
   for(const [i,request] of requests.entries()){
-   assertOpen();const label=groups[i].label;
-   const r=await send(p,{...request,preview:true});
-   out({operation:'physicalFeed',machine:label,...r});
-   if(r.status!=='FEED_PREVIEW'||!r.stamp||r.diff?.length!==request.tiles.length){
-    conflicts.push(label+' · конфликт · '+feedError0534(r));continue
+   assertOpen();const g=groups[i],label=g.label,m=inv.machines.find(m=>m.uid===g.machineUid);
+   const preview=await send(p,{...request,preview:true});
+   out({operation:'physicalFeed',machine:label,...preview});
+   if(preview.status!=='FEED_PREVIEW'||!preview.stamp||preview.diff?.length!==request.tiles.length){
+    conflicts.push(label+' · '+feedError0534(preview));continue
    }
-   request.previewStamp=r.stamp;
-   request.externalHeads=[...new Set(r.diff.flatMap(d=>d.before?[d.before.head,d.head]:[d.head]))];
-   for(const d of r.diff)details.push(label+' · '+d.action+' · '+d.source+' → head '+d.head+' ['+d.dst.join(', ')+']');
-   if(r.missingHeads.length)conflicts.push(label+' · не хватает внешних выходов')
+   request.previewStamp=preview.stamp;
+   request.externalHeads=[...new Set(preview.diff.flatMap(d=>d.before?[d.before.head,d.head]:[d.head]))];
+   const outputs=m?.physical?.outputs||[];
+   if(preview.missingHeads.length||request.externalHeads.some(h=>h<1||h>31||!outputs.some(c=>c.head===h))){
+    conflicts.push(label+' · есть неподтверждённый или управляющий выход');continue
+   }
+   for(const d of preview.diff){
+    const output=outputs.find(c=>c.head===d.head),action={create:'добавить',update:'обновить',unchanged:'уже назначен'}[d.action];
+    details.push(d.source+' → '+label+' / '+output.name+' · '+output.resolution.join('×')+' · '+action)
+   }
+   if(preview.diff.some(d=>d.action!=='unchanged'))writes.push(i)
   }
   assertOpen();
+  inventoryCache0534=inv;renderBoard0534();
   $('#inventory0534').textContent=[...conflicts,...details].join('\n');
-  if(conflicts.length){$('#panel0534').open=true;$('#detail0534').open=true}
+  $('#panel0534').open=true;$('#detail0534').open=true;
   if(conflicts.length)throw Error('Ничего не применено. '+conflicts.join(' / '));
-  for(const [index,g] of groups.entries()){
-   const destinations=requests[index].externalHeads;
-   if(destinations.some(h=>h<1||h>31||!g.feed.heads.some(c=>c.head===h)))throw Error('GUI или неизвестный выход');
-   const labels=destinations.map(h=>{const c=g.feed.heads.find(x=>x.head===h);return 'Head '+h+' · '+(c.name||'без имени')+' · '+c.resolution.join('×')});
-   const sequence=destinations.join(',');
-   const response=prompt([g.label+' · проверка внешних выходов',...labels,'Сверь каждый номер на оборудовании. Только для проверенных внешних выходов введи номера Head через запятую в указанном порядке. Если экран один, есть GUI или подключение неизвестно, нажми «Отмена».'].join('\n'));
-   if(response?.replace(/\s/g,'')!==sequence){out({operation:'physicalFeed',status:'SKIPPED',message:'Физические выходы не подтверждены'});return}
+  if(!writes.length){
+   out({operation:'feedReadback',status:'OK',message:'Designer уже подтвердил назначения. '+details.join(' · ')});
+   return
   }
-  if(!confirm('Применить Feed layout в Solo?\n'+details.join('\n')+'\nИзображение на дисплеях может измениться.')){
-   out({operation:'physicalFeed',status:'SKIPPED',message:'Feed apply declined'});return
+  if(!confirm('Подтвердить физические назначения в '+v.identity[0]+'?\n\n'+details.join('\n')+'\n\nПроверь, что перечисленные Outputs подключены к проекторам. Изображение может измениться.')){
+   out({operation:'physicalFeed',status:'SKIPPED',message:'Оператор отменил запись. '+details.join(' · ')});return
   }
   const b=await saveReportDisk('Feeds_before_058',{identity:v.identity,inventory:inv,plan,requests,details});
   out({operation:'physicalFeed',status:'BACKUP_SAVED',path:b.path});
   const applied=[];
-  for(const [i,request] of requests.entries()){
-   const label=groups[i].label;
+  for(const i of writes){
+   const request=requests[i],label=groups[i].label;
    try{
     assertOpen();const r=await send(p,{...request,externalVerified:true});out({operation:'physicalFeed',machine:label,...r});
     if(r.status!=='APPLIED'||r.created+r.updated+r.reused!==request.tiles.length)throw Error(r.status==='APPLIED'?'Нет подтверждения readback':feedError0534(r));
@@ -1044,7 +1049,7 @@ function open0310(prefill={}){
     if(check.status!=='FEED_PREVIEW'||check.diff?.length!==request.tiles.length||check.diff.some(d=>d.action!=='unchanged'))throw Error('Раскладка '+groups[i].label+' не подтверждена при повторном чтении.');
    }
    inventoryCache0534=fresh;renderBoard0534();
-   out({operation:'feedReadback',status:'OK',inventory:fresh})
+   out({operation:'feedReadback',status:'OK',message:'Designer подтвердил назначения. '+details.join(' · '),inventory:fresh})
   }
  }
  async function syncTargets058(p,v){
@@ -2896,6 +2901,11 @@ function openCal090(){
   '<div class="row"><label>Точка <select id="calPoint090"></select></label>'+['X','Y','Z'].map((a,i)=>'<label>'+a+' (м) <input style="width:8em" type="number" step=".001" id="calCoord090_'+i+'"></label>').join('')+
   '<button id="calEdit090">Применить координаты</button><button id="calRemove090">Удалить точку</button></div>'+
   '<details class="section" open><summary>Designer и QuickCal</summary><div class="row"><label>IP <input id="calHost090" value="'+safe(ep.host)+'"></label><label>Порт <input type="number" id="calPort090" value="'+safe(ep.port)+'"></label><button id="calTransfer090">Проверить и перенести точки</button></div>'+
+  '<p>Выбери P на модели. На физическом объекте найди соответствующий угол или метку и совмести с ним светящийся курсор.</p>'+
+  '<div class="row"><button id="calOpenEditor090">Открыть QuickCal в Designer</button><button id="calCloseEditor090">Вернуть показ контента</button><button id="calRead090">Считать совмещение</button></div>'+
+  '<p id="calPointHint090"></p><canvas id="calRaster090" width="800" height="600" tabindex="0" aria-label="Растр проектора, перетаскивание и стрелки" style="display:block;width:100%;height:auto;max-height:30vh;object-fit:contain;background:#111922;border:1px solid #536470;touch-action:none"></canvas>'+
+  '<p class="note">Растр на Mac задаёт координаты. Отправь позицию, чтобы увидеть её в режиме QuickCal. Для точного совмещения можно двигать метку в Designer и считать результат обратно.</p>'+
+  '<div class="row"><label>Шаг стрелок <select id="calRasterStep090"><option>1</option><option>5</option><option>10</option></select></label></div>'+
   '<div class="row"><label>Проектор <select id="calLineupPj090"></select></label><label>X (px) <input type="number" id="calPixelX090" min="0"></label><label>Y (px) <input type="number" id="calPixelY090" min="0"></label><button id="calLineup090">Отправить позицию QuickCal</button></div></details>'+
   '<p id="calStatus090" role="status"></p>',()=>{
    if(busy||owner!==project)return false;
@@ -2906,8 +2916,46 @@ function openCal090(){
  for(const o of targets)objectSelect.add(new Option(o.name,o.id,false,o.id===draft.target));
  for(const o of projectors)pjSelect.add(new Option(o.name,o.id,false,draft.projectors.includes(o.id)));
  let triangles=calTriangles090(target()),hit=[];
+ let screenPoints=[];
  const picked=()=>draft.points.find(p=>p.id===pointId);
  const selectedPj=()=>projectors.find(o=>o.id===lineupPj.value);
+ const raster=$('#calRaster090'),rasterCtx=raster.getContext('2d'),pointHint=$('#calPointHint090');
+ function paintRaster(){
+  const pj=selectedPj(),[w,h]=pj?resolution(pj):[800,600];
+  const size=Math.min(1,840/Math.max(w,h)),W=Math.max(1,Math.round(w*size)),H=Math.max(1,Math.round(h*size));
+  if(raster.width!==W||raster.height!==H){raster.width=W;raster.height=H}
+  raster.style.width='min(100%, '+Math.round(250*w/h)+'px)';
+  rasterCtx.clearRect(0,0,W,H);
+  rasterCtx.strokeStyle='#405763';rasterCtx.beginPath();
+  for(let i=1;i<8;i++){const x=i*W/8,y=i*H/8;rasterCtx.moveTo(x,0);rasterCtx.lineTo(x,H);rasterCtx.moveTo(0,y);rasterCtx.lineTo(W,y)}
+  rasterCtx.stroke();
+  const x=px.valueAsNumber*W/w,y=py.valueAsNumber*H/h;
+  if(!Number.isFinite(x)||!Number.isFinite(y))return;
+  rasterCtx.strokeStyle='#ffc374';rasterCtx.lineWidth=2;rasterCtx.beginPath();
+  rasterCtx.moveTo(x-14,y);rasterCtx.lineTo(x+14,y);rasterCtx.moveTo(x,y-14);rasterCtx.lineTo(x,y+14);
+  rasterCtx.stroke()
+ }
+ function setPixel(x,y){
+  const pj=selectedPj();if(!pj||busy||!picked())return;
+  const [w,h]=resolution(pj);
+  px.value=clamp(Math.round(x),0,w-1);py.value=clamp(Math.round(y),0,h-1);paintRaster()
+ }
+ function rasterPointer(e){
+  const pj=selectedPj();if(!pj)return;
+  const box=raster.getBoundingClientRect(),[w,h]=resolution(pj),scale=Math.min(box.width/w,box.height/h);
+  setPixel((e.clientX-box.left-(box.width-w*scale)/2)/scale,(e.clientY-box.top-(box.height-h*scale)/2)/scale)
+ }
+ raster.onpointerdown=e=>{if(e.button!==0||busy)return;raster.setPointerCapture(e.pointerId);rasterPointer(e)};
+ raster.onpointermove=e=>{if(raster.hasPointerCapture(e.pointerId))rasterPointer(e)};
+ raster.onkeydown=e=>{
+  const delta={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+  if(!delta||!selectedPj()||!picked())return;
+  e.preventDefault();e.stopPropagation();
+  const step=Number($('#calRasterStep090').value),[w,h]=resolution(selectedPj());
+  setPixel((px.value?px.valueAsNumber:w/2)+delta[0]*step,(py.value?py.valueAsNumber:h/2)+delta[1]*step)
+ };
+ px.oninput=py.oninput=paintRaster;
+
  function save(){change(()=>owner.universalCal090=structuredClone(draft))}
  function calibrationKey(){return JSON.stringify([draft.target,draft.projectors,draft.points,target().pos,target().rot,target().scale,endpoint()])}
  function checkSession(){
@@ -2926,8 +2974,9 @@ function openCal090(){
    g.beginPath();g.moveTo(p[0][0],p[0][1]);for(const pt of p.slice(1))g.lineTo(pt[0],pt[1]);g.closePath();
    g.fillStyle='#283c47';g.strokeStyle='#6b909e';g.fill();g.stroke()
   }
+  screenPoints=draft.points.map(p=>screen(view(p.xyz)));
   draft.points.forEach((p,i)=>{
-   const [x,y]=screen(view(p.xyz));g.beginPath();g.arc(x,y,5,0,Math.PI*2);g.fillStyle=p.id===pointId?'#ffc374':'#78e0e6';g.fill();g.font='13px sans-serif';g.fillText('P'+(i+1),x+8,y-5)
+   const [x,y]=screenPoints[i];g.beginPath();g.arc(x,y,5,0,Math.PI*2);g.fillStyle=p.id===pointId?'#ffc374':'#78e0e6';g.fill();g.font='13px sans-serif';g.fillText('P'+(i+1),x+8,y-5)
   })
  }
  function showPoint(){
@@ -2936,7 +2985,9 @@ function openCal090(){
   px.value=last?Math.round(last.pixel[0]):'';py.value=last?Math.round(last.pixel[1]):'';
   $('#calEdit090').disabled=$('#calRemove090').disabled=!point;
   $('#calLineup090').disabled=!point||!pj;
-  if(last)status.textContent=pj.name+' · '+last.method+' · '+last.pixel.map(Math.round).join(', ')+' px'
+  const n=draft.points.findIndex(p=>p.id===pointId);
+  pointHint.textContent=point&&pj?'P'+(n+1)+' · '+pj.name+' · '+resolution(pj).join('×')+' px · метка Designer '+point.id+(last?' · сохранено '+last.pixel.map(Math.round).join(', ')+' px':' · ожидает совмещения'):'Выбери точку и проектор.';
+  paintRaster()
  }
  function refresh(){
   pointSelect.replaceChildren(...draft.points.map((p,i)=>new Option('P'+(i+1),p.id,false,p.id===pointId)));
@@ -2956,6 +3007,8 @@ function openCal090(){
  cv.onclick=e=>{
   if(busy||draft.points.length>=128)return;
   const r=cv.getBoundingClientRect(),at=[(e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height];
+  const marker=screenPoints.findIndex(([x,y])=>Math.hypot(x-at[0],y-at[1])<10);
+  if(marker>=0){pointId=draft.points[marker].id;refresh();return}
   let nearest=null;
   for(const f of hit){
    const w=barycentric090(at,...f.screen.map(p=>p.slice(0,2)));
@@ -3008,6 +3061,36 @@ function openCal090(){
   if(result.status!=='APPLIED'||result.references.length!==draft.points.length)throw Error(feedError0534(result));
   ready={key,identity:payload.identity};status.textContent='Designer подтвердил точки: '+result.references.length
  });
+ function editor(open){return run(async()=>{
+  const pj=selectedPj();if(!pj)throw Error('Выбери проектор.');
+  const {ep,identity,projectors:remote}=await plan();
+  const projector=remote[draft.projectors.indexOf(pj.id)];
+  if(!confirm((open?'Открыть QuickCal на выходе ':'Вернуть контент на выход ')+pj.name+' в '+identity[0]+'?'))return;
+  const result=await iceSend0528(ep,{op:'calEditor090',identity,projector,open,confirm:true});
+  checkSession();
+  if(result.status!=='EDITOR_REQUESTED')throw Error(feedError0534(result));
+  status.textContent=open?'В Designer выбери Line up points и перетащи метку на объекте. Затем нажми «Считать совмещение».':'Designer получил команду возврата к контенту.'
+ })}
+ $('#calOpenEditor090').onclick=editor(true);
+ $('#calCloseEditor090').onclick=editor(false);
+ $('#calRead090').onclick=run(async()=>{
+  const pj=selectedPj(),pt=picked();if(!pj||!pt)throw Error('Выбери точку и проектор.');
+  const {ep,identity,surface,projectors:remote,points}=await plan();
+  const audit=await iceSend0528(ep,{op:'iceAudit0528',identity});
+  checkSession();
+  if(audit.status!=='OK'||JSON.stringify(audit.identity)!==JSON.stringify(identity))throw Error('Stage изменился после проверки.');
+  const point=points.find(p=>p.name===pt.id),ref=audit.references.find(r=>r.name===pt.id&&r.parent===surface.uid&&r.world&&Math.hypot(...sub(r.world,point.world))<.001);
+  const remotePj=audit.projectors.find(p=>p.uid===remote[draft.projectors.indexOf(pj.id)].uid);
+  const match=remotePj?.points?.find(r=>r.uid===ref?.uid&&r.poses===1&&r.pixel);
+  if(!match)throw Error('Для этой точки в Designer пока нет подтверждённого совмещения.');
+  record(pj,pt,identity,remotePj,match.pixel);
+  status.textContent='Совмещение считано: '+pj.name+' · '+match.pixel.map(Math.round).join(', ')+' px'
+ });
+ function record(pj,pt,identity,remote,pixel){
+  draft.results=draft.results.filter(x=>x.projector!==pj.id||x.point!==pt.id);
+  draft.results.push({point:pt.id,projector:pj.id,projectorUid:remote.uid,identity,pixel,method:remote.method,pose:{position:remote.position,rotation:remote.rotation,aim:remote.aim,throw:remote.throw,shift:remote.shift,lineups:remote.lineups,required:remote.required}});
+  save();showPoint()
+ }
  $('#calLineup090').onclick=run(async()=>{
   const pt=picked(),pj=selectedPj(),pixel=[px.valueAsNumber,py.valueAsNumber];
   if(!pt||!pj||!pixel.every(x=>Number.isInteger(x)&&x>=0))throw Error('Выбери проектор, точку и координаты растра.');
@@ -3017,9 +3100,8 @@ function openCal090(){
   const r=await iceSend0528(ep,{...payload,op:'calLineup090',projectors:[remotePjs[draft.projectors.indexOf(pj.id)]],points:points.filter(x=>x.name===pt.id),pixel,confirm:true});
   checkSession();
   if(r.status!=='LINEUP_CONFIRMED')throw Error(feedError0534(r));
-  draft.results=draft.results.filter(x=>x.projector!==pj.id||x.point!==pt.id);
-  draft.results.push({point:pt.id,projector:pj.id,projectorUid:r.projector.uid,identity:payload.identity,pixel:r.pixel,method:r.projector.method,pose:{position:r.projector.position,rotation:r.projector.rotation,aim:r.projector.aim,throw:r.projector.throw,shift:r.projector.shift,lineups:r.projector.lineups,required:r.projector.required}});
-  save();status.textContent='QuickCal подтверждён: '+pj.name+' · '+r.pixel.join(', ')+' px'
+  record(pj,pt,payload.identity,r.projector,r.pixel);
+  status.textContent='QuickCal подтверждён: '+pj.name+' · '+r.pixel.join(', ')+' px'
  });
  refresh()
 }

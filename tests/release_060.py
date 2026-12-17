@@ -5,9 +5,9 @@ from unittest.mock import patch
 src=Path(os.environ.get('D3PB_PREVIOUS_APP','/Applications/D3 Project Builder.app'))
 sys.path.insert(0,str(src/'Contents/Resources'))
 import d3pb_show0310 as old
-assert old.SHOW_VERSION=='0.6.0'
+assert old.SHOW_VERSION=='0.6.1'
 files={name:Path('updates',name).read_bytes() for name in ['show0310.js','show0310.py']}
-files['app_manifest.json']=json.dumps(dict(version='0.6.1',ref='b'*40,jsSha256=hashlib.sha256(files['show0310.js']).hexdigest(),pythonSha256=hashlib.sha256(files['show0310.py']).hexdigest())).encode()
+files['app_manifest.json']=json.dumps(dict(version='0.8.0',ref='b'*40,jsSha256=hashlib.sha256(files['show0310.js']).hexdigest(),pythonSha256=hashlib.sha256(files['show0310.py']).hexdigest())).encode()
 def offline(argv,**kw):
     assert argv[0]=='/usr/bin/curl'
     return files[argv[-1].split('?')[0].split('/')[-1]]

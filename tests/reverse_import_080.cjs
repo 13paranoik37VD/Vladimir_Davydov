@@ -41,3 +41,25 @@ const missing=structuredClone(s);missing.stage[0].mesh={...missing.stage[0].mesh
 assert.throws(()=>guard(p,{op:'feed058'}));assert.doesNotThrow(()=>guard(p,{op:'technicalRead080'}));assert.throws(()=>guard(p,{op:'iceBlend0528'}));
 assert.notEqual(reverse(s).projectId300,p.projectId300);
 console.log('Reverse import 080: geometry, UV, UID links, native data, exact Feeds, unsupported cases, writer guard OK');
+const corners=[[0,0],[1,0],[0,1],[1,1]].map(([u,v])=>({position:[u-.5,.5-v,0],world:[8*(u-.5),3+4.5*(.5-v),0],uv:[u,v]}));
+const plane={...surface,position:[0,3,0],rotation:[0,0,0],scale:[8,4.5,1],mesh:{meshPath:'objects/mesh/rectangle.apx',topology:'NATIVE_RECTANGLE',vertices:corners,triangleCount:2}};
+const native={...s,stage:[plane,pj],machines:[],mappings:[]};
+const copyPlane=reverse(native);
+assert.equal(copyPlane.objects[0].width,8);
+assert.equal(copyPlane.objects[0].height,4.5);
+assert.equal(copyPlane.target,copyPlane.objects[0].id);
+assert.deepEqual(copyPlane.objects[1].targetIds058,[copyPlane.target]);
+for(const mod of [q=>q.mesh.vertices[0].world[1]++,q=>q.mesh.vertices[1].uv.reverse(),q=>q.mesh.meshPath='objects/mesh/other.apx',q=>q.rotation[0]=90]){
+ const altered=structuredClone(native);mod(altered.stage[0]);
+ assert(!reverse(altered).objects.some(o=>o.type==='surface'))
+}
+
+const ledRectangle080=reverse({...native,stage:[{...plane,kind:'led'}]}).objects[0];
+assert.equal(ledRectangle080.type,'led');
+assert.equal(ledRectangle080.cols*ledRectangle080.cabW,8000);
+assert.equal(ledRectangle080.rows*ledRectangle080.cabH,4500);
+assert.equal(ledRectangle080.pxW,plane.resolution[0]);
+assert.equal(ledRectangle080.pxH,plane.resolution[1]);
+const fromObj080=reverse({...native,stage:[{...surface,mesh:{...mesh,topology:'VERIFIED_OBJ'}}]}).objects[0];
+assert.deepEqual(fromObj080.uvs,mesh.vertices.map(v=>[v.uv[0],1-v.uv[1]]));
+assert.deepEqual(fromObj080.faces,mesh.faces.map(f=>f.map(i=>[i,i])));

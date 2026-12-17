@@ -88,7 +88,7 @@ function hybridMenus(groups){
   const root=document.getElementById(id);
   if(root)new MutationObserver(()=>localize(root)).observe(root,{childList:true})
  }
- const home=$('.home300');home.querySelector('.note').textContent='D3 PROJECT BUILDER   ·   0.6.1';
+ const home=$('.home300');home.querySelector('.note').textContent='D3 PROJECT BUILDER   ·   0.8.0';
  home.querySelector('.muted').textContent='Открой сохранённый проект или создай новую сцену';
  button(home.querySelector('.homeActions300'),'Инструкция',()=>{home.close();modal('D3 Project Builder · инструкция',HYBRID_GUIDE,null,'Закрыть')});
  sync.textContent='Синхронизация';sync.id=sync.id||'hySyncButton';

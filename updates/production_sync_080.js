@@ -52,7 +52,7 @@
   if(!sameSmart080(b.identity,probe.identity))throw Error('Smart Sync: другой проект / Stage');
   for(const l of b.links){
    const o=p.objects.find(o=>o.id===l.id),r=probe.stage.filter(r=>r.uid===l.uid);
-   if(!o||r.length!==1||r[0].path!==l.path||r[0].kind!==l.kind||smartName080(r[0].name)!==smartName080(o.name)||probe.stage.filter(x=>smartName080(x.name)===smartName080(o.name)).length!==1)throw Error('Smart Sync: привязка изменилась '+l.name)
+   if(!o||stageKind0517(o)!==l.kind||r.length!==1||!smartNear080(resolution(o),r[0].resolution)||r[0].path!==l.path||r[0].kind!==l.kind||smartName080(r[0].name)!==smartName080(o.name)||probe.stage.filter(x=>smartName080(x.name)===smartName080(o.name)).length!==1)throw Error('Smart Sync: привязка изменилась '+l.name)
   }
   if(requireMatches)for(const o of p.objects.filter(x=>x.visible!==false&&stageKind0517(x))){
    if(probe.stage.some(r=>smartName080(r.name)===smartName080(o.name))&&!b.links.some(l=>l.id===o.id))throw Error('Smart Sync: подтвердить UID существующего '+o.name+' перед Build / Sync')

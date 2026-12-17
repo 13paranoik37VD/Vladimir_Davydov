@@ -34,3 +34,16 @@ assert run()['status']=='APPLIED';assert writes==['a','b'];assert c.autoSoftEdge
 assert a.dseExclude==[c] and b.dseExclude==[c]
 assert a.pose==[0,2,0] and b.pose==[0,2,0]
 print('Dynamic Blend guard mock OK')
+# r34.3 Starter puts d3.Exception in the script namespace. A builtin failure
+# during readback/save must still roll back both touched projectors.
+for projector in (a,b):
+    projector.dseExclude=[];projector.autoSoftEdge=0;projector.includeOrExclude=1
+writes.clear()
+env['Exception']=type('DesignerException',(Exception,),{})
+def fail_second(p):
+    writes.append(p.uid)
+    if len(writes)==2:raise ValueError('simulated builtin failure')
+env['save']=fail_second
+assert run()['status']=='BLEND_RESTORED'
+assert all(p.autoSoftEdge==0 and not p.dseExclude and p.includeOrExclude==1 for p in (a,b))
+print('Designer namespace rollback OK')

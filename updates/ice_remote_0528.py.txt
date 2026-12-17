@@ -14,7 +14,7 @@ def ice_cal0528(p):
         if len(sp)==1:
             row['pixel']=xy(sp[0].rasterPos)
         try:row['status']=int(c.getReferencePointStatus(pt))
-        except Exception:pass
+        except (Exception,ValueError,TypeError,RuntimeError,LookupError,AttributeError,ArithmeticError,IOError,NameError,AssertionError):pass
         rows.append(row)
     return {'uid':uid(p),'name':key(p),'path':path(p),'resolution':xy(p.resolution),'lineups':count,'auto':auto,'required':int(c.nMinLineUps),'method':str(c.calibMethodUsed),'errors':ice_vec0528(c.calibrationErrors),'position':ice_vec0528(p.configPosition),'rotation':ice_vec0528(p.configRotation),'aim':ice_vec0528(p.configLookAt),'throw':float(p.configThrowRatio),'shift':xy(p.configLensShift),'screens':[path(s) for s in p.screens],'points':rows,'blend':int(p.autoSoftEdge),'snapshot':int(p.autoSoftEdgeSnapshotted),'blendMode':int(p.includeOrExclude),'blendList':[uid(x) for x in p.dseExclude]}
 def ice_refs0528():
@@ -30,10 +30,10 @@ if operation=='iceAudit0528':
     rows=[];refs=[]
     for p in st.projectors:
         try:rows.append(ice_cal0528(p))
-        except Exception as e:rows.append({'name':key(p),'uid':uid(p),'path':path(p),'error':str(e)})
+        except (Exception,ValueError,TypeError,RuntimeError,LookupError,AttributeError,ArithmeticError,IOError,NameError,AssertionError) as e:rows.append({'name':key(p),'uid':uid(p),'path':path(p),'error':str(e)})
     for r in ice_refs0528():
         try:refs.append(ice_ref_row0528(r))
-        except Exception as e:refs.append({'name':key(r),'uid':uid(r),'error':str(e)})
+        except (Exception,ValueError,TypeError,RuntimeError,LookupError,AttributeError,ArithmeticError,IOError,NameError,AssertionError) as e:refs.append({'name':key(r),'uid':uid(r),'error':str(e)})
     return {'show0310':True,'status':'OK','identity':identity,'projectors':rows,'references':refs}
 
 def ice_close0530(a,b,t=.0008):
@@ -72,7 +72,7 @@ def ice_validate_refs0530(s,stage,q):
                 vv=[v for v in s.mesh.verts if ice_close0530(ice_vec0528(v.pos),t['local'])]
                 if vv:
                     uvrows.append({'name':t['name'],'local':t['local'],'uv':xy(vv[0].texCoord)})
-        except Exception as e:
+        except (Exception,ValueError,TypeError,RuntimeError,LookupError,AttributeError,ArithmeticError,IOError,NameError,AssertionError) as e:
             actual['uvReadError']=str(e)
         actual['uvSamples']=uvrows
     return actual
@@ -102,11 +102,11 @@ if operation=='icePose0531':
         markDirty(s);s.rotation=Vec(*new)
         actual=ice_validate_refs0530(s,st,q)
         save(s)
-    except Exception as e:
+    except (Exception,ValueError,TypeError,RuntimeError,LookupError,AttributeError,ArithmeticError,IOError,NameError,AssertionError) as e:
         try:
             s.rotation=Vec(*old);save(s)
             if not ice_close0530(ice_vec0528(s.rotation),old):raise ValueError('Rotation rollback differs')
-        except Exception as rb:
+        except (Exception,ValueError,TypeError,RuntimeError,LookupError,AttributeError,ArithmeticError,IOError,NameError,AssertionError) as rb:
             return {'show0310':True,'status':'POSE_ROLLBACK_FAILED','message':str(e),'rollback':str(rb)}
         return {'show0310':True,'status':'POSE_RESTORED','message':str(e)}
     return {'show0310':True,'status':'APPLIED','transform':actual,'verifiedVertices':len(q['points'])}
@@ -146,7 +146,7 @@ if operation=='iceRefs0528':
             if row['parent']!=uid(s) or not close(row['world'],t['world']):raise ValueError('Reference point world readback mismatch: '+t['name'])
             save(pending);created.append(row);pending=None
         save(st)
-    except Exception as e:
+    except (Exception,ValueError,TypeError,RuntimeError,LookupError,AttributeError,ArithmeticError,IOError,NameError,AssertionError) as e:
         # Keep successfully created points for inspection; detach only the failed,
         # newly created point if it is unused. Do not delete any APX resource.
         rollback=''
@@ -154,7 +154,7 @@ if operation=='iceRefs0528':
             try:
                 if not pending.isInUse() and any(uid(r)==uid(pending) for r in ice_refs0528()):st.removeReferencePoint(pending)
                 save(st)
-            except Exception as rb:rollback=str(rb)
+            except (Exception,ValueError,TypeError,RuntimeError,LookupError,AttributeError,ArithmeticError,IOError,NameError,AssertionError) as rb:rollback=str(rb)
         return {'show0310':True,'status':'REFS_PARTIAL','message':str(e),'rollback':rollback,'references':existing+created,'pending':path(pending) if pending is not None else ''}
     final=ice_refs0528()
     for row in existing+created:
@@ -224,15 +224,15 @@ if operation=='iceBlend0528':
         if any(not verify(p,mode,ex,1) for p,ex in jobs):raise ValueError('Final blend readback mismatch')
         if any(immutable_calibration(ice_cal0528(p))!=frozen[uid(p)] for p in group):raise ValueError('Calibration changed during Blend; stop and restore Blend settings')
 
-    except Exception as e:
+    except (Exception,ValueError,TypeError,RuntimeError,LookupError,AttributeError,ArithmeticError,IOError,NameError,AssertionError) as e:
         errors=[]
         for p,oldmode,ex,enabled in reversed(touched):
             try:
                 p.includeOrExclude=oldmode;p.dseExclude=ex;p.autoSoftEdge=enabled;save(p)
                 if not verify(p,oldmode,ex,enabled):raise ValueError('Rollback readback mismatch')
-            except Exception as rb:errors.append(key(p)+': '+str(rb))
+            except (Exception,ValueError,TypeError,RuntimeError,LookupError,AttributeError,ArithmeticError,IOError,NameError,AssertionError) as rb:errors.append(key(p)+': '+str(rb))
         try:
             if any(immutable_calibration(ice_cal0528(p))!=frozen[uid(p)] for p in group):errors.append('Calibration changed; manual inspection required')
-        except Exception as rb:errors.append(str(rb))
+        except (Exception,ValueError,TypeError,RuntimeError,LookupError,AttributeError,ArithmeticError,IOError,NameError,AssertionError) as rb:errors.append(str(rb))
         return {'show0310':True,'status':'BLEND_ROLLBACK_FAILED' if errors else 'BLEND_RESTORED','message':str(e),'rollback':errors}
     return {'show0310':True,'status':'APPLIED','mode':mode,'planned':planned,'after':[ice_cal0528(p) for p in group],'note':'Designer recalculates Dynamic Blend; visual check required'}

@@ -32,3 +32,9 @@ const rect={uid:'f1',head:1,sourceUid:'r',sourcePath:remote.path,rect:[0,0,1920,
 const m={uid:'m',name:'M',feed:{uid:'f',heads:[{head:1,resolution:[1920,1080]}],rects:[rect,{...rect,uid:'f2'}]}};
 assert(f.productionReport080(local,pack,[],{snapshot:{...snapshot,machines:[m]}}).rows.some(r=>r.status==='BLOCK'&&r.message.includes('пересечение')));
 (async()=>{const calls=[];const s=await f.productionLive080(async q=>{calls.push(q.op);if(q.op==='technicalRead080')return snapshot;if(q.op==='feedInventory0534')return {status:'OK',identity:id,machines:[]};if(q.op==='probe')return {status:'OK',identity:id};if(q.op==='inventory050')return {status:'OK',identity:id,tracks:[]};throw Error('API unavailable')},local);assert.equal(s.audit,null);assert.deepEqual(calls,['feedInventory0534','technicalRead080','feedInventory0534','inventory050','iceAudit0528','probe']);console.log('Smart Sync / Production Check 080 tests passed')})().catch(e=>{console.error(e);process.exitCode=1});
+const changedType={...local,objects:[{...local.objects[0],type:'surface'}]};
+assert.equal(f.smartDiff080(changedType,snapshot)[0].state,'CONFLICT');
+assert.throws(()=>f.assertSmartBindings080(changedType,snapshot,true),/Smart Sync/);
+const changedRaster={...local,objects:[{...local.objects[0],resolution:[1280,720]}]};
+assert.equal(f.smartDiff080(changedRaster,snapshot)[0].state,'CONFLICT');
+assert.throws(()=>f.assertSmartBindings080(changedRaster,snapshot,true),/Smart Sync/);

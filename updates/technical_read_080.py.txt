@@ -3,8 +3,10 @@
 check_identity()
 import d3
 import math
+# Designer imports d3.Exception into the execution namespace.
+BuiltinError080=(Exception,AttributeError,TypeError,ValueError,ArithmeticError,LookupError,RuntimeError,NameError)
 errors=[]
-limits={'vertices':50000,'rects':12000}
+limits={'objBytes':8000000,'vertices':50000,'rects':12000}
 def txt080(x):
     if isinstance(x,bytes):return x.decode('utf-8','replace')
     try:
@@ -26,7 +28,7 @@ def problem080(where,e):
     if len(errors)<2000:errors.append({'where':str(where)[:240],'message':str(e)[:500]})
 def field080(row,k,get):
     try:row[k]=get()
-    except Exception as e:problem080(row.get('path',row.get('uid','unknown'))+'/'+k,e)
+    except BuiltinError080 as e:problem080(row.get('path',row.get('uid','unknown'))+'/'+k,e)
 def bounded080(items,n,where):
     a=list(items)
     if len(a)>n:problem080(where,'Limit: '+str(n))
@@ -34,6 +36,7 @@ def bounded080(items,n,where):
 def resource080(o):
     row={'uid':uid(o),'path':path(o)}
     row['name']=txt080(getattr(o,'name',None) or row['path'].rsplit('/',1)[-1])
+    if row['name'].lower().endswith('.apx'):row['name']=row['name'][:-4]
     return row
 def rectangle080(r):
     a=v2080(r.pos)+v2080(r.size)
@@ -58,23 +61,79 @@ def scene080(f):
     row['rects']=[]
     for r in rs:
         try:row['rects'].append(rect080(r))
-        except Exception as e:problem080(row['path']+'/FeedRect',e)
+        except BuiltinError080 as e:problem080(row['path']+'/FeedRect',e)
     return row
+def source_faces080(mesh,vertices,count):
+    # Only local, directly named OBJ resources in this project's Mesh folder.
+    import os,re,hashlib
+    name=txt080(state.projectName)
+    rel=txt080(mesh.path).replace(chr(92),'/')
+    if not re.match(r'^[^/\\:<>|"?*\x00-\x1f]+\Z',name) or name.endswith(('.', ' ')):
+        raise ValueError('Unsafe project name')
+    if not re.match(r'^objects/mesh/[a-z0-9_-][a-z0-9_ .-]{0,119}\.obj\Z',rel,re.I):
+        raise ValueError('No direct OBJ resource')
+    if not count or len(vertices)!=count*3:
+        raise ValueError('OBJ requires one measured vertex per triangle corner')
+    if any(int(getattr(mesh,k)) for k in ('flip_U','flip_V','swap_U_V')):
+        raise ValueError('Custom UV transform')
+    base=os.path.realpath(txt080(str(d3.paths.appProjectDirectory)))
+    folder=os.path.join(base,name,'objects','Mesh')
+    filename=os.path.join(folder,rel.split('/')[-1])
+    if os.path.normcase(os.path.realpath(filename))!=os.path.normcase(filename) or not os.path.isfile(filename):
+        raise ValueError('Missing or redirected OBJ')
+    size=os.path.getsize(filename)
+    if size<1 or size>min(4000000,limits['objBytes']) or size!=int(mesh.extFileSize):
+        raise ValueError('OBJ size mismatch or limit')
+    limits['objBytes']-=size
+    with open(filename,'rb') as stream:
+        raw=stream.read(size+1)
+    if len(raw)!=size:raise ValueError('OBJ changed while reading')
+    positions=[];uvs=[];faces=[]
+    for line in raw.decode('utf-8-sig').splitlines():
+        fields=line.partition('#')[0].split()
+        if not fields:continue
+        tag=fields[0]
+        if tag in ('o','g','s','vn','usemtl','mtllib'):continue
+        if tag in ('v','vt'):
+            if len(fields)!=(4 if tag=='v' else 3):raise ValueError('Invalid OBJ vector')
+            values=[float(x) for x in fields[1:]]
+            if any(math.isnan(x) or math.isinf(x) for x in values):raise ValueError('Nonfinite OBJ')
+            dest=positions if tag=='v' else uvs
+            if len(dest)>=50000:raise ValueError('OBJ vector limit')
+            dest.append(values)
+            continue
+        if tag!='f' or len(fields)!=4 or len(faces)>=count:raise ValueError('Expected triangulated OBJ')
+        face=[];seen=set()
+        for item in fields[1:]:
+            if not re.match(r'^[1-9][0-9]{0,5}/[1-9][0-9]{0,5}(/[1-9][0-9]{0,5})?\Z',item):
+                raise ValueError('Expected explicit OBJ position/UV indices')
+            vi,ti=[int(x)-1 for x in item.split('/')[:2]]
+            if vi in seen or vi>=len(positions) or ti>=len(uvs):raise ValueError('Invalid OBJ face')
+            seen.add(vi)
+            n=len(faces)*3+len(face)
+            measured=vertices[n]
+            x,y,z=positions[vi];u,v=uvs[ti]
+            if 'world' not in measured or 'uv' not in measured or any(abs(a-b)>0.00001 for a,b in zip(measured['position']+measured['uv'],[x,y,-z,u,1-v])):
+                raise ValueError('OBJ position or UV mismatch at corner '+str(n))
+            face.append(n)
+        faces.append(face)
+    if len(faces)!=count:raise ValueError('OBJ triangle count mismatch')
+    return dict(topology='VERIFIED_OBJ',faces=faces,meshPath=rel,note='Verified OBJ SHA256 '+hashlib.sha256(raw).hexdigest())
 def mesh080(o):
     mesh=o.mesh
     vv=bounded080(mesh.verts,limits['vertices'],path(o)+'/vertices')
     limits['vertices']-=len(vv)
     out=[]
     try:world=o.world
-    except Exception as e:
+    except BuiltinError080 as e:
         world=None;problem080(path(o)+'/world',e)
     for v in vv:
         z={'position':v3080(v.pos)}
         try:z['uv']=v2080(v.texCoord)
-        except Exception as e:problem080(path(o)+'/UV',e)
+        except BuiltinError080 as e:problem080(path(o)+'/UV',e)
         if world is not None:
             try:z['world']=v3080(world.transform(v.pos))
-            except Exception as e:problem080(path(o)+'/world vertex',e)
+            except BuiltinError080 as e:problem080(path(o)+'/world vertex',e)
         out.append(z)
     result={'vertices':out,'topology':'NOT_READ','note':'Face indices require API verification'}
     # Some builds may expose index triples. Accept only actual integer
@@ -83,16 +142,23 @@ def mesh080(o):
         triangles=list(mesh.triangles)
         result['triangleCount']=len(triangles)
         if len(triangles)>40000 or len(vv)!=len(mesh.verts):raise ValueError('Mesh data limit')
+        # Standard Designer primitive only. Preserve all measured corners; never infer triangle indices.
+        if getattr(mesh,'path',None) and path(mesh)=='objects/mesh/rectangle.apx' and len(out)==4 and len(triangles)==2 and all('world' in v and 'uv' in v for v in out):
+            result.update(topology='NATIVE_RECTANGLE',meshPath=path(mesh),note='Designer rectangle primitive; no triangle indices exposed')
+            return result
         faces=[]
+        if triangles and all(getattr(t,'indices',None) is None and not hasattr(t,'v0') for t in triangles):
+            result.update(source_faces080(mesh,out,len(triangles)))
+            return result
         for t in triangles:
-            try:ids=list(t.indices)
-            except Exception:ids=[t.v0,t.v1,t.v2]
+            raw=getattr(t,'indices',None)
+            ids=list(raw) if raw is not None else [getattr(t,k,None) for k in ('v0','v1','v2')]
             if len(ids)!=3 or any(isinstance(i,bool) or not isinstance(i,int) or i<0 or i>=len(vv) for i in ids) or len(set(ids))!=3:
                 raise ValueError('Triangle index access unsupported')
             faces.append(ids)
         if not faces:raise ValueError('Empty topology')
         result.update(topology='INDEX_TRIPLES',faces=faces,note='Read index triples; verify actual Designer topology')
-    except Exception as e:problem080(path(o)+'/triangles',e)
+    except BuiltinError080+(IOError,OSError) as e:problem080(path(o)+'/triangles',e)
     return result
 def display080(o,kind):
     row=resource080(o);row['kind']=kind
@@ -103,7 +169,7 @@ def display080(o,kind):
         try:
             c=o.config
             row['calibrationProtected']=bool(c.usingAutoCalibration()) or int(c.numReferencePointsForCurrentPose)>0 or any(len(list(cp.singlePosePoints))>0 for cp in list(c._points))
-        except Exception as e:problem080(row['path']+'/calibration',e)
+        except BuiltinError080 as e:problem080(row['path']+'/calibration',e)
     else:
         for k,fn in [('position',lambda:v3080(o.offset)),('rotation',lambda:v3080(o.rotation)),('scale',lambda:v3080(o.scale)),('parent',lambda:resource080(o.parent) if o.parent else None),('mesh',lambda:mesh080(o))]:field080(row,k,fn)
     return row
@@ -142,22 +208,22 @@ for group,kind in [(st.ledScreens,'led'),(st.surfaces,'surface'),(st.projectors,
             if id0 in seen:
                 problem080(path(o),'Duplicate Stage UID');continue
             seen.add(id0);stage.append(display080(o,kind))
-        except Exception as e:problem080('Stage/'+kind,e)
+        except BuiltinError080 as e:problem080('Stage/'+kind,e)
 mappings=[]
 try:
     try:projections=resourceManager.allResources(d3.Projection)
-    except Exception as e:
+    except BuiltinError080 as e:
         problem080('Mapping base class',e)
         projections=resourceManager.allResources(FeedProjection)
     for m in bounded080(projections,1500,'Mapping'):
         try:mappings.append(mapping080(m))
-        except Exception as e:problem080('Mapping',e)
-except Exception as e:problem080('Mapping resources',e)
+        except BuiltinError080 as e:problem080('Mapping',e)
+except BuiltinError080 as e:problem080('Mapping resources',e)
 machines=[]
 for m in bounded080(resourceManager.allResources(d3.Machine),32,'Machine'):
     try:machines.append(machine080(m))
-    except Exception as e:problem080('Machine',e)
+    except BuiltinError080 as e:problem080('Machine',e)
 active={}
 field080(active,'feed',lambda:scene080(state.feed))
 if identity080()!=before:raise ValueError('Designer project/Stage changed during read')
-return {'show0310':True,'status':'PARTIAL' if errors else 'OK','identity':before,'stage':stage,'mappings':mappings,'machines':machines,'activeFeed':active.get('feed'),'errors':errors,'limitations':['Mapping inventory: common Projection fields and detailed FeedProjection; other type-specific settings not reconstructed','Mesh topology only when validated index triples are exposed; world vertices from Designer transform','FeedRect units and direction retained as native fields; not converted','No Timeline, Tracks, clips, video, audio or texture files read']}
+return {'show0310':True,'status':'PARTIAL' if errors else 'OK','identity':before,'stage':stage,'mappings':mappings,'machines':machines,'activeFeed':active.get('feed'),'errors':errors,'limitations':['Mapping inventory: common Projection fields and detailed FeedProjection; other type-specific settings not reconstructed','Mesh topology from validated indices or verified triangulated OBJ; world vertices from Designer transform','FeedRect units and direction retained as native fields; not converted','No Timeline, Tracks, clips, video, audio or texture files read']}

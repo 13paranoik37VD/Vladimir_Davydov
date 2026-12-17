@@ -2687,7 +2687,7 @@ function installProjectionView0510(){
   for(const [k,n] of Object.entries(limits))if(!Array.isArray(s[k])||s[k].length>n)throw Error('Недействительный список '+k);
   // Only the native technical read contract is stored. Never import arbitrary
   // project data, media assets, tracks or user-defined object properties.
-  const allowed=new Set('uid path name kind resolution position rotation scale parent mesh vertices world uv topology note triangleCount faces aim throw shift screens calibrationProtected maskPath mode filtering clipOutsideRegion feed hostname role heads head rects rect screenRect sourceUid sourcePath outputRect locked contentMode where message size anchor lock pixelBorder eyePoint combineScreens enableWarp followCamera'.split(' '));
+  const allowed=new Set('uid path name kind resolution position rotation scale parent mesh meshPath vertices world uv topology note triangleCount faces aim throw shift screens calibrationProtected maskPath mode filtering clipOutsideRegion feed hostname role heads head rects rect screenRect sourceUid sourcePath outputRect locked contentMode where message size anchor lock pixelBorder eyePoint combineScreens enableWarp followCamera'.split(' '));
   function copy(v,depth=0){
    if(depth>14)throw Error('Слишком вложенный снимок');
    if(v===null||typeof v==='boolean'||typeof v==='number'&&Number.isFinite(v))return v;
@@ -2705,18 +2705,38 @@ function installProjectionView0510(){
   const s=technicalSnapshotData080(snapshot),p=blank(),issues=[],row=(area,status,name,message)=>issues.push({area,status,name,message});
   p.name=('Designer — '+s.identity[0]+' · импорт').slice(0,100);
   const links=new Map(),seen=new Set(),names=new Set(),stage=s.stage;
+  // Native axis-aligned rectangle only. Verify each local corner, UV and
+  // world point before representing the primitive as an editable surface.
+  const nativePlane=r=>{
+   const m=r.mesh;
+   if(!['surface','led'].includes(r.kind)||m?.topology!=='NATIVE_RECTANGLE'||m.meshPath!=='objects/mesh/rectangle.apx'||m.triangleCount!==2||!Array.isArray(m.vertices)||m.vertices.length!==4)return false;
+   if(!technicalVector080(r.position,3)||!technicalVector080(r.rotation,3)||!r.rotation.every(x=>x===0)||!technicalVector080(r.scale,3)||r.scale.slice(0,2).some(x=>x<.1||x>500))return false;
+   const near=(a,b)=>technicalVector080(a,b.length)&&a.every((x,i)=>Math.abs(x-b[i])<1e-5);
+   return [[0,0],[1,0],[0,1],[1,1]].every(([u,v])=>{
+    const pt=[u-.5,.5-v,0],world=pt.map((x,i)=>r.position[i]+r.scale[i]*x);
+    return m.vertices.some(x=>x&&near(x.position,pt)&&near(x.uv,[u,v])&&near(x.world,world))
+   })
+  };
   const validModel=r=>{
    const m=r.mesh;
-   return m?.topology==='INDEX_TRIPLES'&&Array.isArray(m.vertices)&&m.vertices.length>0&&m.vertices.length<=50000&&Array.isArray(m.faces)&&m.faces.length>0&&m.faces.length<=40000&&m.faces.length===m.triangleCount&&m.vertices.every(v=>technicalVector080(v.world,3)&&technicalVector080(v.uv,2))&&m.faces.every(f=>Array.isArray(f)&&f.length===3&&new Set(f).size===3&&f.every(i=>Number.isInteger(i)&&i>=0&&i<m.vertices.length))
+   return ['INDEX_TRIPLES','VERIFIED_OBJ'].includes(m?.topology)&&Array.isArray(m.vertices)&&m.vertices.length>0&&m.vertices.length<=50000&&Array.isArray(m.faces)&&m.faces.length>0&&m.faces.length<=40000&&m.faces.length===m.triangleCount&&m.vertices.every(v=>technicalVector080(v.world,3)&&technicalVector080(v.uv,2))&&m.faces.every(f=>Array.isArray(f)&&f.length===3&&new Set(f).size===3&&f.every(i=>Number.isInteger(i)&&i>=0&&i<m.vertices.length))
   };
   for(const r of stage){
    const name=typeof r?.name==='string'?r.name:'';
    if(!technicalResource080(r)||stage.filter(t=>t?.uid===r.uid).length!==1||seen.has(r.uid)||!name.trim()||name.length>100||names.has(name.toLowerCase())||!technicalRaster080(r.resolution)||p.objects.length>=1500){row('Stage','CONFLICT',name,'UID, имя, растр или лимит — сохранено в исходном снимке');continue}
    seen.add(r.uid);names.add(name.toLowerCase());let o;
-   if(['led','surface'].includes(r.kind)&&validModel(r)){
+   if(nativePlane(r)){
+    if(r.kind==='led'){
+     o=make('led',name,{cols:1,rows:1,cabW:r.scale[0]*1000,cabH:r.scale[1]*1000,pos:r.position.slice(),rot:[0,0,0],scale:1,pxW:r.resolution[0],pxH:r.resolution[1]});
+     row('Stage','PARTIAL',name,'LED импортирован единым полотном. Размеры и растр проверены. Разбиение на кабинеты неизвестно.')
+    }else{
+    o=make('surface',name,{width:r.scale[0],height:r.scale[1],pos:r.position.slice(),rot:[0,0,0],scale:1,pxW:r.resolution[0],pxH:r.resolution[1]});
+    row('Stage','PARTIAL',name,'Штатный прямоугольник Designer. Проверены 4 угла и UV. Исходная диагональ триангуляции недоступна.')
+    }
+   }else if(['led','surface'].includes(r.kind)&&validModel(r)){
     const pos=r.mesh.vertices[0].world.slice(),vertices=r.mesh.vertices.map(v=>v.world.map((n,i)=>n-pos[i]));
     if(vertices.some(v=>!technicalVector080(v,3))){row('Stage','PARTIAL',name,'Геометрия вне диапазона редактора');continue}
-    o=make('model',name,{pos,rot:[0,0,0],scale:1,vertices,uvs:r.mesh.vertices.map(v=>v.uv),faces:r.mesh.faces.map(f=>f.map(i=>[i,i])),hasUV:true,mapped:true,pxW:r.resolution[0],pxH:r.resolution[1],exportRole0517:r.kind});
+    o=make('model',name,{pos,rot:[0,0,0],scale:1,vertices,uvs:r.mesh.vertices.map(v=>r.mesh.topology==='VERIFIED_OBJ'?[v.uv[0],1-v.uv[1]]:v.uv),faces:r.mesh.faces.map(f=>f.map(i=>[i,i])),hasUV:true,mapped:true,pxW:r.resolution[0],pxH:r.resolution[1],exportRole0517:r.kind});
     row('Stage','IMPORTED',name,'Мировые вершины и UV; исходная иерархия сохранена отдельно')
    }else if(r.kind==='projector'&&technicalVector080(r.position,3)&&technicalVector080(r.aim,3)&&Math.hypot(...r.aim.map((v,i)=>v-r.position[i]))>1e-6&&technicalVector080(r.rotation,3)&&Math.abs(r.rotation[2])<=360&&technicalVector080(r.shift,2,1.5)&&Number.isFinite(r.throw)&&r.throw>=.1&&r.throw<=20){
     o=make('projector',name,{pos:r.position.slice(),aim:r.aim.slice(),rot:r.rotation.slice(),roll:r.rotation[2],throw:r.throw,shiftX:r.shift[0]*100,shiftY:r.shift[1]*100,pxW:r.resolution[0],pxH:r.resolution[1],targetIds058:[]});
@@ -2725,6 +2745,8 @@ function installProjectionView0510(){
    p.objects.push(o);links.set(r.uid,{id:o.id,path:r.path,kind:r.kind})
   }
   for(const r of stage){const link=links.get(r.uid);if(!link||r.kind!=='projector')continue;const o=p.objects.find(x=>x.id===link.id),target=(r.screens||[]).map(t=>links.get(t.uid)).filter((t,i)=>t&&t.path===r.screens[i].path);o.targetIds058=[...new Set(target.map(t=>t.id))];if(target.length!==(r.screens||[]).length||!r.screens?.length)row('Stage','PARTIAL',r.name,'Часть целей не восстановлена')}
+  const planes=p.objects.filter(o=>o.type==='surface');
+  if(planes.length===1&&p.objects.some(o=>o.type==='projector'&&o.targetIds058.includes(planes[0].id)))p.target=planes[0].id;
   const mappings=s.mappings.map(m=>{const targetIds=(m.screens||[]).flatMap(t=>{const l=links.get(t.uid);return l&&l.path===t.path?[l.id]:[]});row('Mapping','PARTIAL',m.name||m.uid,'Технический Mapping сохранён; без клипов, контента и неподтверждённого warp/масок');return {uid:m.uid,targetIds}});
   // Physical routing remains a local planning view. All original native
   // FeedRects, including GUI/unsupported rotations or warps, are stored in s.
@@ -2907,7 +2929,7 @@ function installProjectionView0510(){
   if(!sameSmart080(b.identity,probe.identity))throw Error('Smart Sync: другой проект / Stage');
   for(const l of b.links){
    const o=p.objects.find(o=>o.id===l.id),r=probe.stage.filter(r=>r.uid===l.uid);
-   if(!o||r.length!==1||r[0].path!==l.path||r[0].kind!==l.kind||smartName080(r[0].name)!==smartName080(o.name)||probe.stage.filter(x=>smartName080(x.name)===smartName080(o.name)).length!==1)throw Error('Smart Sync: привязка изменилась '+l.name)
+   if(!o||stageKind0517(o)!==l.kind||r.length!==1||!smartNear080(resolution(o),r[0].resolution)||r[0].path!==l.path||r[0].kind!==l.kind||smartName080(r[0].name)!==smartName080(o.name)||probe.stage.filter(x=>smartName080(x.name)===smartName080(o.name)).length!==1)throw Error('Smart Sync: привязка изменилась '+l.name)
   }
   if(requireMatches)for(const o of p.objects.filter(x=>x.visible!==false&&stageKind0517(x))){
    if(probe.stage.some(r=>smartName080(r.name)===smartName080(o.name))&&!b.links.some(l=>l.id===o.id))throw Error('Smart Sync: подтвердить UID существующего '+o.name+' перед Build / Sync')
@@ -3500,7 +3522,7 @@ function overviews02(){
   const root=document.getElementById(id);
   if(root)new MutationObserver(()=>localize(root)).observe(root,{childList:true})
  }
- const home=$('.home300');home.querySelector('.note').textContent='D3 PROJECT BUILDER   ·   0.6.1';
+ const home=$('.home300');home.querySelector('.note').textContent='D3 PROJECT BUILDER   ·   0.8.0';
  home.querySelector('.muted').textContent='Открой сохранённый проект или создай новую сцену';
  button(home.querySelector('.homeActions300'),'Инструкция',()=>{home.close();modal('D3 Project Builder · инструкция',HYBRID_GUIDE,null,'Закрыть')});
  sync.textContent='Синхронизация';sync.id=sync.id||'hySyncButton';

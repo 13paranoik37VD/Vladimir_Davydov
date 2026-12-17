@@ -53,7 +53,7 @@ def transition(tmp):
     shutil.copyfile(res/editor.name,editor)
     py=Path('updates/show0310.py').read_bytes()
     js=Path('updates/show0310.js').read_bytes()
-    manifest=json.dumps(dict(version='0.6.1',ref='a'*40,jsSha256=hashlib.sha256(js).hexdigest(),
+    manifest=json.dumps(dict(version='0.8.0',ref='a'*40,jsSha256=hashlib.sha256(js).hexdigest(),
                              pythonSha256=hashlib.sha256(py).hexdigest())).encode()
     def offline(argv,**kwargs):
         assert argv[0]=='/usr/bin/curl'
@@ -64,15 +64,15 @@ def transition(tmp):
             assert str(tmp) in argv[-1]
             return subprocess.CompletedProcess(argv,1)
         return run(argv,**kwargs)
-    with patch('subprocess.run',fixture_run),patch.dict(os.environ,HOME=str(tmp)),patch('subprocess.check_output',offline),patch('builtins.input',return_value='0.6.1'):
+    with patch('subprocess.run',fixture_run),patch.dict(os.environ,HOME=str(tmp)),patch('subprocess.check_output',offline),patch('builtins.input',return_value='0.8.0'):
         assert Path.home()==tmp
         result=migrate(app)
     assert result['status']=='RESTART_REQUIRED' and all(Path(f).exists() for f in result['backups'])
     assert (res/'d3pb_show0310.py').read_bytes()==py and js in editor.read_bytes()
     for _ in range(2):
-        subprocess.run([sys.executable,'-E','-c',"import runpy; runpy.run_path('bridge.py'); import d3pb_show0310 as s; assert s.SHOW_VERSION=='0.6.1'"],cwd=res,check=True)
+        subprocess.run([sys.executable,'-E','-c',"import runpy; runpy.run_path('bridge.py'); import d3pb_show0310 as s; assert s.SHOW_VERSION=='0.8.0'"],cwd=res,check=True)
         assert check(app).returncode==0
-    print('Offline 0.5.33 → 0.6.1 migration, backups and signatures OK')
+    print('Offline 0.5.33 → 0.8.0 migration, backups and signatures OK')
 
 if __name__=='__main__':
     with tempfile.TemporaryDirectory() as tmp:

@@ -2655,6 +2655,9 @@ function installProjectionView0510(){
    // Round trip through the real project loader before saving. Keep the current
    // project and its identity untouched, even if a save fails.
    const copy=loadProject(JSON.stringify(p));
+   const names=new Set(db?(await dbGet300('v300:index')||[]).map(x=>x.name.toLowerCase()):[]);
+   if(localDesktop)for(const row of (await workspace('projectList')).projects||[])names.add(row.name.toLowerCase());
+   const base=copy.name;let n=1;while(names.has(copy.name.toLowerCase())){const suffix=' '+(++n);copy.name=base.slice(0,100-suffix.length)+suffix}
    if(copy.objects.length!==p.objects.length||!copy.technicalImport080||JSON.stringify(copy.feedLayout)!==JSON.stringify(p.feedLayout))throw Error('Проверка формата .d3pb не пройдена');
    if(!confirm('Сохранить отдельный проект: '+copy.objects.length+' объектов, '+copy.feedLayout.length+' Feeds, '+issues.length+' ограничений? Исходный проект не изменяется.'))return;
    if(localDesktop){const saved=await saveDisk(snapshotDisk(copy),true,false,true);if(saved.status!=='SAVED'||saved.verified!==true)throw Error('Новый файл не подтверждён; сохранение остановлено');report.textContent='Новый проект: '+saved.path+'\n'+issues.map(x=>x.area+' · '+x.name+' · '+x.message).join('\n')}
@@ -2678,6 +2681,15 @@ function installProjectionView0510(){
   const originalShow=renderShow;let zoom=1,scroll=0;renderShow=function(){const old=$('.tlZoom064');if(old)scroll=old.scrollLeft;originalShow.apply(this,arguments);const grid=$('.tlgrid');if(!grid)return;const wrap=document.createElement('div');wrap.className='tlZoom064';grid.before(wrap);wrap.append(grid);grid.style.minWidth=(zoom*100)+'%';wrap.scrollLeft=scroll;const controls=document.createElement('div');controls.className='row';const label=document.createElement('span');label.textContent='Масштаб времени: '+zoom+'×';controls.append(label);for(const [txt,n] of [['−',.5],['+',2],['Вписать',0]]){const b=document.createElement('button');b.textContent=txt;b.onclick=()=>{zoom=n?Math.max(1,Math.min(16,zoom*n)):1;renderShow()};controls.append(b)}wrap.before(controls)};
  }
  try{installEngineering070()}catch(e){console.error('Engineering batch initialization',e)}
+ const renderLayerOrder080=renderShow;
+ renderShow=function(){renderLayerOrder080.apply(this,arguments);const tl=showData().timelines.find(x=>x.id===activeTL);if(!tl)return;
+ let source=null;for(const row of $('.tlrow')){const label=row.querySelector('span'),id=row.querySelector('[data-clip]')?.dataset.clip;if(!label||!id)continue;
+ label.draggable=true;label.style.cursor='grab';label.title='Перетащить слой';
+ label.ondragstart=e=>{source=id;e.dataTransfer.setData('application/x-d3-layer',id);e.dataTransfer.effectAllowed='move'};
+ label.ondragend=()=>{source=null};
+ row.addEventListener('dragover',e=>{if(source&&source!==id){e.preventDefault();e.dataTransfer.dropEffect='move'}});
+ row.addEventListener('drop',e=>{if(!source||source===id||activeTL!==tl.id)return;e.preventDefault();e.stopPropagation();const a=tl.clips.findIndex(x=>x.id===source),b=tl.clips.findIndex(x=>x.id===id);if(a<0||b<0)return;const [clip]=tl.clips.splice(a,1);tl.clips.splice(b,0,clip);source=null;changed();renderShow()});
+ }};
  // D3PB_ENGINEERING_BATCH_END
  // D3PB_REVERSE_IMPORT_080_BEGIN
  // A technical import is a new local project, never a remote writer.

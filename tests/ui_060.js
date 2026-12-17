@@ -56,7 +56,17 @@ const assert=require('node:assert/strict'),fs=require('fs'),pw=require('playwrig
  await p.click('#virtual0534');await p.click('#all312');await p.waitForTimeout(400);
  console.log(ops);assert(!ops.some(op=>['probe','feed','feed_move'].includes(op)));
  await p.click('#modalCancel');await hit('#hyTop','Калибровка');await p.waitForSelector('#iceSurface0528');await p.click('#iceAssign0528');await p.click('#iceCalc0528');await p.waitForSelector('#iceMap0528');await p.click('#iceMirrorX0532');await p.screenshot({path:'../release-cal.png'});
- await p.click('#iceClose080');
+ const cross=p.getByRole('button',{name:'Закрыть калибровку',exact:true});
+ assert.equal(await p.locator('#modal .d3pbClose050').count(),1);
+ assert((await cross.boundingBox()).x<(await p.locator('#modalTitle').boundingBox()).x+44);
+ await cross.click();
+ const tools=p.locator('.projectTools080 > summary');
+ assert.equal(await p.locator('.engineering070').isVisible(),false);
+ await tools.click();
+ await p.getByRole('button',{name:'Проверка проекта',exact:true}).click();
+ await p.waitForSelector('#modal[open]');
+ assert.equal(await p.locator('.engineering070').isVisible(),false);
+ await p.click('#modalCancel');
  await p.waitForSelector('#modal',{state:'hidden'});
  assert.equal(await p.getByRole('button',{name:/^(Классика|Гибрид|Инструкция)$/}).count(),0);
  assert.deepEqual(await p.evaluate(()=>Array.from(document.querySelector('header').children).filter(e=>e.id==='projectName'||e.id==='save'||e.id==='hySyncButton'||e.textContent==='Проекты').map(e=>e.id||e.textContent)),['projectName','Проекты','save','hySyncButton']);

@@ -3569,11 +3569,11 @@ function overviews02(){
  function adapt(){
   const isSync=!!$('#mode057'),isIce=!!$('#iceSurface0528');
   dialog.classList.toggle('hyIce',isIce);dialog.classList.toggle('hySync',isSync);
-  const oldClose=$('#iceClose080');if(oldClose)oldClose.remove();
-  if(isIce){const close=document.createElement('button');close.type='button';close.id='iceClose080';close.textContent='×';close.setAttribute('aria-label','Закрыть калибровку');close.style.cssText='float:left;margin-right:10px;min-width:28px';close.onclick=()=>$('#modalCancel').click();$('#modalTitle').prepend(close)}
+  const close=dialog.querySelector(':scope > .d3pbCloseBar050 > button');
+  close?.setAttribute('aria-label',isIce?'Закрыть калибровку':'Закрыть окно');
   if(!isSync&&!isIce)return;
   caption($('#modalOK'));
-  const title=$('#modalTitle');const close=$('#iceClose080');title.textContent=isIce?'Калибровка льда':'Синхронизация с Designer';if(close)title.prepend(close);
+  $('#modalTitle').textContent=isIce?'Калибровка льда':'Синхронизация с Designer';
   box.querySelectorAll('button,summary,h3,label,option[value]').forEach(el=>{
    if(el.tagName==='OPTION'&&!['mode057','units310','feedMode058'].includes(el.parentElement.id))return;
    caption(el)
@@ -3637,6 +3637,31 @@ function overviews02(){
  }
  connection.onclick=()=>{const ep=endpoint();if(!ep){sync.click();return}alert(connection.title);checkConnection()};
  setInterval(()=>{if(!document.hidden)checkConnection()},10000);setInterval(paintConnection,1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkConnection()});paintConnection();checkConnection();
+ const projectTools=$('.engineering070');
+ if(projectTools){
+  const menu=document.createElement('details'),label=document.createElement('summary');
+  menu.className='compactMore050 projectTools080';
+  label.textContent='Инструменты проекта';
+  projectTools.classList.add('utility-list025');
+  menu.append(label,projectTools);tools.prepend(menu);
+  projectTools.addEventListener('click',e=>{if(e.target.closest('button'))menu.open=false});
+  document.addEventListener('pointerdown',e=>{if(menu.open&&!menu.contains(e.target))menu.open=false});
+  menu.addEventListener('keydown',e=>{if(e.key==='Escape'&&menu.open){e.preventDefault();menu.open=false;label.focus()}});
+ }
+ const polish=document.createElement('style');polish.textContent=`
+ body.hybrid #modal.hyIce > .d3pbCloseBar050{justify-content:flex-start}
+ body.hybrid #modal.hyIce > #modalTitle{display:flex;align-items:center;min-height:32px;padding:0 0 0 44px}
+ body.hybrid #modal.hyIce .d3pbClose050{width:32px;height:32px;display:grid;place-items:center;padding:0;
+  color:#b9c9d6;background:#232c35;border:1px solid #43505e;border-radius:8px;font-size:23px;line-height:1}
+ body.hybrid #modal.hyIce .d3pbClose050:hover{color:#fff;background:#354352;border-color:#7894a7}
+ body.hybrid #modal.hyIce .d3pbClose050:focus-visible,.projectTools080 summary:focus-visible{outline:2px solid #76dbed;outline-offset:2px}
+ body.hybrid .projectTools080 > summary{white-space:nowrap;color:#cbd6e2;background:#222b34}
+ body.hybrid .projectTools080 > summary::after{content:' ▾';color:#93acbf;padding-left:4px}
+ body.hybrid .projectTools080 > .engineering070{align-items:stretch;gap:3px;width:232px;max-width:85vw;
+  max-height:58vh;overflow:auto;padding:6px;border-radius:8px;background:#1f272f;border-color:#414f5d}
+ body.hybrid .projectTools080 .engineering070 button{padding:6px 8px;min-height:28px}
+ body.hybrid .projectTools080 .engineering070 span{padding:6px 8px;line-height:1.35;color:#aab8c5}
+ `;document.head.append(polish);
  body.classList.add('hybrid');layout02();overviews02();refresh();requestAnimationFrame(resize)
 })();
 

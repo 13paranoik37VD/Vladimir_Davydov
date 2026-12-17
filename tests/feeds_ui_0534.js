@@ -15,6 +15,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),pw=require('pla
  const js=fs.readFileSync('updates/show0310.js','utf8').replace('function open0310(',()=>setup);
  const html=fs.readFileSync('/Applications/D3 Project Builder.app/Contents/Resources/D3_Project_Builder.html','utf8').replace(/\/\/ D3PB_SHOW_0310_BEGIN\n[\s\S]*?\/\/ D3PB_SHOW_0310_END/,()=> '// D3PB_SHOW_0310_BEGIN\n'+js+'\n// D3PB_SHOW_0310_END');
  const machines=Array.from({length:4},(_,i)=>({name:'Server'+i,role:'solo',uid:'m'+i,feed:{path:'feed'+i,uid:'f'+i,heads:Array.from({length:5},(_,head)=>({head,name:'Out'+head,resolution:[1920,1080]})),rects:i?[]:[{head:1}]}}));
+ for(const m of machines)m.physical={status:'confirmed',outputs:m.feed.heads.slice(1).map(h=>({...h,name:'Output '+h.head}))};
  let stage='stage';
  const ops=[];
  p.on('request',req=>{if(req.method()==='POST')ops.push(req.postDataJSON().op)});

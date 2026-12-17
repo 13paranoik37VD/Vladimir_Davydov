@@ -316,7 +316,7 @@ function open0310(prefill={}){
  const screens=project.objects.filter(o=>o.visible&&o.type!=='projector'&&mediaTarget(o));
  let root='';try{root=localStorage.getItem('d3pb-mesh-root:'+ep.host)||''}catch{}
  if(prefill.host){ep.host=prefill.host;ep.port=prefill.port||80;root=prefill.root||root}let log=[],remote=null,manualRoot050=false;const mediaCache=new Map(),uploadCache=new Map();
- modal('Build / Sync · '+appVersion,'<p>Перенос проекта в Disguise. Выбери сервер и нажми Build / Sync.</p><details id="connect050" class="section"><summary>Connection / Smart Connect</summary><div class="formgrid"><div><label>IPv4</label><input id="host310" value="'+safe(ep.host)+'"></div><div><label>API port</label><input id="port310" type="number" value="'+safe(ep.port)+'"></div></div><div class="section"><h3>Smart Connect</h3><div class="row"><button id="find043">Find servers</button><select id="servers043" style="max-width:230px"><option value="">Выбрать сервер…</option></select><button id="autoRoot043">Auto project folder</button></div><p class="note">Bonjour / DNS-SD · профили успешных подключений сохраняются локально. Перенос только в Solo.</p><div id="checks043" style="display:grid;gap:4px"></div></div><label>Папка текущего проекта Windows</label><input id="root310" style="width:100%" value="'+safe(root)+'"><div class="row"><button id="probe310">Check connection</button><button id="topology050">Session info</button></div></details><p id="status310">Подключение проверяется перед переносом</p><p id="progress310" style="color:#76cba3"></p><div class="section"><label>Sync mode <select id="mode057"><option value="all">Build / Sync · All</option><option value="stage">Stage only</option><option value="mapping">Mapping only</option><option value="media">Media only</option><option value="timeline">Timeline + Media / Mapping</option><option value="feeds">Feeds only</option></select></label><button id="all312" class="primary" style="width:100%;font-size:15px;padding:12px">Build / Sync</button><p class="note">Stage · Feeds · Blend · Mapping · Media · Timeline</p></div><details class="section" id="panel0534"><summary>Feeds · серверы и выходы</summary><style>#panel0534 {min-width:0} #board0534{max-height:42vh;overflow:auto;margin:8px 0}#board0534 table{width:100%;border-collapse:collapse;font-size:12px}#board0534 th,#board0534 td{text-align:left;padding:5px;border-bottom:1px solid #354050;white-space:nowrap}#board0534 th{color:#99afc4}#board0534 select{width:auto;min-width:58px;max-width:75%}.server534{display:flex;align-items:center;gap:12px;background:#223447;padding:7px;position:sticky;top:0;z-index:1}.warning534{color:#ffc476}#summary0534{white-space:pre-line;overflow-wrap:anywhere;margin:8px 0;color:#91d9ed}</style><div><label><input id="feeds050" type="checkbox" checked> Feed layout</label> </div><div class="field"><label>Режим Feeds</label><select id="feedMode058"><option value="plan">Виртуальный план · без записи</option><option value="auto">Авто · видимые Virtual Heads без внешних выходов</option><option value="detached">Виртуальные Feeds в Designer · отдельные Feed Scene</option><option value="machines">Физические выходы · только Solo / Feeds only</option></select></div><p class="note" id="physicalFeedHelp080">Виртуальный режим касается только Feeds. Build All может изменить другие разделы проекта. Head 0 зарезервирован для GUI. Новые Heads не создаются. Если есть только экран управления или внешние выходы не проверены, используй виртуальный план.</p><button id="virtual0534">Рассчитать локально</button> <button id="undo0534" style="border-color:#e9a458">Откатить последние Feeds…</button><div id="undoStatus0534" role="status"></div><div class="row"><button id="feedInventory058">Прочитать Machine</button><button id="feedSuggest0532">Предложить порядок</button></div><p class="note" id="machineFeedHelp080">Выбери Machine для каждого сервера. При выборе занятого номера Head два назначения меняются местами. Реальную коммутацию проверь отдельно.</p><div id="summary0534" role="status"></div><div id="board0534"></div><details><summary>Ручной ввод и растры</summary><div class="field"><label>Machine names / UID · server order</label><input id="feedMap058" placeholder="Machine A; Machine B"></div><div class="field"><label>Output raster overrides (server.output=W×H)</label><input id="headSizes058" placeholder="1.1=1920x1200; 2.2=3840x2160"></div><div class="field"><label>Server.Out → head (с нуля)</label><input id="headMap0534" placeholder="1.1=2; 1.2=1"></div><p class="note">По умолчанию Out 1 → head 1. Для перестановки укажи оба выхода. Привязка действует в режиме Machines.</p></details><div class="row"><button id="feedBind0534">Сохранить привязку</button><button id="feedCSV0534">План CSV</button></div><details id="detail0534"><summary>Данные Designer и изменения</summary><pre id="inventory0534" style="white-space:pre-wrap;max-height:240px;overflow:auto"></pre></details></details><details id="advanced050" class="section"><summary>Advanced / Settings</summary><p class="note">Перенос только в Solo. Настройки физического сигнала не применяются.</p><label><input id="pjSync058" type="checkbox"> Sync explicit projector targets (confirm)</label><div><label><input id="screenPose0522" type="checkbox" checked> Sync screen / OBJ position &amp; rotation</label></div><div><label><input id="sync050" type="checkbox"> Update existing Feed positions</label></div><div><label><input id="repair054" type="checkbox" checked> Repair reflected OBJ meshes</label><p class="note">Только совпадающие ранее экспортированные OBJ. UID экрана, положение и старый OBJ сохраняются. При необходимости переоткрой Designer.</p></div><div><label><input id="projectorPose0522" type="checkbox" checked> Sync projector position / aim</label></div><div><label><input id="calibration051" type="checkbox"> Also sync projector optics / roll (full calibration)</label><p class="note">Position / aim обновляет положение и направление существующего проектора; ручное наведение изменится. Оптика и roll сохраняются, если полная калибровка выключена. Warp, маски и точки калибровки не удаляются. Снимите галочку Position / aim, чтобы сохранить наведение Designer.</p></div><div><label><input id="blend050" type="checkbox"> Auto Blend group → Dynamic Blend (opt-in)</label><p class="note">Hotfix 057P: выключено по умолчанию для диагностики HTTP 500. Включай отдельно на копии проекта.</p></div><div class="formgrid"><div><label>Gamma (optional)</label><input id="gamma050" type="number" min="0.1" max="5" step="0.1" placeholder="Keep Designer"></div><div><label>Curve power (optional)</label><input id="power050" type="number" min="0.1" max="5" step="0.1" placeholder="Keep Designer"></div></div><div><label><input id="tracks050" type="checkbox" checked> Multiple timelines → named Tracks</label> <label><input id="newTracks051" type="checkbox" checked> Create missing Tracks</label></div><label>Physical Feed source units <select id="feedUnits050"><option value="pixels">Pixels</option><option value="normalized">Normalized</option></select></label><div class="row"><button id="report310">Save report</button><button id="reportsFolder041">Open Reports</button><button id="update311">GitHub Updates</button><button id="advanced312">Stage only / Legacy tools</button></div><label>ScreenRect units</label><select id="units310"><option value="pixels" selected>Pixels (recommended)</option><option value="normalized">Normalized UV (diagnostic)</option></select><div class="section"><h3>Content Mapping / PNG masks</h3><select id="screen310">'+screens.map(o=>'<option value="'+safe(o.id)+'">'+safe(o.name)+'</option>').join('')+'</select><button id="map310">Transfer selected Mapping + mask</button><button id="maps310">Transfer all assigned Mappings</button></div><div class="section"><h3>Timeline</h3><select id="tl310">'+ts.map(t=>'<option value="'+safe(t.id)+'">'+safe(t.name)+'</option>').join('')+'</select><label><input id="existing310" type="checkbox" checked> Update matching existing clips</label><label><input id="timing057" type="checkbox"> Sync clip start / duration (one confirmation per Timeline)</label><p class="note">Timing: только простые слои, с сохранением отчёта до изменения. Связи Clip → Layer UID сохраняются на этом Mac. При ручных изменениях после синхронизации — конфликт, без перезаписи.</p><button id="timeline310" class="primary">Build Mapping + Media + Timeline</button><p class="note">Один Timeline всегда переносится в открытый Track Designer (как отдельная кнопка). При нескольких Timeline Build / Sync использует именованные Track и при необходимости создаёт недостающие. Существующие Track не удлиняются автоматически. Повторный запуск использует совпадающие Mapping; новые раскладки получают _v02, _v03. При включённом Update обновляются только медиа и Mapping совпадающих простых клипов. Файлы до 64 MB; если Designer не зарегистрировал медиа, переоткрой тот же проект. Warp и сложные эффекты отмечаются в отчёте.</p></div></details><details id="log050" class="section"><summary>Operation report</summary><pre id="result310" style="white-space:pre-wrap;overflow:auto;max-height:34vh;background:#101114;padding:10px"></pre></details>',null,'Закрыть');
+ modal('Build / Sync · '+appVersion,'<p>Перенос проекта в Disguise. Выбери сервер и нажми Build / Sync.</p><details id="connect050" class="section"><summary>Connection / Smart Connect</summary><div class="formgrid"><div><label>IPv4</label><input id="host310" value="'+safe(ep.host)+'"></div><div><label>API port</label><input id="port310" type="number" value="'+safe(ep.port)+'"></div></div><div class="section"><h3>Smart Connect</h3><div class="row"><button id="find043">Find servers</button><select id="servers043" style="max-width:230px"><option value="">Выбрать сервер…</option></select><button id="autoRoot043">Auto project folder</button></div><p class="note">Bonjour / DNS-SD · профили успешных подключений сохраняются локально. Перенос только в Solo.</p><div id="checks043" style="display:grid;gap:4px"></div></div><label>Папка текущего проекта Windows</label><input id="root310" style="width:100%" value="'+safe(root)+'"><div class="row"><button id="probe310">Check connection</button><button id="topology050">Session info</button></div></details><p id="status310">Подключение проверяется перед переносом</p><p id="progress310" style="color:#76cba3"></p><div class="section"><label>Sync mode <select id="mode057"><option value="all">Build / Sync · All</option><option value="stage">Stage only</option><option value="mapping">Mapping only</option><option value="media">Media only</option><option value="timeline">Timeline + Media / Mapping</option><option value="feeds">Feeds only</option></select></label><button id="all312" class="primary" style="width:100%;font-size:15px;padding:12px">Build / Sync</button><p class="note">Stage · Feeds · Blend · Mapping · Media · Timeline</p></div><details class="section" id="panel0534"><summary>Feeds · серверы и выходы</summary><style>#panel0534 {min-width:0} #board0534{max-height:42vh;overflow:auto;margin:8px 0}#board0534 table{width:100%;border-collapse:collapse;font-size:12px}#board0534 th,#board0534 td{text-align:left;padding:5px;border-bottom:1px solid #354050;white-space:nowrap}#board0534 th{color:#99afc4}#board0534 select{width:auto;min-width:58px;max-width:75%}.server534{display:flex;align-items:center;gap:12px;background:#223447;padding:7px;position:sticky;top:0;z-index:1}.warning534{color:#ffc476}#summary0534{white-space:pre-line;overflow-wrap:anywhere;margin:8px 0;color:#91d9ed}</style><div><label><input id="feeds050" type="checkbox" checked> Feed layout</label> </div><div class="field"><label>Режим Feeds</label><select id="feedMode058"><option value="plan">Виртуальный план · без записи</option><option value="auto">Авто · физические или виртуальные выходы</option><option value="detached">Виртуальные Feeds в Designer · отдельные Feed Scene</option><option value="machines">Физические выходы · только Solo / Feeds only</option></select></div><p class="note" id="physicalFeedHelp080">Виртуальный режим касается только Feeds. Build All может изменить другие разделы проекта. Head 0 зарезервирован для GUI. Новые Heads не создаются. Если есть только экран управления или внешние выходы не проверены, используй виртуальный план.</p><button id="virtual0534">Рассчитать локально</button> <button id="undo0534" style="border-color:#e9a458">Откатить последние Feeds…</button><div id="undoStatus0534" role="status"></div><div class="row"><button id="feedInventory058">Прочитать выходы Designer</button><button id="feedSuggest0532">Предложить порядок</button></div><p class="note" id="machineFeedHelp080">Выбери Machine для каждого сервера. При выборе занятого номера Head два назначения меняются местами. Реальную коммутацию проверь отдельно.</p><div id="summary0534" role="status"></div><div id="board0534"></div><details><summary>Ручной ввод и растры</summary><div class="field"><label>Machine names / UID · server order</label><input id="feedMap058" placeholder="Machine A; Machine B"></div><div class="field"><label>Output raster overrides (server.output=W×H)</label><input id="headSizes058" placeholder="1.1=1920x1200; 2.2=3840x2160"></div><div class="field"><label>Server.Out → head (с нуля)</label><input id="headMap0534" placeholder="1.1=2; 1.2=1"></div><p class="note">По умолчанию Out 1 → head 1. Для перестановки укажи оба выхода. Привязка действует в режиме Machines.</p></details><div class="row"><button id="feedBind0534">Сохранить привязку</button><button id="feedCSV0534">План CSV</button></div><details id="detail0534"><summary>Данные Designer и изменения</summary><pre id="inventory0534" style="white-space:pre-wrap;max-height:240px;overflow:auto"></pre></details></details><details id="advanced050" class="section"><summary>Advanced / Settings</summary><p class="note">Перенос только в Solo. Настройки физического сигнала не применяются.</p><label><input id="pjSync058" type="checkbox"> Sync explicit projector targets (confirm)</label><div><label><input id="screenPose0522" type="checkbox" checked> Sync screen / OBJ position &amp; rotation</label></div><div><label><input id="sync050" type="checkbox"> Update existing Feed positions</label></div><div><label><input id="repair054" type="checkbox" checked> Repair reflected OBJ meshes</label><p class="note">Только совпадающие ранее экспортированные OBJ. UID экрана, положение и старый OBJ сохраняются. При необходимости переоткрой Designer.</p></div><div><label><input id="projectorPose0522" type="checkbox" checked> Sync projector position / aim</label></div><div><label><input id="calibration051" type="checkbox"> Also sync projector optics / roll (full calibration)</label><p class="note">Position / aim обновляет положение и направление существующего проектора; ручное наведение изменится. Оптика и roll сохраняются, если полная калибровка выключена. Warp, маски и точки калибровки не удаляются. Снимите галочку Position / aim, чтобы сохранить наведение Designer.</p></div><div><label><input id="blend050" type="checkbox"> Auto Blend group → Dynamic Blend (opt-in)</label><p class="note">Hotfix 057P: выключено по умолчанию для диагностики HTTP 500. Включай отдельно на копии проекта.</p></div><div class="formgrid"><div><label>Gamma (optional)</label><input id="gamma050" type="number" min="0.1" max="5" step="0.1" placeholder="Keep Designer"></div><div><label>Curve power (optional)</label><input id="power050" type="number" min="0.1" max="5" step="0.1" placeholder="Keep Designer"></div></div><div><label><input id="tracks050" type="checkbox" checked> Multiple timelines → named Tracks</label> <label><input id="newTracks051" type="checkbox" checked> Create missing Tracks</label></div><label>Physical Feed source units <select id="feedUnits050"><option value="pixels">Pixels</option><option value="normalized">Normalized</option></select></label><div class="row"><button id="report310">Save report</button><button id="reportsFolder041">Open Reports</button><button id="update311">GitHub Updates</button><button id="advanced312">Stage only / Legacy tools</button></div><label>ScreenRect units</label><select id="units310"><option value="pixels" selected>Pixels (recommended)</option><option value="normalized">Normalized UV (diagnostic)</option></select><div class="section"><h3>Content Mapping / PNG masks</h3><select id="screen310">'+screens.map(o=>'<option value="'+safe(o.id)+'">'+safe(o.name)+'</option>').join('')+'</select><button id="map310">Transfer selected Mapping + mask</button><button id="maps310">Transfer all assigned Mappings</button></div><div class="section"><h3>Timeline</h3><select id="tl310">'+ts.map(t=>'<option value="'+safe(t.id)+'">'+safe(t.name)+'</option>').join('')+'</select><label><input id="existing310" type="checkbox" checked> Update matching existing clips</label><label><input id="timing057" type="checkbox"> Sync clip start / duration (one confirmation per Timeline)</label><p class="note">Timing: только простые слои, с сохранением отчёта до изменения. Связи Clip → Layer UID сохраняются на этом Mac. При ручных изменениях после синхронизации — конфликт, без перезаписи.</p><button id="timeline310" class="primary">Build Mapping + Media + Timeline</button><p class="note">Один Timeline всегда переносится в открытый Track Designer (как отдельная кнопка). При нескольких Timeline Build / Sync использует именованные Track и при необходимости создаёт недостающие. Существующие Track не удлиняются автоматически. Повторный запуск использует совпадающие Mapping; новые раскладки получают _v02, _v03. При включённом Update обновляются только медиа и Mapping совпадающих простых клипов. Файлы до 64 MB; если Designer не зарегистрировал медиа, переоткрой тот же проект. Warp и сложные эффекты отмечаются в отчёте.</p></div></details><details id="log050" class="section"><summary>Operation report</summary><pre id="result310" style="white-space:pre-wrap;overflow:auto;max-height:34vh;background:#101114;padding:10px"></pre></details>',null,'Закрыть');
  $('#connect050').open=!ep.host;$('#status310').textContent=ep.host?'Сервер: '+ep.host+':'+ep.port+' · подключение будет проверено':'Выбери сервер в Connection';const out=v=>{log.push(v);document.getElementById('mode057')?.dispatchEvent(new CustomEvent('hyReport',{detail:v}));if(['ERROR','DESIGNER_ERROR','PREFLIGHT_ERROR','BUILD_PARTIAL','CONNECTION_ERROR'].includes(v.status)&&$('#log050'))$('#log050').open=true;const el=$('#result310');if(el){el.textContent=JSON.stringify(log,null,2);el.scrollTop=el.scrollHeight}if($('#progress310'))$('#progress310').textContent=(v.status||'')+' '+(v.phase?v.phase+' · ':'')+(v.layer||v.mapping||v.message||(v.httpStatus?'HTTP '+v.httpStatus:''))};
 
  const prefKey058='d3pb-build058:'+projectID300(project);let pref058={};try{pref058=JSON.parse(localStorage.getItem(prefKey058)||'{}')||{}}catch{}
@@ -443,7 +443,7 @@ function open0310(prefill={}){
  $('#advanced312').disabled=!advancedBuild;$('#advanced312').onclick=()=>{if(busy||restartRequired||!advancedBuild)return;$('#modal').close();advancedBuild.call(mainBuild)};
  $('#probe310').onclick=guard(async()=>{const p=params();await ready(p,false);out(remote.v)});
  $('#topology050').onclick=guard(async()=>{const r=await send(params(),{op:'topology050'});out(r);$('#log050').open=true;const x=r.session||{};$('#status310').textContent=(x.isRunningSolo?'Solo':'Session · read-only')+' · Director: '+(x.director?.hostname||x.director?.name||'—')+' · Actors: '+(x.actors||[]).length+' · Understudies: '+(x.understudies||[]).length});
- const useVirtualFeeds080=()=>['auto','detached'].includes($('#feedMode058').value);
+ const useVirtualFeeds080=()=>$('#feedMode058').value==='detached'||$('#feedMode058').value==='auto'&&!inventoryCache0534?.machines.some(m=>m.physical?.outputs.length);
  const previewStyle080=document.createElement('style');
  previewStyle080.textContent=`
  .virtualHeadGrid080{display:grid;grid-template-columns:repeat(auto-fit,minmax(98px,1fr));gap:7px;padding:8px 0}
@@ -458,7 +458,7 @@ function open0310(prefill={}){
  `;
  $('#board0534').before(previewStyle080);
  const virtualHelp080=document.createElement('p');virtualHelp080.className='note virtualFeedNote080';virtualHelp080.hidden=true;
- virtualHelp080.textContent='В режиме «Авто» Virtual Heads добавляются рядом с GUI, если Designer подтверждает отсутствие внешних выходов. Иначе доступна отдельная Feed Scene.';
+ virtualHelp080.textContent='«Авто» проверяет физический выход. Если его нет, Builder предлагает Virtual Heads или отдельную Feed Scene.';
  $('#summary0534').before(virtualHelp080);
  let virtualReceipt080=null;
  function virtualBoardKey080(plan){
@@ -509,7 +509,7 @@ function open0310(prefill={}){
    virtualHelp080.hidden=!virtual;
    for(const id of ['physicalFeedHelp080','machineFeedHelp080']){const hint=$('#'+id);if(hint)hint.hidden=virtual}
    $('#virtualRecheck080').hidden=!virtual;
-   for(const id of ['feedInventory058','feedSuggest0532','undo0534','feedBind0534','inventory0534','undoStatus0534'])$('#'+id).hidden=virtual;
+   for(const id of ['feedSuggest0532','undo0534','feedBind0534','inventory0534','undoStatus0534'])$('#'+id).hidden=virtual;
    const plan=feedPlan050();
    if(virtual){renderVirtualBoard080(plan,esc);return}
    const routes=heads0534($('#headMap0534').value,cfg.count,cfg.outputs);
@@ -525,10 +525,10 @@ function open0310(prefill={}){
      if(tiles.length)used++;
      const raster=tiles[0]?.headSize.join('×'),actual=head?.resolution.join('×');
      const mismatch=raster&&actual&&raster!==actual;
-     const status=!m?'Нет привязки':mismatch?'Разный растр':feedState0534(m,h);
+     const status=!m?'Нет привязки':mismatch?'Разный растр':!m.physical?.outputs.some(o=>o.head===h)?'Физический выход не подтверждён':feedState0534(m,h);
      const warn=m&&(!head||mismatch||m.feed.rects.some(r=>r.head===h));
-     const values=[...new Set([h,...heads.map(c=>c.head),...routes[i]])].filter(n=>n>0&&n<=32).sort((a,b)=>a-b);
-     return '<tr><td>'+(j+1)+'</td><td>'+esc(tiles.map(t=>t.name).join(', ')||'—')+'</td><td>'+(raster||'—')+'</td><td><select aria-label="Head S'+(i+1)+'.'+(j+1)+'" data-head="'+i+','+j+'" '+(!m?'disabled':'')+'>'+values.map(n=>'<option '+(n===h?'selected':'')+'>'+n+'</option>').join('')+'</select></td><td>'+esc(actual||'—')+'</td><td class="'+(warn?'warning534':'')+'">'+esc(status)+'</td></tr>'
+     const values=[...new Set([h,...(m?.physical?.outputs||[]).map(c=>c.head)])].filter(n=>n>0&&n<=31).sort((a,b)=>a-b);
+     return '<tr><td>'+(j+1)+'</td><td>'+esc(tiles.map(t=>t.name).join(', ')||'—')+'</td><td>'+(raster||'—')+'</td><td><select aria-label="Head S'+(i+1)+'.'+(j+1)+'" data-head="'+i+','+j+'" '+(!m?'disabled':'')+'>'+values.map(n=>'<option '+(n===h?'selected':'')+' value="'+n+'">'+esc(m?.physical?.outputs.find(o=>o.head===n)?.name||String(n))+'</option>').join('')+'</select></td><td>'+esc(actual||'—')+'</td><td class="'+(warn?'warning534':'')+'">'+esc(status)+'</td></tr>'
     }).join('');
     return '<div class="server534"><b>Server '+(i+1)+'</b>'+select+'</div><table><thead><tr><th>Out</th><th>Источник</th><th>План</th><th>Head</th><th>Designer</th><th>Feed Scene</th></tr></thead><tbody>'+rows+'</tbody></table>'
    });
@@ -572,18 +572,20 @@ function open0310(prefill={}){
  $('#panel0534').addEventListener('toggle',()=>{if($('#panel0534')?.open)renderBoard0534()});
  async function inventory0534(){
   inventoryCache0534=null;renderBoard0534();$('#inventory0534').textContent='';
-  const p=params(),inv=await send(p,{op:'feedInventory0534'});
+  const p=params(),v=await probe(p),inv=await send(p,{op:'inventory058',identity:v.identity});
   assertOpen();
   if(inv.status!=='OK'||!Array.isArray(inv.machines))throw Error(feedError0534(inv));
   const lines=inv.machines.flatMap(m=>m.error?['Ошибка: '+m.error]:[
    m.name+' · '+m.role+' · UID '+m.uid+' · '+(m.feed?.path||'нет Feed Scene'),
-   ...(m.feed?.heads||[]).map(h=>'  head '+h.head+' · '+h.name+' · '+h.resolution.join('×')+' · FeedRect: '+m.feed.rects.filter(r=>r.head===h.head).length)
+   ...(m.feed?.heads||[]).map(h=>'  '+(h.head===0?'GUI':m.physical?.outputs.find(o=>o.head===h.head)?.name||'Head '+h.head+' · без подтверждения физического выхода')+' · '+h.name+' · '+h.resolution.join('×')+' · FeedRect: '+m.feed.rects.filter(r=>r.head===h.head).length)
   ]);
-  $('#inventory0534').textContent=['Designer · Machine / Feed Scene / headConfigs · физические порты не проверены',...lines].join('\n');
+  $('#inventory0534').textContent=['Designer · Machine / Feed Scene / физические выходы',...lines].join('\n');
   inventoryCache0534=inv;renderBoard0534();out({operation:'feedInventory',...inv});return inv
  }
  function routes0534(inv,plan){
-  return feedRoutes0534(inv,plan,$('#feedMap058').value,$('#headMap0534').value,false)
+  const groups=feedRoutes0534(inv,plan,$('#feedMap058').value,$('#headMap0534').value,false);
+  for(const g of groups){const m=inv.machines.find(m=>m.uid===g.machineUid);if(g.tiles.some(t=>!m.physical?.outputs.some(h=>h.head===t.head)))throw Error('Физический выход не подтверждён: '+g.label)}
+  return groups
  }
  $('#feedMode058').querySelector('[value=machines]').disabled=true;
  $('#feedMode058').value='plan';
@@ -853,9 +855,9 @@ function open0310(prefill={}){
   const sizes={},overrides=feedRasters0534(cfg,$('#headSizes058').value.trim()),pack=packFeeds(overrides);
   const physicalSource=t=>{const o=byId.get(t.id);return !!o?.visible&&isFeedSource(o)};
   for(const t of pack.unplaced||[]){if(physicalSource(t))problems.push({name:t.name,reason:t.reason})}
-  for(const output of pack.outs||[]){const active=output.items.filter(physicalSource);if(!active.length)continue;const dedicated=active.length===1&&active[0].dedicated;const native=dedicated?[active[0].w,active[0].h]:[cfg.width,cfg.height];const size=overrides[output.i]||output.raster||native;sizes[output.i]=size;
-   for(const t of active){const o=byId.get(t.id);if(t.x<0||t.y<0||t.x+t.w>size[0]||t.y+t.h>size[1]||t.dedicated&&(t.x||t.y||t.w!==size[0]||t.h!==size[1]))problems.push({name:o.name,reason:'Выход '+(output.i+1)+': фрагмент не совпадает с растром '+size.join('×')});
-    items.push({name:o.name,server:Math.floor(output.i/cfg.outputs)+1,output:output.i%cfg.outputs+1,head:output.i,headSize:size,full:[t.fullW,t.fullH],src:[t.sx,t.sy,t.w,t.h],dst:[t.x,t.y,t.w,t.h]})
+  for(const output of pack.outs||[]){const active=output.items.filter(physicalSource);if(!active.length)continue;const dedicated=active.length===1&&active[0].dedicated;const native=dedicated?(active[0].rotation%2?[active[0].h,active[0].w]:[active[0].w,active[0].h]):[cfg.width,cfg.height];const size=overrides[output.i]||output.raster||native;sizes[output.i]=size;
+   for(const t of active){const o=byId.get(t.id),rotation=t.rotation||0,[w,h]=rotation%2?[t.h,t.w]:[t.w,t.h];if(t.x<0||t.y<0||t.x+w>size[0]||t.y+h>size[1]||t.dedicated&&(t.x||t.y||w!==size[0]||h!==size[1]))problems.push({name:o.name,reason:'Выход '+(output.i+1)+': фрагмент не совпадает с растром '+size.join('×')});
+    items.push({name:o.name,server:Math.floor(output.i/cfg.outputs)+1,output:output.i%cfg.outputs+1,head:output.i,headSize:size,full:[t.fullW,t.fullH],src:[t.sx,t.sy,t.w,t.h],dst:[t.x,t.y,w,h],rotation})
    }
   }
   return {serverCount:cfg.count,outputsPerServer:cfg.outputs,headResolution:[cfg.width,cfg.height],headSizes:sizes,tiles:items,problems}
@@ -883,7 +885,7 @@ function open0310(prefill={}){
    if(remote.length!==1||!smartNear080(remote[0].resolution,t.full))throw Error('Сверь источник и растр в Designer: '+o.name);
    const r=remote[0];
    sources.set(o.id,{id:o.id,uid:r.uid,path:r.path,kind,full:t.full});
-   servers[t.server-1].tiles.push({id:o.id,head:t.output-1,src:t.src,dst:t.dst,rotation:0,locked:false})
+   servers[t.server-1].tiles.push({id:o.id,head:t.output-1,src:t.src,dst:t.dst,rotation:t.rotation,locked:false})
   }
   return {op:'virtualFeed080',identity:v.identity,projectId:projectID300(project),sources:[...sources.values()],servers}
  }
@@ -934,12 +936,20 @@ function open0310(prefill={}){
   const inv=await send(p,{op:'inventory058',identity:reviewed.identity});
   assertOpen();
   if(inv.status!=='OK'||!sameIdentity(inv.identity,reviewed.identity)||!Array.isArray(inv.machines))throw Error('Designer не подтвердил список машин. Повтори проверку.');
-  let physical=false;
-  try{
-   const routed=routes0534(inv,feedPlan050());
-   physical=!!pref058.binding0534&&pref058.binding0534===feedBinding0534(inv,routed)
-  }catch{} // Missing or incomplete routing is the normal offline case.
-  if(physical)throw Error('Есть подтверждённая привязка физических выходов. Для аппаратного переноса выбери «Физические выходы» и проверь назначения.');
+  inventoryCache0534=inv;
+  const physical=inv.machines.filter(m=>m.physical?.status==='confirmed');
+  if(physical.length){
+   assertOpen();const plan=feedPlan050();
+   let groups;
+   try{groups=routes0534(inv,plan)}catch{}
+   if(groups&&pref058.binding0534===feedBinding0534(inv,groups))return buildFeeds050(p,{identity:inv.identity},groups);
+   if(plan.serverCount!==1||physical.length!==1||!plan.tiles.length||plan.tiles.some(t=>t.output!==1))throw Error('Есть физический выход. Сверь назначения во вкладке Feeds и выбери физический режим.');
+   const m=physical[0];
+   groups=feedRoutes0534(inv,plan,m.uid,'',false);
+   return buildFeeds050(p,{identity:inv.identity},groups)
+  }
+  if(inv.machines.some(m=>['manual','missing','ambiguous','raster_mismatch'].includes(m.physical?.status)))
+   throw Error('Designer обнаружил внешний дисплей, но привязка не подтверждена. Проверь растр и конфигурацию Output в Designer или явно выбери виртуальный режим.');
   if(!await syncVisibleVirtual080(p,reviewed))await syncVirtualFeeds080(p,reviewed)
  }
  async function syncVirtualFeeds080(p,reviewed){
@@ -965,20 +975,21 @@ function open0310(prefill={}){
   out({operation:'virtualFeedReadback',...after});
   if(owner===project&&rev===revision&&JSON.stringify(request)===JSON.stringify(virtualFeedRequest080(v)))showVirtualReceipt080(after,request);
  }
- async function buildFeeds050(p,v){
+ async function buildFeeds050(p,v,autoGroups){
   assertOpen();const plan=feedPlan050();out({operation:'feedPlan',status:'PLANNED',...plan});
   if(!$('#feeds050').checked){out({operation:'physicalFeed',status:'NOT_REQUESTED',message:'Feed layout выключен'});return}
-  const mode=$('#feedMode058').value;$('#feedMode058').value='plan';if(mode==='plan'){out({operation:'physicalFeed',status:'PLAN_ONLY',issues:plan.problems.length,message:'Только расчёт. Feed Scene не изменён'+(plan.problems.length?'; не размещено / ошибки: '+plan.problems.map(x=>x.name+': '+x.reason).join('; '):'')});return}
+  const mode=autoGroups?'machines':$('#feedMode058').value;if(mode==='plan'){out({operation:'physicalFeed',status:'PLAN_ONLY',issues:plan.problems.length,message:'Только расчёт. Feed Scene не изменён'+(plan.problems.length?'; не размещено / ошибки: '+plan.problems.map(x=>x.name+': '+x.reason).join('; '):'')});return}
   if(plan.problems.length||plan.tiles.length>256||!plan.tiles.length){out({operation:'physicalFeed',status:'SKIPPED',message:'Неполная раскладка; исправь Feed workspace. Ничего не применено.'});return}
   const inv=await send(p,{op:'inventory058',identity:v.identity});out({operation:'feedInventory',...inv});if(inv.status!=='OK'||!sameIdentity(inv.identity,v.identity))throw Error('Feed inventory unavailable');
   let groups=[];
   if(mode==='machines'){
-   const routed=routes0534(inv,plan);
-   if(pref058.binding0534!==feedBinding0534(inv,routed))throw Error('Сцена или выходы не подтверждены. Проверь и сохрани привязку Machine.');
+   const routed=autoGroups?feedRoutes0534(inv,plan,autoGroups.map(g=>g.machineUid).join(';'),autoGroups.flatMap((g,i)=>g.routes.map((h,k)=>(i+1)+'.'+(k+1)+'='+h)).join(';'),false):routes0534(inv,plan);
+   if(autoGroups&&feedBinding0534(inv,autoGroups)!==feedBinding0534(inv,routed))throw Error('Выходы изменились после расчёта');
+   if(!autoGroups&&pref058.binding0534!==feedBinding0534(inv,routed))throw Error('Сцена или выходы не подтверждены. Проверь и сохрани привязку Machine.');
    groups=routed.filter(g=>g.tiles.length);
   }else throw Error('Invalid Feed mode');
   const batch=crypto.randomUUID();
-  const requests=groups.map(g=>({batch,verifiedHeads:g.feed.heads.map(h=>[h.name,h.resolution]),op:'feed058',identity:v.identity,feedUid:g.feed.uid,feedPath:g.feed.path,machineUid:g.machineUid,units:$('#feedUnits050').value,headResolution:plan.headResolution,tiles:g.tiles,createHeads:false,sync:$('#sync050').checked}));
+  const requests=groups.map(g=>({batch,verifiedHeads:g.feed.heads.map(h=>[h.name,h.resolution]),op:'feed058',deviceCheck:true,identity:v.identity,feedUid:g.feed.uid,feedPath:g.feed.path,machineUid:g.machineUid,units:$('#feedUnits050').value,headResolution:plan.headResolution,tiles:g.tiles,createHeads:false,sync:$('#sync050').checked}));
   const details=[],conflicts=[];
   for(const [i,request] of requests.entries()){
    assertOpen();const label=groups[i].label;
@@ -1027,6 +1038,10 @@ function open0310(prefill={}){
    if(fresh.status!=='OK'||!sameIdentity(fresh.identity,v.identity)){
     out({operation:'physicalFeed',status:'FEED_PARTIAL',applied,backup:b.path});
     throw Error('Запись завершена, не удалось повторно прочитать Feed Scene. Проверь Designer.')
+   }
+   for(const [i,request] of requests.entries()){
+    const check=await send(p,{...request,preview:true});
+    if(check.status!=='FEED_PREVIEW'||check.diff?.length!==request.tiles.length||check.diff.some(d=>d.action!=='unchanged'))throw Error('Раскладка '+groups[i].label+' не подтверждена при повторном чтении.');
    }
    inventoryCache0534=fresh;renderBoard0534();
    out({operation:'feedReadback',status:'OK',inventory:fresh})
@@ -1173,7 +1188,7 @@ function open0310(prefill={}){
  }
 
  $('#mode057').hyProbe=guard(async()=>{
-      const p=params(),v=$('#mode057').value==='feeds'&&useVirtualFeeds080()?await probe(p):await ready(p);
+      const p=params(),v=$('#mode057').value==='feeds'?await probe(p):await ready(p);
       if(!v.identity?.[0])throw Error('Не удалось проверить сцену');
       $('#mode057').dispatchEvent(new CustomEvent('hyIdentity',{detail:{identity:v.identity.slice(),host:p.host,port:p.port}}))
     });
@@ -1185,8 +1200,13 @@ function open0310(prefill={}){
   if(mode==='feeds'&&$('#feedMode058').value==='plan'){
    renderBoard0534();$('#panel0534').open=true;await buildFeeds050(p,null);return
   }
-  if(mode!=='feeds')$('#feedMode058').value='plan';
   const reviewed=$('#mode057').hyReviewed;
+  if(mode==='feeds'){
+   const v=await probe(p);
+   if(!reviewed||reviewed.host!==p.host||reviewed.port!==p.port||!sameIdentity(reviewed.identity,v.identity))throw Error('Повтори проверку подключения и Stage');
+   await buildFeeds050(p,v);return
+  }
+  $('#feedMode058').value='plan';
   let v=await ready(p);
   if(reviewed&&(reviewed.host!==p.host||reviewed.port!==p.port||!sameIdentity(reviewed.identity,v.identity)))throw Error('Проект или Stage изменился. Повтори проверку.');
   const identity=v.identity.slice(),trackUid=v.timeline?.uid;const trackJobs=doTimeline?await tracks050(p,v,tl):[];if(trackJobs.some(j=>!j.track&&!j.create)&&!trackUid)throw Error('Открой нужный Track в Designer');
@@ -2825,6 +2845,198 @@ function installProjectionView0510(){
 
  try{installIce0528()}catch(e){console.error('Ice Calibration Studio initialization',e)}
 
+// Universal calibration keeps its points in target-local metres.
+function calTriangles090(o){
+ return mesh(o,false).flatMap(({v})=>v.slice(2).map((_,i)=>[v[0],v[i+1],v[i+2]]))
+}
+function barycentric090(p,a,b,c){
+ const u=b.map((x,i)=>x-a[i]),v=c.map((x,i)=>x-a[i]),d=p.map((x,i)=>x-a[i]);
+ const dot=(x,y)=>x.reduce((sum,n,i)=>sum+n*y[i],0);
+ const uu=dot(u,u),uv=dot(u,v),vv=dot(v,v),den=uu*vv-uv*uv;
+ if(Math.abs(den)<1e-14)return null;
+ const x=(dot(d,u)*vv-dot(d,v)*uv)/den,y=(dot(d,v)*uu-dot(d,u)*uv)/den;
+ return [1-x-y,x,y]
+}
+function blendPoint090(triangle,weights){
+ return triangle[0].map((_,i)=>triangle.reduce((sum,v,j)=>sum+v[i]*weights[j],0))
+}
+function pointOnMesh090(point,triangles){
+ return triangles.some(t=>{
+  const w=barycentric090(point,...t);
+  return w?.every(x=>x>=-1e-6)&&Math.hypot(...sub(blendPoint090(t,w),point))<=.001
+ })
+}
+const isPoint090=p=>Array.isArray(p)&&p.length===3&&p.every(n=>Number.isFinite(n)&&Math.abs(n)<=100000);
+function readCal090(data,objects){
+ const ids=new Set(objects.map(o=>o.id));
+ if(!data||!ids.has(data.target))return null;
+ const validId=id=>typeof id==='string'&&/^d3pbq_[0-9a-f]{24}$/.test(id);
+ const ids090=new Set(),points=[];
+ for(const p of (Array.isArray(data.points)?data.points:[]).slice(0,128)){
+  if(!p||!validId(p.id)||ids090.has(p.id)||!isPoint090(p.xyz))continue;
+  ids090.add(p.id);points.push({id:p.id,xyz:p.xyz.slice()})
+ }
+ const projectors=[...new Set(Array.isArray(data.projectors)?data.projectors.filter(id=>objects.some(o=>o.id===id&&o.type==='projector')):[])].slice(0,32);
+ const results=(Array.isArray(data.results)?data.results:[]).filter(r=>r&&projectors.includes(r.projector)&&ids090.has(r.point)&&Array.isArray(r.pixel)&&r.pixel.length===2&&r.pixel.every(Number.isFinite)&&typeof r.method==='string'&&typeof r.projectorUid==='string'&&Array.isArray(r.identity)&&r.identity.length===3&&r.identity.every(x=>typeof x==='string')).slice(0,4096);
+ return {target:data.target,points,projectors,results}
+}
+function openCal090(){
+ const owner=project,targets=owner.objects.filter(o=>o.type!=='projector'&&mesh(o,false).length);
+ const projectors=owner.objects.filter(o=>o.type==='projector');
+ if(!targets.length||!projectors.length){say('Добавь поверхность или OBJ и хотя бы один проектор.','warn');return}
+ let draft=readCal090(owner.universalCal090,owner.objects)||{target:targets[0].id,points:[],projectors:[],results:[]};
+ if(!targets.some(o=>o.id===draft.target))draft={target:targets[0].id,points:[],projectors:[],results:[]};
+ let pitch=-20,yaw=30,pointId=draft.points[0]?.id,ready=null,busy=false;
+ const target=()=>targets.find(o=>o.id===draft.target);
+ const endpoint=()=>({host:$('#calHost090').value.trim(),port:Number($('#calPort090').value)});
+ let ep={host:'',port:80};try{Object.assign(ep,JSON.parse(localStorage.getItem('d3pb-endpoint')||'{}'))}catch{}
+ modal('Универсальная калибровка','<div class="formgrid"><label>Объект<select id="calTarget090"></select></label><label>Проекторы<select multiple size="4" id="calProjectors090"></select></label></div>'+
+  '<div class="row"><label>Поворот <input type="range" min="-180" max="180" value="30" id="calYaw090"></label><label>Наклон <input type="range" min="-90" max="90" value="-20" id="calPitch090"></label></div>'+
+  '<p>Щёлкни по поверхности, чтобы добавить Reference Point.</p><canvas id="calMesh090" width="720" height="330" style="width:100%;height:auto;background:#111922;border:1px solid #536470"></canvas>'+
+  '<div class="row"><label>Точка <select id="calPoint090"></select></label>'+['X','Y','Z'].map((a,i)=>'<label>'+a+' (м) <input style="width:8em" type="number" step=".001" id="calCoord090_'+i+'"></label>').join('')+
+  '<button id="calEdit090">Применить координаты</button><button id="calRemove090">Удалить точку</button></div>'+
+  '<details class="section" open><summary>Designer и QuickCal</summary><div class="row"><label>IP <input id="calHost090" value="'+safe(ep.host)+'"></label><label>Порт <input type="number" id="calPort090" value="'+safe(ep.port)+'"></label><button id="calTransfer090">Проверить и перенести точки</button></div>'+
+  '<div class="row"><label>Проектор <select id="calLineupPj090"></select></label><label>X (px) <input type="number" id="calPixelX090" min="0"></label><label>Y (px) <input type="number" id="calPixelY090" min="0"></label><button id="calLineup090">Отправить позицию QuickCal</button></div></details>'+
+  '<p id="calStatus090" role="status"></p>',()=>{
+   if(busy||owner!==project)return false;
+   save();return true
+  },'Сохранить калибровку');
+ const box=$('#modalBody'),cv=$('#calMesh090'),g=cv.getContext('2d'),status=$('#calStatus090');
+ const objectSelect=$('#calTarget090'),pjSelect=$('#calProjectors090'),pointSelect=$('#calPoint090'),lineupPj=$('#calLineupPj090'),px=$('#calPixelX090'),py=$('#calPixelY090');
+ for(const o of targets)objectSelect.add(new Option(o.name,o.id,false,o.id===draft.target));
+ for(const o of projectors)pjSelect.add(new Option(o.name,o.id,false,draft.projectors.includes(o.id)));
+ let triangles=calTriangles090(target()),hit=[];
+ const picked=()=>draft.points.find(p=>p.id===pointId);
+ const selectedPj=()=>projectors.find(o=>o.id===lineupPj.value);
+ function save(){change(()=>owner.universalCal090=structuredClone(draft))}
+ function calibrationKey(){return JSON.stringify([draft.target,draft.projectors,draft.points,target().pos,target().rot,target().scale,endpoint()])}
+ function checkSession(){
+  if(!$('#modal').open||owner!==project||!status.isConnected)throw Error('Проект или окно калибровки изменились.')
+ }
+ function redraw(){
+  const view=p=>rotate(p,[pitch,yaw,0]),xs=triangles.flatMap(t=>t.map(view));
+  g.clearRect(0,0,cv.width,cv.height);hit=[];
+  if(!xs.length)return;
+  const min=[Infinity,Infinity],max=[-Infinity,-Infinity];
+  for(const p of xs)for(let i=0;i<2;i++){min[i]=Math.min(min[i],p[i]);max[i]=Math.max(max[i],p[i])}
+  const k=Math.min((cv.width-46)/Math.max(1e-6,max[0]-min[0]),(cv.height-46)/Math.max(1e-6,max[1]-min[1]));
+  const screen=p=>[cv.width/2+k*(p[0]-(min[0]+max[0])/2),cv.height/2-k*(p[1]-(min[1]+max[1])/2),p[2]];
+  hit=triangles.map(t=>({t,screen:t.map(p=>screen(view(p)))}));
+  for(const {screen:p} of hit.slice().sort((a,b)=>a.screen.reduce((sum,p)=>sum+p[2],0)-b.screen.reduce((sum,p)=>sum+p[2],0))){
+   g.beginPath();g.moveTo(p[0][0],p[0][1]);for(const pt of p.slice(1))g.lineTo(pt[0],pt[1]);g.closePath();
+   g.fillStyle='#283c47';g.strokeStyle='#6b909e';g.fill();g.stroke()
+  }
+  draft.points.forEach((p,i)=>{
+   const [x,y]=screen(view(p.xyz));g.beginPath();g.arc(x,y,5,0,Math.PI*2);g.fillStyle=p.id===pointId?'#ffc374':'#78e0e6';g.fill();g.font='13px sans-serif';g.fillText('P'+(i+1),x+8,y-5)
+  })
+ }
+ function showPoint(){
+  const point=picked(),pj=selectedPj(),last=draft.results.find(r=>r.projector===pj?.id&&r.point===pointId);
+  for(let i=0;i<3;i++)$('#calCoord090_'+i).value=point?.xyz[i].toFixed(5)??'';
+  px.value=last?Math.round(last.pixel[0]):'';py.value=last?Math.round(last.pixel[1]):'';
+  $('#calEdit090').disabled=$('#calRemove090').disabled=!point;
+  $('#calLineup090').disabled=!point||!pj;
+  if(last)status.textContent=pj.name+' · '+last.method+' · '+last.pixel.map(Math.round).join(', ')+' px'
+ }
+ function refresh(){
+  pointSelect.replaceChildren(...draft.points.map((p,i)=>new Option('P'+(i+1),p.id,false,p.id===pointId)));
+  const prior=lineupPj.value;
+  lineupPj.replaceChildren(...projectors.filter(p=>draft.projectors.includes(p.id)).map(p=>new Option(p.name,p.id,false,p.id===prior)));
+  showPoint();redraw()
+ }
+ objectSelect.onchange=()=>{
+  if(draft.points.length&&!confirm('Выбрать другой объект и очистить локальный список точек?')){objectSelect.value=draft.target;return}
+  draft.target=objectSelect.value;draft.points=[];draft.results=[];pointId=null;ready=null;triangles=calTriangles090(target());refresh()
+ };
+ pjSelect.onchange=()=>{draft.projectors=[...pjSelect.selectedOptions].map(o=>o.value).slice(0,32);ready=null;refresh()};
+ pointSelect.onchange=()=>{pointId=pointSelect.value;showPoint();redraw()};
+ lineupPj.onchange=showPoint;
+ $('#calYaw090').oninput=e=>{yaw=+e.target.value;redraw()};
+ $('#calPitch090').oninput=e=>{pitch=+e.target.value;redraw()};
+ cv.onclick=e=>{
+  if(busy||draft.points.length>=128)return;
+  const r=cv.getBoundingClientRect(),at=[(e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height];
+  let nearest=null;
+  for(const f of hit){
+   const w=barycentric090(at,...f.screen.map(p=>p.slice(0,2)));
+   if(!w?.every(x=>x>=-1e-7))continue;
+   const depth=blendPoint090(f.screen,w)[2];
+   if(!nearest||depth>nearest.depth)nearest={depth,xyz:blendPoint090(f.t,w)}
+  }
+  if(!nearest)return;
+  pointId='d3pbq_'+crypto.randomUUID().replaceAll('-','').slice(0,24);
+  draft.points.push({id:pointId,xyz:nearest.xyz});ready=null;refresh()
+ };
+ $('#calEdit090').onclick=()=>{
+  const inputs=[0,1,2].map(i=>$('#calCoord090_'+i)),xyz=inputs.map(e=>e.valueAsNumber),point=picked();
+  if(!point||!isPoint090(xyz)||!pointOnMesh090(xyz,triangles)){status.textContent='Укажи XYZ точки на поверхности выбранной модели.';return}
+  point.xyz=xyz;ready=null;draft.results=draft.results.filter(r=>r.point!==pointId);refresh()
+ };
+ $('#calRemove090').onclick=()=>{
+  draft.points=draft.points.filter(p=>p.id!==pointId);draft.results=draft.results.filter(r=>r.point!==pointId);
+  pointId=draft.points[0]?.id;ready=null;refresh()
+ };
+ async function plan(){
+  if(project.ice0528?.locked)throw Error('Сцена защищена Calibration Lock.');
+  if(!draft.points.length||!draft.projectors.length)throw Error('Расставь точки и выбери проекторы.');
+  if(!draft.points.every(p=>pointOnMesh090(p.xyz,triangles)))throw Error('Координаты точки вышли за поверхность.');
+  const key=calibrationKey(),ep=endpoint(),v=await iceSend0528(ep,{op:'probe'});
+  checkSession();
+  if(key!==calibrationKey()||v.status!=='OK')throw Error('Проверь подключение и активный Stage.');
+  const binding=(o,kind)=>{
+   const rows=v.stage.filter(r=>r.kind===kind&&String(r.name).toLowerCase()===o.name.toLowerCase());
+   if(rows.length!==1||!rows[0].uid||!rows[0].path)throw Error('Сверь объект в Designer: '+o.name);
+   const {uid,path}=rows[0];return {uid,path}
+  };
+  return {ep,key,identity:v.identity,surface:binding(target(),stageKind0517(target())||'surface'),
+   projectors:draft.projectors.map(id=>binding(projectors.find(p=>p.id===id),'projector')),
+   points:draft.points.map(p=>({name:p.id,world:world(target(),p.xyz)}))}
+ }
+ function run(fn){return async()=>{
+  if(busy)return;busy=true;const controls=[...box.querySelectorAll('input,button,select')];
+  for(const el of controls)el.disabled=true;$('#modalOK').disabled=true;
+  try{await fn()}catch(e){status.textContent=e.message;ready=null}
+  finally{busy=false;for(const el of controls)el.disabled=false;$('#modalOK').disabled=false;if(status.isConnected)$('#calLineup090').disabled=!picked()||!selectedPj()}
+ }}
+ $('#calTransfer090').onclick=run(async()=>{
+  const {ep,key,...payload}=await plan(),request={op:'calRefs090',...payload};
+  const preview=await iceSend0528(ep,request);checkSession();
+  if(preview.status!=='REFS_PREVIEW')throw Error(feedError0534(preview));
+  if(!confirm('Перенести точки в '+payload.identity[0]+'? Новых: '+preview.create.length+', уже есть: '+preview.existing.length))return;
+  if(key!==calibrationKey())throw Error('План изменился после предпросмотра.');
+  const result=await iceSend0528(ep,{...request,stamp:preview.stamp});checkSession();
+  if(result.status!=='APPLIED'||result.references.length!==draft.points.length)throw Error(feedError0534(result));
+  ready={key,identity:payload.identity};status.textContent='Designer подтвердил точки: '+result.references.length
+ });
+ $('#calLineup090').onclick=run(async()=>{
+  const pt=picked(),pj=selectedPj(),pixel=[px.valueAsNumber,py.valueAsNumber];
+  if(!pt||!pj||!pixel.every(x=>Number.isInteger(x)&&x>=0))throw Error('Выбери проектор, точку и координаты растра.');
+  const {ep,key,points,projectors:remotePjs,...payload}=await plan();
+  if(!ready||ready.key!==key||JSON.stringify(ready.identity)!==JSON.stringify(payload.identity))throw Error('Сначала проверь и перенеси точки в этот Stage.');
+  if(!confirm('Записать QuickCal для '+pj.name+' в '+payload.identity[0]+' на '+pixel.join(', ')+' px?'))return;
+  const r=await iceSend0528(ep,{...payload,op:'calLineup090',projectors:[remotePjs[draft.projectors.indexOf(pj.id)]],points:points.filter(x=>x.name===pt.id),pixel,confirm:true});
+  checkSession();
+  if(r.status!=='LINEUP_CONFIRMED')throw Error(feedError0534(r));
+  draft.results=draft.results.filter(x=>x.projector!==pj.id||x.point!==pt.id);
+  draft.results.push({point:pt.id,projector:pj.id,projectorUid:r.projector.uid,identity:payload.identity,pixel:r.pixel,method:r.projector.method,pose:{position:r.projector.position,rotation:r.projector.rotation,aim:r.projector.aim,throw:r.projector.throw,shift:r.projector.shift,lineups:r.projector.lineups,required:r.projector.required}});
+  save();status.textContent='QuickCal подтверждён: '+pj.name+' · '+r.pixel.join(', ')+' px'
+ });
+ refresh()
+}
+const previousCalLoad090=loadProject;
+loadProject=function(raw){
+ const p=previousCalLoad090(raw),data=readCal090(JSON.parse(raw).universalCal090,p.objects);
+ if(data)p.universalCal090=data;
+ return p
+};
+workspaceUI080.openUniversalCal=openCal090;
+workspaceUI080.chooseCalibration=()=>{
+ modal('Калибровка проекторов','<div class="row"><button id="universalMode090">Универсальная калибровка</button><button id="iceMode090">Калибровка ледовой площадки</button></div>',null,'Закрыть');
+ $('#universalMode090').onclick=openCal090;
+ $('#iceMode090').onclick=openIce0528
+};
+
+
  function migrateFeeds062(raw,p){
   const source=typeof raw==='string'?JSON.parse(raw):raw;
   const prior=new Map(source.objects.map(o=>[o.id,o])),objects=new Map(p.objects.map(o=>[o.id,o]));
@@ -3323,19 +3535,21 @@ function installProjectionView0510(){
 
  // D3PB_RASTER_080_BEGIN
 // Per-port rasters: local planning only.
-function feedRasterFor080(cfg,overrides,index,t=null){return overrides[index]||(t?.dedicated?[t.fullW,t.fullH]:[cfg.width,cfg.height])}
+function feedSize090(t){return t.rotation%2?[t.h,t.w]:[t.w,t.h]}
+function feedRasterFor080(cfg,overrides,index,t=null){return overrides[index]||(t?.dedicated?(t.rotation%2?[t.fullH,t.fullW]:[t.fullW,t.fullH]):[cfg.width,cfg.height])}
 function feedPlacement080(cfg,objects,overrides,t,all){
  if(t.out===null)return '';
  if(!Number.isSafeInteger(t.out)||t.out<0||t.out>=cfg.count*cfg.outputs)return 'Выход больше не существует';
  const o=objects.get(t.id);if(!isFeedSource(o))return 'Не физический источник';
  if(![t.sx,t.sy,t.w,t.h,t.x,t.y,t.fullW,t.fullH].every(Number.isSafeInteger)||t.sx<0||t.sy<0||t.w<=0||t.h<=0||t.sx+t.w>t.fullW||t.sy+t.h>t.fullH)return 'Некорректный прямоугольник';
  const dedicated=o.type==='projector'&&!cfg.split,[W,H]=feedRasterFor080(cfg,overrides,t.out,{...t,dedicated});
- if(t.x<0||t.y<0||t.x+t.w>W||t.y+t.h>H)return 'За границей растра '+W+'×'+H;
+ const [dw,dh]=feedSize090(t);
+ if(t.x<0||t.y<0||t.x+dw>W||t.y+dh>H)return 'За границей растра '+W+'×'+H;
  if(o.type==='projector'&&(t.sx||t.sy||t.w!==t.fullW||t.h!==t.fullH))return 'Проектор должен идти целиком';
- if(dedicated&&(t.x||t.y||t.w!==W||t.h!==H||!overrides[t.out]&&(t.w>cfg.width||t.h>cfg.height)))return 'Требуется отдельный native raster';
+ if(dedicated&&(t.x||t.y||dw!==W||dh!==H||!overrides[t.out]&&(dw>cfg.width||dh>cfg.height)))return 'Требуется отдельный native raster';
  const others=all.filter(a=>a.key!==t.key&&a.out===t.out);
  if(!cfg.split&&(dedicated&&others.length||others.some(a=>objects.get(a.id)?.type==='projector')))return 'Для общего выхода с проектором нужен внешний разделитель';
- if(others.some(a=>t.x<a.x+a.w&&t.x+t.w>a.x&&t.y<a.y+a.h&&t.y+t.h>a.y))return 'Пересечение прямоугольников';
+ if(others.some(a=>{const [w,h]=feedSize090(a);return t.x<a.x+w&&t.x+dw>a.x&&t.y<a.y+h&&t.y+dh>a.y}))return 'Пересечение прямоугольников';
  return ''
 }
 function autoPackFeeds080(cfg,objects,overrides,resolve){
@@ -3370,6 +3584,20 @@ function rasterText080(p=project){
 function rasterState080(){try{return {overrides:feedRasters0534(project.server,rasterText080()),error:''}}catch(e){return {overrides:{},error:e.message}}}
 function installRaster080(){
  const load=loadProject;loadProject=function(raw){const p=load(raw),src=JSON.parse(raw);if(typeof src.feedRaster080==='string'&&src.feedRaster080.length<=50000)p.feedRaster080=src.feedRaster080;return p};
+ const oldLayout=validateStoredLayout;
+ validateStoredLayout=function(arr,p){
+  const rotations=new Map(arr.filter(t=>Number.isInteger(t?.rotation)&&t.rotation>=0&&t.rotation<=3).map(t=>[t.key,t.rotation]));
+  return oldLayout(arr,p).map(t=>rotations.has(t.key)?{...t,rotation:rotations.get(t.key)}:t)
+ };
+ const oldSplit=splitTile;
+ splitTile=function(t,axis,at){if(t.rotation&&t.out!==null){say('Сними повёрнутый фрагмент с выхода перед нарезкой.','warn');return}return oldSplit(t,axis,at)};
+ const oldSvg=feedSvg;
+ feedSvg=function(t,o,source){
+  const svg=oldSvg(t,o,source),r=t.rotation||0;
+  if(source||!r)return svg;
+  const [dx,dy]=[[0,0],[t.h,0],[t.w,t.h],[0,t.w]][r];
+  return svg.replace('<g class="tile"','<g transform="translate('+(t.x+dx)+' '+(t.y+dy)+') rotate('+(90*r)+') translate('+(-t.x)+' '+(-t.y)+')" class="tile"')
+ };
  const oldAuto=autoPackFeeds,oldSource=sourceTiles,oldRender=renderFeed;
  let active=null,cacheOwner=null,cacheRaster='';const settings=()=>active||rasterState080();
  autoPackFeeds=function(){const state=settings();return Object.keys(state.overrides).length?autoPackFeeds080(project.server,project.objects,state.overrides,resolution):oldAuto()};
@@ -3386,11 +3614,56 @@ function installRaster080(){
   }finally{active=before}
  };
  feedSetPosition=function(t,out,x,y){const cfg=project.server,o=project.objects.find(o=>o.id===t.id),state=settings();
-  if(out!==null){const [W,H]=feedRasterFor080(cfg,state.overrides,out,{...t,dedicated:o?.type==='projector'&&!cfg.split});x=Math.round(x);y=Math.round(y);if(t.w<=W)x=clamp(x,0,W-t.w);if(t.h<=H)y=clamp(y,0,H-t.h)}else{x=0;y=0}
+  if(out!==null){const [W,H]=feedRasterFor080(cfg,state.overrides,out,{...t,dedicated:o?.type==='projector'&&!cfg.split});x=Math.round(x);y=Math.round(y);const [w,h]=feedSize090(t);if(w<=W)x=clamp(x,0,W-w);if(h<=H)y=clamp(y,0,H-h)}else{x=0;y=0}
   const next={...t,out,x,y},err=placementIssue(next,sourceTiles());if(err){say(err+' — раскладка не изменена.','warn');return false}editLayout(a=>{const i=a.findIndex(v=>v.key===t.key);if(i<0)throw Error('Фрагмент устарел');a[i]=next;feedSelected=t.key},out===null?'Фрагмент снят с выхода.':'Feed Rectangle перемещён.');return true
  };
- feedDropPosition=function(d,svg,e){const p=feedPoint(svg,e),vb=svg.viewBox.baseVal,others=sourceTiles().filter(t=>t.key!==d.t.key&&t.out===Number(svg.dataset.output));return snapRect(p[0]-d.offset[0],p[1]-d.offset[1],d.t.w,d.t.h,vb.width,vb.height,others,svg,e.altKey)};
- renderFeed=function(){oldRender.apply(this,arguments);const pack=packFeeds();for(const svg of $$('#feed svg[data-output]')){const out=pack.outs[Number(svg.dataset.output)];if(!out)continue;const [w,h]=out.raster;svg.setAttribute('viewBox','0 0 '+w+' '+h);svg.style.aspectRatio=w+'/'+h;const bg=svg.firstElementChild;if(bg?.tagName.toLowerCase()==='rect'){bg.setAttribute('width',w);bg.setAttribute('height',h)}const label=svg.parentElement.querySelector('.outlabel span');if(label)label.textContent=w+'×'+h+' · '+(100*out.items.reduce((n,t)=>n+t.w*t.h,0)/(w*h)).toFixed(1)+'%'}};
+ feedDropPosition=function(d,svg,e){const p=feedPoint(svg,e),vb=svg.viewBox.baseVal,others=sourceTiles().filter(t=>t.key!==d.t.key&&t.out===Number(svg.dataset.output));const [w,h]=feedSize090(d.t);return snapRect(p[0]-d.offset[0],p[1]-d.offset[1],w,h,vb.width,vb.height,others.map(t=>{const [w,h]=feedSize090(t);return {...t,w,h}}),svg,e.altKey)};
+ let outputZoom=100;
+ renderFeed=function(){
+  oldRender.apply(this,arguments);
+  const grid=$('#feed .outgrid');
+  if(!grid)return;
+  const pack=packFeeds(),cards=[],tile=pack.tiles.find(t=>t.key===feedSelected),tools=$('#feed .feededit .row');
+  if(tile&&tools){
+   const label=document.createElement('label'),select=document.createElement('select');
+   label.textContent='Поворот ';label.append(select);tools.append(label);
+   [0,90,180,270].forEach((value,i)=>select.add(new Option(value+'°',i,false,i===(tile.rotation||0))));
+   select.onchange=()=>{
+    const rotation=Number(select.value),issue=placementIssue({...tile,rotation},pack.tiles);
+    if(issue){select.value=tile.rotation||0;say(issue,'warn');return}
+    editLayout(a=>{a.find(t=>t.key===tile.key).rotation=rotation},'Поворот FeedRect сохранён.')
+   }
+  }
+  for(const svg of grid.querySelectorAll('svg[data-output]')){
+   const out=pack.outs[Number(svg.dataset.output)];
+   if(!out)continue;
+   const [w,h]=out.raster,bg=svg.firstElementChild,card=svg.parentElement;
+   svg.setAttribute('viewBox','0 0 '+w+' '+h);
+   Object.assign(svg.style,{aspectRatio:w+'/'+h,width:'100%',height:'auto',maxHeight:'none'});
+   if(bg?.tagName.toLowerCase()==='rect'){bg.setAttribute('width',w);bg.setAttribute('height',h)}
+   const label=card.querySelector('.outlabel span');
+   if(label)label.textContent=w+'×'+h+' · '+(100*out.items.reduce((n,t)=>n+t.w*t.h,0)/(w*h)).toFixed(1)+'%';
+   cards.push({card,w,h})
+  }
+  const label=document.createElement('label'),slider=document.createElement('input'),value=document.createElement('button');
+  label.textContent='Масштаб ';
+  slider.type='range';slider.min='50';slider.max='175';slider.step='5';slider.value=outputZoom;
+  slider.setAttribute('aria-label','Масштаб карты выходов');label.append(slider);
+  value.type='button';value.title='Сбросить масштаб';
+  const fit=()=>{
+   value.textContent=outputZoom+' %';
+   for(const {card,w,h} of cards){
+    const width=Math.min(300,200*w/h)*outputZoom/100;
+    Object.assign(card.style,{width:width+'px',maxWidth:'100%',boxSizing:'border-box',minWidth:'0'})
+   }
+   refreshFeedMedia()
+  };
+  Object.assign(grid.style,{display:'flex',flexWrap:'wrap',alignItems:'flex-start',justifyContent:'flex-start'});
+  slider.oninput=()=>{outputZoom=Number(slider.value);fit()};
+  value.onclick=()=>{outputZoom=100;slider.value=100;fit()};
+  grid.previousElementSibling.append(label,value);fit()
+ };
+
  workspaceUI080.showOutputRasters=()=>{
   modal('Индивидуальные растры выходов','<p>Server.Out=W×H через точку с запятой. Пустое поле — стандартный растр. Ручные назначения не перемещаются автоматически.</p><textarea id="raster080" rows="5" class="wide">'+safe(rasterText080())+'</textarea>',()=>{const value=$('#raster080').value.trim();try{feedRasters0534(project.server,value);change(()=>project.feedRaster080=value);say('Растры сохранены. Проверь конфликты; для новой раскладки выбери Auto Pack.','good')}catch(e){say(e.message,'warn');return false}},'Сохранить')
  }
@@ -3525,7 +3798,7 @@ calibratedPlaneMedia=function(o){
   const b=document.createElement('button');b.type='button';b.textContent=title;b.onclick=fn;parent.append(b);return b
  }
  const go=t=>()=>switchTab(t);
- const tabs=[button(top,'Сцена',go('stage')),button(top,'Контент',go('mapping')),button(top,'Выходы',go('feed')),button(top,'Калибровка',()=>ice.click())];
+ const tabs=[button(top,'Сцена',go('stage')),button(top,'Контент',go('mapping')),button(top,'Выходы',go('feed')),button(top,'Калибровка',workspaceUI080.chooseCalibration)];
  body.classList.add('hybrid');
  const modes={
   stage:[['Объекты',go('stage')],['Проекция',()=>projection.click()],['Показать всю сцену',()=>$('#fit').click()],['Проверить сцену',go('check')]],
@@ -3533,7 +3806,7 @@ calibratedPlaneMedia=function(o){
   feed:[['Раскладка выходов',go('feed')],['Архив Feeds',workspaceUI080.showFeedArchive],['Растры выходов',workspaceUI080.showOutputRasters],['Перенести Feeds',()=>{sync.click();const panel=$('#panel0534');if(panel&&$('#modal').open){
   $('#mode057').value='feeds';$('#feedMode058').value='auto';$('#feedMode058').dispatchEvent(new Event('change',{bubbles:true}));panel.open=true;panel.scrollIntoView({block:'start'})
  }}],['План Feeds',()=>{sync.click();const panel=$('#panel0534');if(panel&&$('#modal').open){$('#mode057').value='feeds';panel.open=true;panel.scrollIntoView({block:'start'})}}]],
-  other:[['Базовая калибровка',go('calibration')],['Калибровка льда',()=>ice.click()]]
+  other:[['Универсальная калибровка',workspaceUI080.openUniversalCal],['Калибровка ледовой площадки',()=>ice.click()],['Параметры проекторов',go('calibration')]]
  };
  let previous;
  function refresh(){
@@ -3615,7 +3888,7 @@ function sync02(mode,feed,apply){
  }
  function list(){
   const visible=project.objects.filter(o=>o.visible);
-  const items={all:'Сцена, медиа, раскладка и шкала времени',stage:visible.length+' видимых объектов',mapping:visible.filter(o=>o.type!=='projector').length+' объектов помимо проекторов',media:mediaAssets().length+' материалов',timeline:(showData().timelines||[]).length+' шкал',feeds:feed.value==='plan'?'Только виртуальный план':'Физические выходы · Solo'};
+  const items={all:'Сцена, медиа, раскладка и шкала времени',stage:visible.length+' видимых объектов',mapping:visible.filter(o=>o.type!=='projector').length+' объектов помимо проекторов',media:mediaAssets().length+' материалов',timeline:(showData().timelines||[]).length+' шкал',feeds:feed.value==='plan'?'Только виртуальный план':feed.selectedOptions[0].textContent};
   rows.replaceChildren();
   for(const opt of options){
    const b=button(rows,'',()=>{mode.value=opt.value;mode.dispatchEvent(new Event('change',{bubbles:true}));if(opt.value==='feeds')$('#panel0534').open=true});
@@ -3631,7 +3904,7 @@ function sync02(mode,feed,apply){
  function identity(e){
   if(!pending)return;
   mode.hyReviewed=e.detail;checked=JSON.stringify(data());
-  summary.textContent='Проверено подключение · '+e.detail.identity.join(' / ')+'\n'+mode.selectedOptions[0].textContent+'\n'+(mode.value==='feeds'&&feed.value==='machines'?'Проверь физические привязки.':'Физические выходы исключены.')+' Финальная проверка и подтверждение выполняются перед записью.';
+  summary.textContent='Проверено подключение · '+e.detail.identity.join(' / ')+'\n'+mode.selectedOptions[0].textContent+'\n'+(mode.value==='feeds'&&['machines','auto'].includes(feed.value)?'Физическое назначение требует отдельного подтверждения.':'Режим без записи на физические выходы.')+' Финальная проверка и подтверждение выполняются перед записью.';
   step(1)
  }
  async function review(){
@@ -3815,7 +4088,7 @@ function overviews02(){
    function explain(){
     const local=mode.value==='feeds'&&feed.value==='plan';
     apply.textContent=local?'Рассчитать виртуальный план':'Начать синхронизацию…';
-    note.textContent=local?'Локально, без записи в Designer.':mode.value==='feeds'&&feed.value==='auto'?'Добавляет Virtual Heads рядом с GUI, если внешние выходы отсутствуют.':mode.value==='feeds'&&feed.value==='detached'?'Отдельные Feed Scene. Активные Machine и выходы не изменяются.':mode.value==='feeds'?'Физические выходы · только Solo. Проверь привязки.':'Возможна запись в Designer. Физические выходы исключены.';
+    note.textContent=local?'Локально, без записи в Designer.':mode.value==='feeds'&&feed.value==='auto'?'Предлагает подтверждённый физический выход. При его отсутствии планирует виртуальные Feeds.':mode.value==='feeds'&&feed.value==='detached'?'Отдельные Feed Scene. Активные Machine и выходы не изменяются.':mode.value==='feeds'?'Физические выходы · только Solo. Проверь привязки.':'Возможна запись в Designer. Физические выходы исключены.';
    }
    mode.addEventListener('change',explain);feed.addEventListener('change',explain);box.addEventListener('click',explain,{signal:dialogSignal.signal});explain();sync02(mode,feed,apply);
    const actions=document.createElement('div');actions.className='row';

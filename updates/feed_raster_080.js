@@ -1,17 +1,19 @@
 // Per-port rasters: local planning only.
-function feedRasterFor080(cfg,overrides,index,t=null){return overrides[index]||(t?.dedicated?[t.fullW,t.fullH]:[cfg.width,cfg.height])}
+function feedSize090(t){return t.rotation%2?[t.h,t.w]:[t.w,t.h]}
+function feedRasterFor080(cfg,overrides,index,t=null){return overrides[index]||(t?.dedicated?(t.rotation%2?[t.fullH,t.fullW]:[t.fullW,t.fullH]):[cfg.width,cfg.height])}
 function feedPlacement080(cfg,objects,overrides,t,all){
  if(t.out===null)return '';
  if(!Number.isSafeInteger(t.out)||t.out<0||t.out>=cfg.count*cfg.outputs)return 'Выход больше не существует';
  const o=objects.get(t.id);if(!isFeedSource(o))return 'Не физический источник';
  if(![t.sx,t.sy,t.w,t.h,t.x,t.y,t.fullW,t.fullH].every(Number.isSafeInteger)||t.sx<0||t.sy<0||t.w<=0||t.h<=0||t.sx+t.w>t.fullW||t.sy+t.h>t.fullH)return 'Некорректный прямоугольник';
  const dedicated=o.type==='projector'&&!cfg.split,[W,H]=feedRasterFor080(cfg,overrides,t.out,{...t,dedicated});
- if(t.x<0||t.y<0||t.x+t.w>W||t.y+t.h>H)return 'За границей растра '+W+'×'+H;
+ const [dw,dh]=feedSize090(t);
+ if(t.x<0||t.y<0||t.x+dw>W||t.y+dh>H)return 'За границей растра '+W+'×'+H;
  if(o.type==='projector'&&(t.sx||t.sy||t.w!==t.fullW||t.h!==t.fullH))return 'Проектор должен идти целиком';
- if(dedicated&&(t.x||t.y||t.w!==W||t.h!==H||!overrides[t.out]&&(t.w>cfg.width||t.h>cfg.height)))return 'Требуется отдельный native raster';
+ if(dedicated&&(t.x||t.y||dw!==W||dh!==H||!overrides[t.out]&&(dw>cfg.width||dh>cfg.height)))return 'Требуется отдельный native raster';
  const others=all.filter(a=>a.key!==t.key&&a.out===t.out);
  if(!cfg.split&&(dedicated&&others.length||others.some(a=>objects.get(a.id)?.type==='projector')))return 'Для общего выхода с проектором нужен внешний разделитель';
- if(others.some(a=>t.x<a.x+a.w&&t.x+t.w>a.x&&t.y<a.y+a.h&&t.y+t.h>a.y))return 'Пересечение прямоугольников';
+ if(others.some(a=>{const [w,h]=feedSize090(a);return t.x<a.x+w&&t.x+dw>a.x&&t.y<a.y+h&&t.y+dh>a.y}))return 'Пересечение прямоугольников';
  return ''
 }
 function autoPackFeeds080(cfg,objects,overrides,resolve){
@@ -46,6 +48,20 @@ function rasterText080(p=project){
 function rasterState080(){try{return {overrides:feedRasters0534(project.server,rasterText080()),error:''}}catch(e){return {overrides:{},error:e.message}}}
 function installRaster080(){
  const load=loadProject;loadProject=function(raw){const p=load(raw),src=JSON.parse(raw);if(typeof src.feedRaster080==='string'&&src.feedRaster080.length<=50000)p.feedRaster080=src.feedRaster080;return p};
+ const oldLayout=validateStoredLayout;
+ validateStoredLayout=function(arr,p){
+  const rotations=new Map(arr.filter(t=>Number.isInteger(t?.rotation)&&t.rotation>=0&&t.rotation<=3).map(t=>[t.key,t.rotation]));
+  return oldLayout(arr,p).map(t=>rotations.has(t.key)?{...t,rotation:rotations.get(t.key)}:t)
+ };
+ const oldSplit=splitTile;
+ splitTile=function(t,axis,at){if(t.rotation&&t.out!==null){say('Сними повёрнутый фрагмент с выхода перед нарезкой.','warn');return}return oldSplit(t,axis,at)};
+ const oldSvg=feedSvg;
+ feedSvg=function(t,o,source){
+  const svg=oldSvg(t,o,source),r=t.rotation||0;
+  if(source||!r)return svg;
+  const [dx,dy]=[[0,0],[t.h,0],[t.w,t.h],[0,t.w]][r];
+  return svg.replace('<g class="tile"','<g transform="translate('+(t.x+dx)+' '+(t.y+dy)+') rotate('+(90*r)+') translate('+(-t.x)+' '+(-t.y)+')" class="tile"')
+ };
  const oldAuto=autoPackFeeds,oldSource=sourceTiles,oldRender=renderFeed;
  let active=null,cacheOwner=null,cacheRaster='';const settings=()=>active||rasterState080();
  autoPackFeeds=function(){const state=settings();return Object.keys(state.overrides).length?autoPackFeeds080(project.server,project.objects,state.overrides,resolution):oldAuto()};
@@ -62,11 +78,56 @@ function installRaster080(){
   }finally{active=before}
  };
  feedSetPosition=function(t,out,x,y){const cfg=project.server,o=project.objects.find(o=>o.id===t.id),state=settings();
-  if(out!==null){const [W,H]=feedRasterFor080(cfg,state.overrides,out,{...t,dedicated:o?.type==='projector'&&!cfg.split});x=Math.round(x);y=Math.round(y);if(t.w<=W)x=clamp(x,0,W-t.w);if(t.h<=H)y=clamp(y,0,H-t.h)}else{x=0;y=0}
+  if(out!==null){const [W,H]=feedRasterFor080(cfg,state.overrides,out,{...t,dedicated:o?.type==='projector'&&!cfg.split});x=Math.round(x);y=Math.round(y);const [w,h]=feedSize090(t);if(w<=W)x=clamp(x,0,W-w);if(h<=H)y=clamp(y,0,H-h)}else{x=0;y=0}
   const next={...t,out,x,y},err=placementIssue(next,sourceTiles());if(err){say(err+' — раскладка не изменена.','warn');return false}editLayout(a=>{const i=a.findIndex(v=>v.key===t.key);if(i<0)throw Error('Фрагмент устарел');a[i]=next;feedSelected=t.key},out===null?'Фрагмент снят с выхода.':'Feed Rectangle перемещён.');return true
  };
- feedDropPosition=function(d,svg,e){const p=feedPoint(svg,e),vb=svg.viewBox.baseVal,others=sourceTiles().filter(t=>t.key!==d.t.key&&t.out===Number(svg.dataset.output));return snapRect(p[0]-d.offset[0],p[1]-d.offset[1],d.t.w,d.t.h,vb.width,vb.height,others,svg,e.altKey)};
- renderFeed=function(){oldRender.apply(this,arguments);const pack=packFeeds();for(const svg of $$('#feed svg[data-output]')){const out=pack.outs[Number(svg.dataset.output)];if(!out)continue;const [w,h]=out.raster;svg.setAttribute('viewBox','0 0 '+w+' '+h);svg.style.aspectRatio=w+'/'+h;const bg=svg.firstElementChild;if(bg?.tagName.toLowerCase()==='rect'){bg.setAttribute('width',w);bg.setAttribute('height',h)}const label=svg.parentElement.querySelector('.outlabel span');if(label)label.textContent=w+'×'+h+' · '+(100*out.items.reduce((n,t)=>n+t.w*t.h,0)/(w*h)).toFixed(1)+'%'}};
+ feedDropPosition=function(d,svg,e){const p=feedPoint(svg,e),vb=svg.viewBox.baseVal,others=sourceTiles().filter(t=>t.key!==d.t.key&&t.out===Number(svg.dataset.output));const [w,h]=feedSize090(d.t);return snapRect(p[0]-d.offset[0],p[1]-d.offset[1],w,h,vb.width,vb.height,others.map(t=>{const [w,h]=feedSize090(t);return {...t,w,h}}),svg,e.altKey)};
+ let outputZoom=100;
+ renderFeed=function(){
+  oldRender.apply(this,arguments);
+  const grid=$('#feed .outgrid');
+  if(!grid)return;
+  const pack=packFeeds(),cards=[],tile=pack.tiles.find(t=>t.key===feedSelected),tools=$('#feed .feededit .row');
+  if(tile&&tools){
+   const label=document.createElement('label'),select=document.createElement('select');
+   label.textContent='Поворот ';label.append(select);tools.append(label);
+   [0,90,180,270].forEach((value,i)=>select.add(new Option(value+'°',i,false,i===(tile.rotation||0))));
+   select.onchange=()=>{
+    const rotation=Number(select.value),issue=placementIssue({...tile,rotation},pack.tiles);
+    if(issue){select.value=tile.rotation||0;say(issue,'warn');return}
+    editLayout(a=>{a.find(t=>t.key===tile.key).rotation=rotation},'Поворот FeedRect сохранён.')
+   }
+  }
+  for(const svg of grid.querySelectorAll('svg[data-output]')){
+   const out=pack.outs[Number(svg.dataset.output)];
+   if(!out)continue;
+   const [w,h]=out.raster,bg=svg.firstElementChild,card=svg.parentElement;
+   svg.setAttribute('viewBox','0 0 '+w+' '+h);
+   Object.assign(svg.style,{aspectRatio:w+'/'+h,width:'100%',height:'auto',maxHeight:'none'});
+   if(bg?.tagName.toLowerCase()==='rect'){bg.setAttribute('width',w);bg.setAttribute('height',h)}
+   const label=card.querySelector('.outlabel span');
+   if(label)label.textContent=w+'×'+h+' · '+(100*out.items.reduce((n,t)=>n+t.w*t.h,0)/(w*h)).toFixed(1)+'%';
+   cards.push({card,w,h})
+  }
+  const label=document.createElement('label'),slider=document.createElement('input'),value=document.createElement('button');
+  label.textContent='Масштаб ';
+  slider.type='range';slider.min='50';slider.max='175';slider.step='5';slider.value=outputZoom;
+  slider.setAttribute('aria-label','Масштаб карты выходов');label.append(slider);
+  value.type='button';value.title='Сбросить масштаб';
+  const fit=()=>{
+   value.textContent=outputZoom+' %';
+   for(const {card,w,h} of cards){
+    const width=Math.min(300,200*w/h)*outputZoom/100;
+    Object.assign(card.style,{width:width+'px',maxWidth:'100%',boxSizing:'border-box',minWidth:'0'})
+   }
+   refreshFeedMedia()
+  };
+  Object.assign(grid.style,{display:'flex',flexWrap:'wrap',alignItems:'flex-start',justifyContent:'flex-start'});
+  slider.oninput=()=>{outputZoom=Number(slider.value);fit()};
+  value.onclick=()=>{outputZoom=100;slider.value=100;fit()};
+  grid.previousElementSibling.append(label,value);fit()
+ };
+
  workspaceUI080.showOutputRasters=()=>{
   modal('Индивидуальные растры выходов','<p>Server.Out=W×H через точку с запятой. Пустое поле — стандартный растр. Ручные назначения не перемещаются автоматически.</p><textarea id="raster080" rows="5" class="wide">'+safe(rasterText080())+'</textarea>',()=>{const value=$('#raster080').value.trim();try{feedRasters0534(project.server,value);change(()=>project.feedRaster080=value);say('Растры сохранены. Проверь конфликты; для новой раскладки выбери Auto Pack.','good')}catch(e){say(e.message,'warn');return false}},'Сохранить')
  }

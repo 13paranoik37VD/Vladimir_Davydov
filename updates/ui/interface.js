@@ -30,7 +30,7 @@ function hybridMenus(groups){
   const b=document.createElement('button');b.type='button';b.textContent=title;b.onclick=fn;parent.append(b);return b
  }
  const go=t=>()=>switchTab(t);
- const tabs=[button(top,'Сцена',go('stage')),button(top,'Контент',go('mapping')),button(top,'Выходы',go('feed')),button(top,'Калибровка',()=>ice.click())];
+ const tabs=[button(top,'Сцена',go('stage')),button(top,'Контент',go('mapping')),button(top,'Выходы',go('feed')),button(top,'Калибровка',workspaceUI080.chooseCalibration)];
  body.classList.add('hybrid');
  const modes={
   stage:[['Объекты',go('stage')],['Проекция',()=>projection.click()],['Показать всю сцену',()=>$('#fit').click()],['Проверить сцену',go('check')]],
@@ -38,7 +38,7 @@ function hybridMenus(groups){
   feed:[['Раскладка выходов',go('feed')],['Архив Feeds',workspaceUI080.showFeedArchive],['Растры выходов',workspaceUI080.showOutputRasters],['Перенести Feeds',()=>{sync.click();const panel=$('#panel0534');if(panel&&$('#modal').open){
   $('#mode057').value='feeds';$('#feedMode058').value='auto';$('#feedMode058').dispatchEvent(new Event('change',{bubbles:true}));panel.open=true;panel.scrollIntoView({block:'start'})
  }}],['План Feeds',()=>{sync.click();const panel=$('#panel0534');if(panel&&$('#modal').open){$('#mode057').value='feeds';panel.open=true;panel.scrollIntoView({block:'start'})}}]],
-  other:[['Базовая калибровка',go('calibration')],['Калибровка льда',()=>ice.click()]]
+  other:[['Универсальная калибровка',workspaceUI080.openUniversalCal],['Калибровка ледовой площадки',()=>ice.click()],['Параметры проекторов',go('calibration')]]
  };
  let previous;
  function refresh(){
@@ -76,7 +76,7 @@ function hybridMenus(groups){
    function explain(){
     const local=mode.value==='feeds'&&feed.value==='plan';
     apply.textContent=local?'Рассчитать виртуальный план':'Начать синхронизацию…';
-    note.textContent=local?'Локально, без записи в Designer.':mode.value==='feeds'&&feed.value==='auto'?'Добавляет Virtual Heads рядом с GUI, если внешние выходы отсутствуют.':mode.value==='feeds'&&feed.value==='detached'?'Отдельные Feed Scene. Активные Machine и выходы не изменяются.':mode.value==='feeds'?'Физические выходы · только Solo. Проверь привязки.':'Возможна запись в Designer. Физические выходы исключены.';
+    note.textContent=local?'Локально, без записи в Designer.':mode.value==='feeds'&&feed.value==='auto'?'Предлагает подтверждённый физический выход. При его отсутствии планирует виртуальные Feeds.':mode.value==='feeds'&&feed.value==='detached'?'Отдельные Feed Scene. Активные Machine и выходы не изменяются.':mode.value==='feeds'?'Физические выходы · только Solo. Проверь привязки.':'Возможна запись в Designer. Физические выходы исключены.';
    }
    mode.addEventListener('change',explain);feed.addEventListener('change',explain);box.addEventListener('click',explain,{signal:dialogSignal.signal});explain();sync02(mode,feed,apply);
    const actions=document.createElement('div');actions.className='row';

@@ -29,7 +29,7 @@ async function exercise(failure){
  const send=async(p,q)=>{
   if(q.op==='inventory058')return {...inv,status:'OK'};
   calls.push((q.preview?'preview':'apply')+q.machineUid);
-  if(q.preview)return failure==='conflict'&&q.machineUid==='u1'?{status:'ERROR'}:{status:'FEED_PREVIEW',stamp:'abc',missingHeads:[],diff:q.tiles.map(t=>({source:t.name,action:'create',head:t.head,dst:[0,0,t.w,t.h]}))};
+  if(q.preview)return failure==='conflict'&&q.machineUid==='u1'?{status:'ERROR'}:{status:'FEED_PREVIEW',stamp:'abc',missingHeads:[],diff:q.tiles.map(t=>({source:t.name,action:calls.includes('apply'+q.machineUid)?'unchanged':'create',head:t.head,dst:[0,0,t.w,t.h]}))};
   assert.equal(q.previewStamp,'abc');
   return {status:failure==='partial'&&q.machineUid==='u1'?'ERROR':'APPLIED',created:q.tiles.length,reused:0,updated:0}
  };
@@ -41,7 +41,7 @@ async function exercise(failure){
  const task=build({},inv);
  if(['partial','conflict','stale'].includes(failure))await assert.rejects(task);else await task;
  const preview=machines.map(m=>'preview'+m.uid),apply=machines.map(m=>'apply'+m.uid);
- assert.deepEqual(calls,failure==='stale'?[]:['conflict','cancel','deny'].includes(failure)?preview:[...preview,'backup',...apply.slice(0,failure==='partial'?2:4)]);
+ assert.deepEqual(calls,failure==='stale'?[]:['conflict','cancel','deny'].includes(failure)?preview:[...preview,'backup',...apply.slice(0,failure==='partial'?2:4),...(failure==='success'?preview:[])]);
  assert.equal(refreshed,failure==='success');
  if(failure==='partial'){
   const last=logs.at(-1);assert.deepEqual(last.applied,['M0']);assert.equal(last.verify,'M1');assert.deepEqual(last.notStarted,['M2','M3'])

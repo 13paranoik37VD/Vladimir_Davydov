@@ -62,7 +62,7 @@ function sync02(mode,feed,apply){
  }
  function list(){
   const visible=project.objects.filter(o=>o.visible);
-  const items={all:'Сцена, медиа, раскладка и шкала времени',stage:visible.length+' видимых объектов',mapping:visible.filter(o=>o.type!=='projector').length+' объектов помимо проекторов',media:mediaAssets().length+' материалов',timeline:(showData().timelines||[]).length+' шкал',feeds:feed.value==='plan'?'Только виртуальный план':'Физические выходы · Solo'};
+  const items={all:'Сцена, медиа, раскладка и шкала времени',stage:visible.length+' видимых объектов',mapping:visible.filter(o=>o.type!=='projector').length+' объектов помимо проекторов',media:mediaAssets().length+' материалов',timeline:(showData().timelines||[]).length+' шкал',feeds:feed.value==='plan'?'Только виртуальный план':feed.selectedOptions[0].textContent};
   rows.replaceChildren();
   for(const opt of options){
    const b=button(rows,'',()=>{mode.value=opt.value;mode.dispatchEvent(new Event('change',{bubbles:true}));if(opt.value==='feeds')$('#panel0534').open=true});
@@ -78,7 +78,7 @@ function sync02(mode,feed,apply){
  function identity(e){
   if(!pending)return;
   mode.hyReviewed=e.detail;checked=JSON.stringify(data());
-  summary.textContent='Проверено подключение · '+e.detail.identity.join(' / ')+'\n'+mode.selectedOptions[0].textContent+'\n'+(mode.value==='feeds'&&feed.value==='machines'?'Проверь физические привязки.':'Физические выходы исключены.')+' Финальная проверка и подтверждение выполняются перед записью.';
+  summary.textContent='Проверено подключение · '+e.detail.identity.join(' / ')+'\n'+mode.selectedOptions[0].textContent+'\n'+(mode.value==='feeds'&&['machines','auto'].includes(feed.value)?'Физическое назначение требует отдельного подтверждения.':'Режим без записи на физические выходы.')+' Финальная проверка и подтверждение выполняются перед записью.';
   step(1)
  }
  async function review(){

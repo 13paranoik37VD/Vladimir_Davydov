@@ -57,7 +57,7 @@ const assert=require('node:assert/strict'),fs=require('fs'),pw=require('playwrig
  await hit('#hySub','План Feeds');assert.equal(await p.inputValue('#feedMode058'),'plan');assert.equal(await p.inputValue('#mode057'),'feeds');
  await p.click('#virtual0534');await p.click('#all312');await p.waitForTimeout(400);
  console.log(ops);assert(!ops.some(op=>['probe','feed','feed_move'].includes(op)));
- await p.click('#modalCancel');await hit('#hyTop','Калибровка');await p.waitForSelector('#iceSurface0528');await p.click('#iceAssign0528');await p.click('#iceCalc0528');await p.waitForSelector('#iceMap0528');await p.click('#iceMirrorX0532');await p.screenshot({path:'../release-cal.png'});
+ await p.click('#modalCancel');await hit('#hyTop','Калибровка');await p.click('#iceMode090');await p.waitForSelector('#iceSurface0528');await p.click('#iceAssign0528');await p.click('#iceCalc0528');await p.waitForSelector('#iceMap0528');await p.click('#iceMirrorX0532');await p.screenshot({path:'../release-cal.png'});
  assert.match(await p.locator('.calibrationMeta080').innerText(),/Calibration Lock выключен/);
  assert.equal(await p.locator('.calibrationMeta080').getByRole('button',{name:'Стыки · отчёт'}).isVisible(),true);
  const cross=p.getByRole('button',{name:'Закрыть калибровку',exact:true});

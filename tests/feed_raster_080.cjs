@@ -3,7 +3,7 @@ const js=fs.readFileSync('updates/show0310.js','utf8');
 const moduleText=fs.readFileSync('updates/feed_raster_080.js','utf8').trim();
 const embedded=js.slice(js.indexOf('// D3PB_RASTER_080_BEGIN')+'// D3PB_RASTER_080_BEGIN'.length,js.indexOf('// D3PB_RASTER_080_END')).trim();
 assert.equal(embedded,moduleText,'Installed bundle must match the source module');
-const core=js.slice(js.indexOf('function feedRasterFor080('),js.indexOf('function rasterText080('));
+const core=js.slice(js.indexOf('function feedSize090('),js.indexOf('function rasterText080('));
 const pred=js.slice(js.indexOf('function isFeedSource062('),js.indexOf(' isFeedSource=isFeedSource062;'));
 const run=new Function(pred+';const isFeedSource=isFeedSource062;'+core+';return {raster:feedRasterFor080,place:feedPlacement080,pack:autoPackFeeds080}')();
 const cfg={count:1,outputs:4,width:1920,height:1200,split:false};
@@ -30,4 +30,7 @@ assert.equal(run.pack(cfg,[ice],overrides,o=>[o.w,o.h]).outs.every(o=>!o.items.l
 assert.equal(run.pack({...cfg,outputs:1},[pjB],{0:[1920,1080]},o=>[o.w,o.h]).unplaced.length,1);
 assert.deepEqual(run.raster(cfg,overrides,0),[3840,2160]);
 assert.deepEqual(run.raster(cfg,{},2,{dedicated:true,fullW:1280,fullH:720}),[1280,720]);
-console.log('Raster 080: 18 assertions passed');
+const rotated={...a,rotation:1};
+assert.equal(run.place(cfg,map,{...overrides,1:[1200,1920]},rotated,[rotated]),'');
+assert.match(run.place(cfg,map,overrides,rotated,[rotated]),/За границей/);
+console.log('Raster: 20 assertions passed');

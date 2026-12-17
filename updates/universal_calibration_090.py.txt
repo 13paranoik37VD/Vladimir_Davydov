@@ -1,0 +1,70 @@
+if operation in ('calRefs090','calLineup090'):
+    matches=[s for k,items in groups() if k!='projector' for s in items
+             if uid(s)==q['surface']['uid'] and path(s)==q['surface']['path']]
+    if len(matches)!=1:raise ValueError('Calibration target changed')
+    target=matches[0]
+    projectors=[]
+    for job in q['projectors']:
+        matches=[p for p in st.projectors if uid(p)==job['uid'] and path(p)==job['path']]
+        if len(matches)!=1:raise ValueError('Calibration projector changed')
+        p=matches[0]
+        if uid(target) not in [uid(s) for s in p.screens]:
+            raise ValueError('Calibration target is not assigned to '+key(p))
+        projectors.append(p)
+    mat=target.world
+    origin=ice_vec0528(mat.transform(Vec(0,0,0)))
+    axes=[[v[i]-origin[i] for i in range(3)] for v in
+          [ice_vec0528(mat.transform(Vec(*xyz))) for xyz in ((1,0,0),(0,1,0),(0,0,1))]]
+    def dot090(a,b):return sum(x*y for x,y in zip(a,b))
+    def cross090(a,b):return [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
+    cofactors=[cross090(axes[1],axes[2]),cross090(axes[2],axes[0]),cross090(axes[0],axes[1])]
+    determinant=dot090(axes[0],cofactors[0])
+    if abs(determinant)<1e-10:raise ValueError('Singular calibration target transform')
+    refs=ice_refs0528()
+    jobs=[];existing=[]
+    for point in q['points']:
+        matches=[r for r in refs if key(r)==point['name']]
+        if matches:
+            if len(matches)!=1:raise ValueError('Ambiguous reference point')
+            row=ice_ref_row0528(matches[0])
+            if row['parent']!=uid(target) or not ice_close0530(row['world'],point['world']):
+                raise ValueError('Existing reference differs: '+point['name'])
+            existing.append(row)
+        else:
+            resource='objects/referencepoint/'+point['name']+'.apx'
+            if resourceManager.exists(resource):raise ValueError('Reference exists outside this Stage')
+            delta=[a-b for a,b in zip(point['world'],origin)]
+            offset=[dot090(delta,c)/determinant for c in cofactors]
+            jobs.append((point,resource,offset))
+    if operation=='calLineup090':
+        if jobs or len(existing)!=1 or len(projectors)!=1:raise ValueError('Transfer the reference point first')
+        r=existing[0];p=ice_cal0528(projectors[0]);x,y=q['pixel']
+        if x>=p['resolution'][0] or y>=p['resolution'][1]:raise ValueError('Pixel outside projector raster')
+        old=[row for row in p['points'] if row['uid']==r['uid']]
+        if len(old)>1 or any(row['poses']>1 for row in old):raise ValueError('Multiple QuickCal poses')
+        return dict(show0310=True,status='LINEUP_TARGET',identity=identity,projector=p,reference=r,previous=old)
+    stamp=hashlib.sha256(json.dumps([identity,q['surface'],q['projectors'],q['points'],origin,axes,existing,jobs],sort_keys=True).encode('utf-8')).hexdigest()
+    if not q['stamp']:
+        return dict(show0310=True,status='REFS_PREVIEW',stamp=stamp,existing=existing,create=[t[0]['name'] for t in jobs])
+    if stamp!=q['stamp']:raise ValueError('Calibration target or reference points changed since preview')
+    added=[]
+    try:
+        for point,resource,offset in jobs:
+            r=resourceManager.loadOrCreate(resource,d3.ReferencePoint)
+            if not isinstance(r,d3.ReferencePoint):raise ValueError('Unexpected resource type')
+            markDirty(r);markDirty(st)
+            r.trueParent=target;r.offset=Vec(*offset)
+            st.addReferencePoint(r);added.append(r)
+            row=ice_ref_row0528(r)
+            if row['parent']!=uid(target) or not ice_close0530(row['world'],point['world']):
+                raise ValueError('Reference point world readback differs')
+            save(r)
+        if added:save(st)
+    except (Exception, ValueError, RuntimeError, TypeError, AttributeError, LookupError, IOError) as error:
+        return dict(show0310=True,status='REFS_PARTIAL',message=str(error),added=[uid(r) for r in added])
+    names=set(point['name'] for point in q['points'])
+    rows=[ice_ref_row0528(r) for r in ice_refs0528() if key(r) in names]
+    if len(rows)!=len(names) or any(row['parent']!=uid(target) or
+        not ice_close0530(row['world'],next(t['world'] for t in q['points'] if t['name']==row['name'])) for row in rows):
+        raise ValueError('Reference point readback differs')
+    return dict(show0310=True,status='APPLIED',references=rows)

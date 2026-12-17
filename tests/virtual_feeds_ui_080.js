@@ -59,7 +59,7 @@ const assert=require('node:assert/strict');
   assert.equal(q.servers.reduce((n,s)=>n+new Set(s.tiles.map(t=>t.head)).size,0),21);
   assert.deepEqual(q.servers[5].tiles[1].dst,[805,12,800,600]);
   assert.match(confirmations[0],/Feed Scene/);
-  assert.equal(await page.locator('#feedInventory058').isVisible(),false);
+  assert.equal(await page.locator('#feedInventory058').isVisible(),true);
   verified=true;
   await page.click('#virtualRecheck080');
   await page.waitForFunction(()=>document.querySelector('#summary0534').textContent.includes('6 из 6'));

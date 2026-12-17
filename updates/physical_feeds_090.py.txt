@@ -1,0 +1,32 @@
+def physical_devices090(m, f):
+    # Output 0 is the dedicated GUI. The driver reports modes in head order.
+    # Multiple extended displays require explicit operator binding.
+    if not m or not f or not state.feed or uid(state.feed)!=uid(f):
+        return dict(status='unknown',outputs=[])
+    try:
+        local=d3NetManager.localMachine
+        if not local or uid(local)!=uid(m) or not m.hasDedicatedGui or not m.isGuiVisible:
+            return dict(status='unknown',outputs=[])
+        adapters=m.findDisplayAdapterList()
+        modes=[str(o.mode) for o in adapters.allOutputs()]
+        if any(int(v.slot)!=-1 for v in adapters.allVfcs()):
+            return dict(status='unknown',outputs=[])
+        if len(modes)==1:return dict(status='none',outputs=[])
+        if not 2<=len(modes)<=32:return dict(status='ambiguous',outputs=[])
+        import re
+        outputs=[];heads=list(f.headConfigs)
+        status='missing'
+        for index,mode in enumerate(modes[1:],1):
+            if index>=len(heads):continue
+            cfg=heads[index]
+            size=re.match(r'^(\d+)x(\d+)@',mode)
+            if not size or xy(cfg.resolution)!=[int(i) for i in size.groups()]:
+                status='raster_mismatch';continue
+            label=fs_text(cfg.name)
+            if label.lower().startswith(('virtual','d3pb-v-','gui','desktop','operator','laptop')):
+                status='ambiguous';continue
+            outputs.append(dict(head=index,name='Output '+str(index),resolution=xy(cfg.resolution),mode=mode))
+        if outputs:status='confirmed' if len(modes)==2 else 'manual'
+        return dict(status=status,outputs=outputs,guiMode=modes[0])
+    except (Exception, ValueError, RuntimeError, TypeError, AttributeError, LookupError, NameError):
+        return dict(status='unknown',outputs=[])

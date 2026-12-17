@@ -443,6 +443,34 @@ function open0310(prefill={}){
  $('#advanced312').disabled=!advancedBuild;$('#advanced312').onclick=()=>{if(busy||restartRequired||!advancedBuild)return;$('#modal').close();advancedBuild.call(mainBuild)};
  $('#probe310').onclick=guard(async()=>{const p=params();await ready(p,false);out(remote.v)});
  $('#topology050').onclick=guard(async()=>{const r=await send(params(),{op:'topology050'});out(r);$('#log050').open=true;const x=r.session||{};$('#status310').textContent=(x.isRunningSolo?'Solo':'Session · read-only')+' · Director: '+(x.director?.hostname||x.director?.name||'—')+' · Actors: '+(x.actors||[]).length+' · Understudies: '+(x.understudies||[]).length});
+ let virtualReceipt080=null;
+ function virtualBoardKey080(plan){
+  const {host,port}=params();
+  return JSON.stringify([host,port,projectID300(project),revision,plan,$('#headSizes058').value,project.virtualServerNames080])
+ }
+ function renderVirtualBoard080(plan,esc){
+  const cfg=project.server,board=$('#board0534'),summary=$('#summary0534');
+  const current=virtualReceipt080?.key===virtualBoardKey080(plan)?virtualReceipt080.result:null;
+  const overrides=feedRasters0534(cfg,$('#headSizes058').value.trim());
+  const occupied=new Set(plan.tiles.map(t=>t.head)).size;
+  summary.textContent=(current?current.jobs.filter(j=>j.uid).length+' из '+cfg.count+' сцен подтверждены в Designer. ':'Сверь сохранённые сцены в Designer. ')+
+   'Занято '+occupied+' из '+(cfg.count*cfg.outputs)+' · '+plan.tiles.length+' FeedRect. Активная сцена и Machine не переключаются.';
+  const scroll=board.scrollTop;
+  board.onclick=null;
+  board.innerHTML=Array.from({length:cfg.count},(_,i)=>{
+   const job=current?.jobs[i],name=project.virtualServerNames080?.[i]||'Сервер '+(i+1);
+   const headline=job?.uid?'Подтверждена · '+job.path.split('/').pop().replace(/\.apx$/i,''):job?'Отдельная Feed Scene ещё не создана':'Состояние не проверено';
+   const rows=Array.from({length:cfg.outputs},(_,j)=>{
+    const port=i*cfg.outputs+j,tiles=plan.tiles.filter(t=>t.head===port);
+    const size=job?.heads[j]||plan.headSizes[port]||overrides[port]||plan.headResolution;
+    const rects=tiles.map(t=>esc(t.name)+' · '+esc(t.dst[0]+', '+t.dst[1]+' · '+t.dst[2]+'×'+t.dst[3])).join('<br>');
+    return '<tr><td>'+j+'</td><td>'+esc(size.join('×'))+'</td><td>'+(rects||'Свободен')+'</td></tr>'
+   }).join('');
+   return '<div class="server534"><b>'+esc(name)+'</b><span title="'+esc(job?.path||'')+'">'+esc(headline)+'</span></div><table><thead><tr><th>Head</th><th>Растр</th><th>Источник · X/Y · ширина × высота</th></tr></thead><tbody>'+rows+'</tbody></table>'
+  }).join('');
+  board.scrollTop=scroll;
+  if(plan.problems.length)summary.textContent+=' Ошибки плана: '+plan.problems.map(t=>t.name+' · '+t.reason).join('; ')
+ }
  let inventoryCache0534=null;
  const board0534=$('#board0534');
  function renderBoard0534(){
@@ -451,7 +479,12 @@ function open0310(prefill={}){
   const esc=x=>safe(String(x??''));
   const scroll=board0534.scrollTop;
   try{
-   const plan=feedPlan050(),routes=heads0534($('#headMap0534').value,cfg.count,cfg.outputs);
+   const virtual=$('#feedMode058').value==='detached';
+   $('#virtualRecheck080').hidden=!virtual;
+   for(const id of ['feedInventory058','feedSuggest0532','undo0534','feedBind0534','inventory0534','undoStatus0534'])$('#'+id).hidden=virtual;
+   const plan=feedPlan050();
+   if(virtual){renderVirtualBoard080(plan,esc);return}
+   const routes=heads0534($('#headMap0534').value,cfg.count,cfg.outputs);
    const options=inv?.machines.filter(m=>m.uid&&!m.error&&m.feed?.uid)||[];
    let used=0;
    const sections=Array.from({length:cfg.count},(_,i)=>{
@@ -501,12 +534,13 @@ function open0310(prefill={}){
     }
     renderBoard0534()
    }
-  }catch(e){$('#feedMode058').value='plan';$('#feedMode058').querySelector('[value=machines]').disabled=true;summary.textContent=e.message;board0534.replaceChildren()}
+  }catch(e){$('#feedMode058').querySelector('[value=machines]').disabled=true;summary.textContent=e.message;board0534.replaceChildren()}
  }
  for(const id of ['feedMap058','headMap0534','headSizes058'])$('#'+id).addEventListener('change',renderBoard0534);
  for(const id of ['host310','port310'])$('#'+id).addEventListener('input',()=>{
   inventoryCache0534=null;$('#inventory0534').textContent='';renderBoard0534()
  });
+ $('#feedMode058').addEventListener('change',renderBoard0534);
  $('#panel0534').addEventListener('toggle',()=>{if($('#panel0534')?.open)renderBoard0534()});
  async function inventory0534(){
   inventoryCache0534=null;renderBoard0534();$('#inventory0534').textContent='';
@@ -534,6 +568,18 @@ function open0310(prefill={}){
   change(()=>{project.virtualServerNames080=names});renderBoard0534()
  };
  namesField.append(namesInput);$('#panel0534').querySelector('summary').after(namesField);
+ const recheck=document.createElement('button');recheck.id='virtualRecheck080';recheck.type='button';recheck.textContent='Сверить виртуальные сцены';recheck.hidden=true;
+ $('#virtual0534').after(recheck);
+ recheck.onclick=guard(async()=>{
+  virtualReceipt080=null;renderBoard0534();
+  const p=params(),before=virtualBoardKey080(feedPlan050()),v=await probe(p);
+  assertOpen();
+  const request=virtualFeedRequest080(v),preview=await send(p,request);
+  assertOpen();
+  if(before!==virtualBoardKey080(feedPlan050()))throw Error('План изменился. Выполни сверку ещё раз.');
+  showVirtualReceipt080(preview,request);
+  out({operation:'virtualFeedReadback',...preview})
+ });
  $('#virtual0534').onclick=()=>{$('#feedMode058').value='plan';renderBoard0534()};
  $('#undo0534').onclick=guard(async()=>{
   const status=$('#undoStatus0534');
@@ -807,6 +853,11 @@ function open0310(prefill={}){
   }
   return {op:'virtualFeed080',identity:v.identity,projectId:projectID300(project),sources:[...sources.values()],servers}
  }
+ function showVirtualReceipt080(preview,request){
+  if(preview?.status!=='PREVIEW'||!sameIdentity(request.identity,preview.identity)||preview.jobs?.length!==request.servers.length)throw Error('Сверка виртуальных Feed Scene не подтверждена.');
+  virtualReceipt080={key:virtualBoardKey080(feedPlan050()),result:preview};
+  $('#panel0534').open=true;renderBoard0534()
+ }
  async function syncVirtualFeeds080(p,reviewed){
   if(!$('#feeds050').checked)throw Error('Включи перенос раскладки Feeds');
   const owner=project,rev=revision,v=await probe(p);
@@ -815,6 +866,7 @@ function open0310(prefill={}){
   const request=virtualFeedRequest080(v),preview=await send(p,request);
   assertOpen();
   if(owner!==project||rev!==revision||preview.status!=='PREVIEW'||!sameIdentity(v.identity,preview.identity))throw Error('Предпросмотр недействителен');
+  showVirtualReceipt080(preview,request);
   out({operation:'virtualFeedPreview',...preview});
   const summary=preview.jobs.map(j=>(j.uid?'Совпадает':'Создать')+' · '+j.name+' · '+j.heads.map(h=>h.join('×')).join(', ')+' · '+j.rects+' FeedRect').join('\n');
   if(preview.jobs.every(j=>j.uid)){say('Виртуальные Feed Scene уже совпадают.','good');return}
@@ -827,6 +879,7 @@ function open0310(prefill={}){
   const after=await send(p,request);
   if(after.status!=='PREVIEW'||after.protectedHash!==preview.protectedHash||after.jobs.some(j=>!j.uid))throw Error('Создание не подтверждено. Проверь журнал.');
   out({operation:'virtualFeedReadback',...after});
+  if(owner===project&&rev===revision&&JSON.stringify(request)===JSON.stringify(virtualFeedRequest080(v)))showVirtualReceipt080(after,request);
  }
  async function buildFeeds050(p,v){
   assertOpen();const plan=feedPlan050();out({operation:'feedPlan',status:'PLANNED',...plan});

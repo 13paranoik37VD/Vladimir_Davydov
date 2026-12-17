@@ -6,7 +6,7 @@ const assert=require('node:assert/strict');
  const page=await browser.newPage({viewport:{width:1366,height:850}});
  const url='http://127.0.0.1:18767/';
  const identity=['Fixture','stage','uid'];
- let stage=[];
+ let stage=[],verified=false;
  const requests=[],confirmations=[],errors=[];
  try{
   page.on('pageerror',e=>errors.push(String(e)));
@@ -19,7 +19,7 @@ const assert=require('node:assert/strict');
     if(q.op==='probe')return route.fulfill({json:{value:{show037:true,status:'OK',identity,stage}}});
     if(q.op==='virtualFeed080'){
      assert(!q.stamp);
-     return route.fulfill({json:{value:{show0310:true,status:'PREVIEW',identity,stamp:'a'.repeat(64),jobs:q.servers.map(x=>({name:x.name,heads:x.heads,rects:x.tiles.length}))}}});
+     return route.fulfill({json:{value:{show0310:true,status:'PREVIEW',identity,stamp:'a'.repeat(64),jobs:q.servers.map((x,i)=>({name:x.name,heads:x.heads,rects:x.tiles.length,uid:verified?'feed-'+i:'',path:'objects/feedscene/fixture_'+i+'.apx'}))}}});
     }
     if(!['projectList','projectSave','reportSave','projectRead'].includes(q.op))return route.abort();
    }
@@ -56,6 +56,16 @@ const assert=require('node:assert/strict');
   assert.equal(q.servers.reduce((n,s)=>n+new Set(s.tiles.map(t=>t.head)).size,0),21);
   assert.deepEqual(q.servers[5].tiles[1].dst,[805,12,800,600]);
   assert.match(confirmations[0],/Feed Scene/);
+  assert.equal(await page.locator('#feedInventory058').isVisible(),false);
+  verified=true;
+  await page.click('#virtualRecheck080');
+  await page.waitForFunction(()=>document.querySelector('#summary0534').textContent.includes('6 из 6'));
+  assert.match(await page.innerText('#board0534'),/fixture_0/);
+  assert.match(await page.innerText('#board0534'),/805, 12/);
+  assert.match(await page.innerText('#summary0534'),/21 из 24 · 22 FeedRect/);
+  await page.fill('#host310','192.0.2.2');
+  assert.match(await page.innerText('#summary0534'),/Сверь сохранённые сцены/);
+
   assert(!requests.some(r=>['feed058','feedUndo0534'].includes(r.op)));
   assert.deepEqual(errors,[]);
   console.log('Virtual mode UI sent the original 6×4 layout with 21 occupied outputs and requested explicit confirmation.');

@@ -2666,8 +2666,8 @@ function installProjectionView0510(){
   const refresh=()=>{state.textContent=(dirty?'Есть несохранённые изменения':'Нет несохранённых изменений')+' · '+(project.ice0528?.locked?'Calibration Lock ON':'Calibration Lock OFF')};
   mk('Проверка проекта',()=>{const r=localProduction070(project,packFeeds());modal('Production Check · локальная проверка','<p>Блокирующих проблем: '+r.blocked+' · Выходы: '+r.outputs.used+'/'+r.outputs.total+'</p><pre style="white-space:pre-wrap">'+safe(r.rows.map(x=>x.status+' · '+x.area+' · '+x.message).join('\n'))+'</pre><button id="saveProduction070">JSON</button>',null,'Закрыть');$('#saveProduction070').onclick=()=>download('production_check.json',JSON.stringify(r,null,2),'application/json')});
   mk('Архив Feeds',()=>{const rows=project.feedReview062||[];if(!rows.length){say('Нет прежних назначений для сверки.','good');return}modal('Архив прежних Feeds','<p>Не используется в автоматической раскладке. Проверь назначение объекта; старые координаты сохранены для ручной сверки.</p><pre style="white-space:pre-wrap">'+safe(rows.map(t=>(project.objects.find(o=>o.id===t.id)?.name||t.id)+' · '+(t.out===null?'не назначен':'Out '+(t.out+1))+' · '+t.w+'×'+t.h).join('\n'))+'</pre><button id="archive062">Выгрузить JSON</button>',null,'Закрыть');$('#archive062').onclick=()=>download('feeds_review.json',JSON.stringify(rows,null,2),'application/json')});
-  mk('Калькулятор',()=>{modal('Калькулятор','<label>Выражение</label><input id="expression064" placeholder="(1920*4)/2"><output id="result064"></output><button id="calculate064">Рассчитать</button>',null,'Закрыть');$('#calculate064').onclick=()=>{try{$('#result064').textContent=String(parseArithmetic064($('#expression064').value))}catch(e){$('#result064').textContent=e.message}};$('#expression064').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('#calculate064').click()}}});
-  mk('Снимок Designer',openTechnicalSnapshot070);
+ 
+
   mk('Стыки · отчёт',()=>{try{const {a}=iceCurrent0528(),r=iceError0528(a);modal('Контроль стыков · локальные измерения','<p>Допуск '+r.toleranceMm+' мм · измерено '+r.measured+' · частично '+r.partial+' · OK '+r.passed+' · FAIL '+r.failed+'</p><pre style="white-space:pre-wrap">'+safe(r.seams.map(s=>s.a+' / '+s.b+' · '+(s.pass===null?'не проверен':s.pass?'PASS':'FAIL')+' · '+(s.max===null?'—':s.max.toFixed(1)+' мм')+' · '+s.errors.length+'/'+s.checks.length).join('\n'))+'</pre><p>Фотометрия и реальные стыки требуют проверки на оборудовании.</p><button id="seamReport070">JSON</button>',null,'Закрыть');$('#seamReport070').onclick=()=>download('seam_check.json',JSON.stringify(r,null,2),'application/json')}catch(e){say(e.message,'warn')}});
   const toolbar=$('.toolbar');if(toolbar)toolbar.append(bar);refresh();
   const render=renderAll;renderAll=function(){render.apply(this,arguments);refresh()};
@@ -3273,6 +3273,11 @@ function layout02(){
  const glyphs=['M12 2 2 7v10l10 5 10-5V7L12 2ZM2 7l10 5 10-5M12 12v10','M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z','M3 5h6v5H3zM15 14h6v5h-6zM9 8h6v9M3 17h12','M12 2v5m0 10v5M2 12h5m10 0h5M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0','M4 10a8 8 0 0 1 14-4l2 3m0-6v6h-6M20 14a8 8 0 0 1-14 4l-2-3m0 6v-6h6'];
  [...tabs,sync].forEach((b,i)=>b.insertAdjacentHTML('afterbegin','<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="'+glyphs[i]+'"/></svg>'));
  const actions=$('.stage-actions'),header=$('header'),camera=document.createElement('select');
+ const projects=[...tools.querySelectorAll('button')].find(b=>['Projects','Проекты','Мои проекты'].includes(b.textContent.trim()));
+ if(projects){projects.textContent='Проекты';$('#projectName').after(projects);projects.after($('#save'))}
+ const creation=actions.querySelector('.command-group');
+ if(creation&&$('#tree')){creation.classList.add('leftCreate080');$('#tree').before(creation)}
+ const css=document.createElement('style');css.textContent='body.hybrid .leftCreate080{display:flex;flex-wrap:wrap;gap:5px;padding:8px;border-bottom:1px solid var(--line)}.leftCreate080 button,.leftCreate080 select{max-width:100%;min-width:0}.leftCreate080 .command-label{display:none}header .brand{display:flex;align-items:center;gap:6px}header .brandmark{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}#modal.hyIce #modalCancel{order:-1;margin-right:auto}';document.head.append(css);
  camera.id='hyCamera';camera.setAttribute('aria-label','Вид сцены');
  const views=[...document.querySelectorAll('.viewbar [data-view]')];
  views.forEach((v,i)=>camera.add(new Option(['Перспектива','Сверху','Спереди','Сбоку'][i]||v.textContent,i)));
@@ -3282,7 +3287,7 @@ function layout02(){
  for(const v of views)new MutationObserver(align).observe(v,{attributes:true,attributeFilter:['class']});
  align();
  const dock=()=>{
-  if(body.classList.contains('hybrid')){header.append(sync);bar.append(sub,actions)}
+  if(body.classList.contains('hybrid')){$('#save').after(sync);bar.append(sub,actions)}
   else{tools.append(sync);bar.after(sub,actions)}
   requestAnimationFrame(resize)
  };

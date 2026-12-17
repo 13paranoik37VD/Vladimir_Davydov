@@ -1516,7 +1516,7 @@ updateButton.type='button';updateButton.textContent='GitHub Updates';updateButto
    const action=actions.get(id);if(!action)return false;
    action();return true
   };
-  window.d3pbNativeReady051=()=>{nav.classList.add('d3pbHidden050');return true};
+  window.d3pbNativeReady051=()=>{nav.classList.add('d3pbHidden050');nav.style.setProperty('display','none','important');return true};
   // Quit hooks are registered independently before optional native menus.
   try{channel.postMessage({kind:'menus',groups:hybridMenus(groups)})}catch(e){console.warn('Native menu fallback',e)}
  }
@@ -2703,7 +2703,7 @@ function installProjectionView0510(){
  label.ondragstart=e=>{source=id;e.dataTransfer.setData('application/x-d3-layer',id);e.dataTransfer.effectAllowed='move'};
  label.ondragend=()=>{source=null};
  row.addEventListener('dragover',e=>{if(source&&source!==id){e.preventDefault();e.dataTransfer.dropEffect='move'}});
- row.addEventListener('drop',e=>{if(!source||source===id||activeTL!==tl.id)return;e.preventDefault();e.stopPropagation();const a=tl.clips.findIndex(x=>x.id===source),b=tl.clips.findIndex(x=>x.id===id);if(a<0||b<0)return;const [clip]=tl.clips.splice(a,1);tl.clips.splice(b,0,clip);source=null;changed();renderShow()});
+ row.addEventListener('drop',e=>{if(!source||source===id||activeTL!==tl.id)return;e.preventDefault();e.stopPropagation();const a=tl.clips.findIndex(x=>x.id===source),b=tl.clips.findIndex(x=>x.id===id);if(a<0||b<0)return;change(()=>{const [clip]=tl.clips.splice(a,1);tl.clips.splice(b,0,clip)});source=null;renderShow()});
  }};
  // D3PB_ENGINEERING_BATCH_END
  // D3PB_REVERSE_IMPORT_080_BEGIN
@@ -3317,7 +3317,7 @@ function layout02(){
  for(const v of views)new MutationObserver(align).observe(v,{attributes:true,attributeFilter:['class']});
  align();
  const dock=()=>{
-  if(body.classList.contains('hybrid')){$('#save').after(sync);bar.append(sub,actions)}
+  if(body.classList.contains('hybrid')){$('#save').after(sync);sync.after(connection);bar.append(sub,actions)}
   else{tools.append(sync);bar.after(sub,actions)}
   requestAnimationFrame(resize)
  };
@@ -3526,9 +3526,11 @@ function overviews02(){
  function adapt(){
   const isSync=!!$('#mode057'),isIce=!!$('#iceSurface0528');
   dialog.classList.toggle('hyIce',isIce);dialog.classList.toggle('hySync',isSync);
+  const oldClose=$('#iceClose080');if(oldClose)oldClose.remove();
+  if(isIce){const close=document.createElement('button');close.type='button';close.id='iceClose080';close.textContent='×';close.setAttribute('aria-label','Закрыть калибровку');close.style.cssText='float:left;margin-right:10px;min-width:28px';close.onclick=()=>$('#modalCancel').click();$('#modalTitle').prepend(close)}
   if(!isSync&&!isIce)return;
   caption($('#modalOK'));
-  $('#modalTitle').textContent=isIce?'Калибровка льда':'Синхронизация с Designer';
+  const title=$('#modalTitle');const close=$('#iceClose080');title.textContent=isIce?'Калибровка льда':'Синхронизация с Designer';if(close)title.prepend(close);
   box.querySelectorAll('button,summary,h3,label,option[value]').forEach(el=>{
    if(el.tagName==='OPTION'&&!['mode057','units310','feedMode058'].includes(el.parentElement.id))return;
    caption(el)
@@ -3568,7 +3570,7 @@ function overviews02(){
   const ep=endpoint(),same=last&&last.key===key(ep),fresh=same&&Date.now()-last.at<30000;
   const state=!ep?'unset':!localDesktop?'offline':checking&&!fresh?'checking':fresh&&last.ok?'online':fresh?'offline':'unknown';
   const labels={unset:'d3: не настроен',offline:'d3: нет связи',checking:'d3: проверка…',online:'d3: подключён',unknown:'d3: не проверен'};
-  connection.textContent=labels[state];connection.style.color=state==='online'?'#65d68a':state==='offline'?'#ff8080':'var(--muted)';
+  connection.textContent=labels[state];connection.style.color=state==='online'?'#65d68a':state==='offline'?'#ff8080':state==='checking'?'#e4b85c':'var(--muted)';
   connection.title=(ep?key(ep):'Адрес не задан')+(same?' · '+new Date(last.at).toLocaleTimeString():'')+' · '+labels[state];
  }
  async function checkConnection(){

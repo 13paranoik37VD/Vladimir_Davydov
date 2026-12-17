@@ -306,7 +306,7 @@ def protected_feed534(base,q,solo,execute):
 
 def show0310(d,target,solo,execute):
     op=d.get('op')
-    if op in ('workspaceInfo','workspaceOpen','projectList','projectSave','projectRead','reportSave','artifactSave'): return workspace_op(d)
+    if op in ('workspaceInfo','workspaceOpen','projectList','projectSave','projectRead','projectDelete','reportSave','artifactSave'): return workspace_op(d)
     if op in ('updateCheck','updateInstall'): return local_show_update(d)
     if op=='version': return {'show0310':True,'status':'OK','bridgeVersion':SHOW_VERSION}
     if op=='smartDiscover': return smart_discover()
@@ -685,6 +685,17 @@ def workspace_op(d):
                 if desired.is_symlink() or desired.read_bytes()!=data:raise ValueError('Saved project readback mismatch')
                 verified=True
             return dict(result,status='SAVED',path=str(desired),bytes=len(data),verified=verified)
+        if op=='projectDelete':
+            pid=workspace_id(d.get('id'));matches=[r for r in workspace_entries(projects) if r['id']==pid]
+            if len(matches)!=1:raise ValueError('Project not uniquely found')
+            p=projects/matches[0]['filename']
+            if p.is_symlink() or p.stat().st_size>PROJECT_MAX:raise ValueError('Unsafe project file')
+            value=workspace_project(json.loads(p.read_bytes()))
+            if value['projectId300']!=pid:raise ValueError('Project ID differs')
+            trash=safe_dir(root,'Deleted Projects')
+            backup=unique_name(trash,p.stem+'_Deleted_'+stamp056(),'.d3pb')
+            os.replace(p,backup)
+            return dict(result,path=str(backup))
         if op=='projectRead':
             pid=workspace_id(d.get('id'));matches=[r for r in workspace_entries(projects) if r['id']==pid]
             if len(matches)!=1:raise ValueError('Project not uniquely found')

@@ -42,6 +42,11 @@ const {chromium}=require('playwright');
     assert.equal(q.surface.uid,surface.uid);assert.equal(q.projectors[0].uid,pj.uid);
     return answer(q.stamp?{status:'APPLIED',references:q.points.map(p=>({name:p.name,uid:'32'}))}:
      {status:'REFS_PREVIEW',stamp:'b'.repeat(64),create:q.points.map(p=>p.name),existing:[]});
+   case 'calCursor090':
+    assert.equal(q.projector.uid,pj.uid);assert.deepEqual(q.identity,identity);
+    if(q.action==='start')assert.equal(q.confirm,true);
+    else assert.equal(q.texture,'test-cursor');
+    return answer(q.action==='stop'?{status:'CURSOR_STOPPED'}:{status:'CURSOR_VISIBLE',texture:'test-cursor',pixel:q.pixel,head:1});
    case 'calEditor090':
     assert.equal(q.projector.uid,pj.uid);assert.equal(q.confirm,true);
     return answer({status:'EDITOR_REQUESTED',open:q.open,projector:pj.uid});
@@ -121,6 +126,16 @@ const {chromium}=require('playwright');
   await page.fill('#calHost090','192.0.2.1');
   await page.click('#calTransfer090');
   await page.getByText('Designer подтвердил точки: 1').waitFor();
+  await page.click('#calCursorStart090');
+  await page.getByText(/Крестик на PJ_01.*двигай стрелками/).waitFor();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowDown');
+  await page.getByText('Крестик на PJ_01 · 401, 301 px').waitFor();
+  const moves=requests.filter(q=>q.op==='calCursor090'&&q.action==='move');
+  assert.deepEqual(moves.at(-1).pixel,[401,301]);
+  assert(!requests.some(q=>q.op==='calLineup090'));
+  await page.click('#calCursorStop090');
+  await page.getByText('Крестик убран. Проектор вернулся к контенту.').waitFor();
   await page.click('#calOpenEditor090');
   await page.getByText(/В Designer выбери Line up points/).waitFor();
   await page.click('#calCloseEditor090');

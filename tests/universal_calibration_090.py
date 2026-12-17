@@ -85,6 +85,62 @@ class UniversalCalibration(unittest.TestCase):
         self.assertEqual(self.send(**dict(op,open=False))['status'],'EDITOR_REQUESTED')
         self.assertEqual(calls,[(p.config,True),(p.config,False)])
 
+    def test_projected_cursor_is_temporary(self):
+        p=self.env['state'].stage.projectors[0]
+        p.config=Record(background=None)
+        p.guiState=Record(isBeingEditedConfig=False)
+        p.resolution=Record(x=800,y=600)
+        p.activeOutputMode=0
+        modes=[]
+        p.editingConfig=lambda value:modes.append(value)
+        self.d3.state=Record(activeEditorMan=Record(sendActiveGuiEditor=lambda _,value:modes.append(value)))
+
+        class Texture:
+            uid='preview'
+            path=''
+            def resize(self,size):
+                self.size=size
+            def clear(self,colour):
+                self.points={}
+            def beginWritingPixels(self):
+                return object()
+            def store(self,x,y,colour):
+                self.points[x,y]=colour
+            def forceUpload(self):
+                pass
+
+        self.d3.DxTexture=Texture
+        self.d3.Colour=Record(black='black',white='white')
+        self.env['Int2']=lambda x,y:Record(x=x,y=y)
+        shape=Record(pos=Record(x=0,y=0),size=p.resolution)
+        route=Record(referenceDisplay=p,head=1,rotationIndex=0,mask=None,rect=shape,
+                     screenRect=shape,renderMode=0,RenderNormal=0)
+        feed=Record(uid='feed',headConfigs=[Record(name='GUI',resolution=Record(x=1920,y=1080)),
+                                           Record(name='',resolution=p.resolution)],feedRects=[route])
+        self.env['state'].feed=feed
+        m=Record(uid='machine',feed=feed,hasDedicatedGui=True,isGuiVisible=True,
+                 findDisplayAdapterList=lambda:Record(allOutputs=lambda:[Record(mode='1920x1080@60'),Record(mode='800x600@60')],
+                                                      allVfcs=lambda:[]))
+        self.env['d3NetManager']=Record(localMachine=m)
+        q=dict(op='calCursor090',action='start',projector=self.q['projectors'][0],pixel=[0,0],confirm=True)
+        started=self.send(**q)
+        self.assertEqual(started['head'],1)
+        self.assertTrue(all(x>=0 and y>=0 for x,y in p.config.background.points))
+        self.assertEqual(p.config.background.points[0,0],'white')
+        with self.assertRaisesRegex(ValueError,'session changed'):
+            self.send(**dict(q,action='move',texture='wrong'))
+        moved=self.send(**dict(q,action='move',pixel=[400,300],texture=started['texture']))
+        self.assertEqual(moved['pixel'],[400,300])
+        self.assertNotIn((0,0),p.config.background.points)
+        self.assertEqual(p.config.background.points[400,300],'white')
+        stopped=self.send(**dict(q,action='stop',texture=started['texture']))
+        self.assertEqual(stopped['status'],'CURSOR_STOPPED')
+        self.assertIsNone(p.config.background)
+        self.assertEqual(modes,[True,False,False])
+        route.head=0
+        with self.assertRaisesRegex(ValueError,'confirmed direct physical output'):
+            self.send(**q)
+
     def test_quickcal_confirmed_pixel(self):
         identity=self.q['identity']
         fake=dict(status='LINEUP_TARGET',identity=identity,

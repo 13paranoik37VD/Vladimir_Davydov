@@ -51,12 +51,15 @@ function openCal090(){
   '<details class="section" open><summary>Designer и QuickCal</summary><div class="row"><label>IP <input id="calHost090" value="'+safe(ep.host)+'"></label><label>Порт <input type="number" id="calPort090" value="'+safe(ep.port)+'"></label><button id="calTransfer090">Проверить и перенести точки</button></div>'+
   '<p>Выбери P на модели. На физическом объекте найди соответствующий угол или метку и совмести с ним светящийся курсор.</p>'+
   '<div class="row"><button id="calOpenEditor090">Открыть QuickCal в Designer</button><button id="calCloseEditor090">Вернуть показ контента</button><button id="calRead090">Считать совмещение</button></div>'+
+  '<div class="row"><button id="calCursorStart090">Показать крестик на проекторе</button><button id="calCursorStop090" disabled>Убрать крестик</button></div>'+
+  '<p id="calCursorStatus090" role="status">Стрелки двигают крестик на растре. Включи вывод, чтобы видеть движение на физическом проекторе.</p>'+
   '<p id="calPointHint090"></p><canvas id="calRaster090" width="800" height="600" tabindex="0" aria-label="Растр проектора, перетаскивание и стрелки" style="display:block;width:100%;height:auto;max-height:30vh;object-fit:contain;background:#111922;border:1px solid #536470;touch-action:none"></canvas>'+
   '<p class="note">Растр на Mac задаёт координаты. Отправь позицию, чтобы увидеть её в режиме QuickCal. Для точного совмещения можно двигать метку в Designer и считать результат обратно.</p>'+
   '<div class="row"><label>Шаг стрелок <select id="calRasterStep090"><option>1</option><option>5</option><option>10</option></select></label></div>'+
   '<div class="row"><label>Проектор <select id="calLineupPj090"></select></label><label>X (px) <input type="number" id="calPixelX090" min="0"></label><label>Y (px) <input type="number" id="calPixelY090" min="0"></label><button id="calLineup090">Отправить позицию QuickCal</button></div></details>'+
   '<p id="calStatus090" role="status"></p>',()=>{
    if(busy||owner!==project)return false;
+   if(liveCursor){status.textContent='Убери крестик перед закрытием калибровки.';return false}
    save();return true
   },'Сохранить калибровку');
  const box=$('#modalBody'),cv=$('#calMesh090'),g=cv.getContext('2d'),status=$('#calStatus090');
@@ -86,7 +89,7 @@ function openCal090(){
  function setPixel(x,y){
   const pj=selectedPj();if(!pj||busy||!picked())return;
   const [w,h]=resolution(pj);
-  px.value=clamp(Math.round(x),0,w-1);py.value=clamp(Math.round(y),0,h-1);paintRaster()
+  px.value=clamp(Math.round(x),0,w-1);py.value=clamp(Math.round(y),0,h-1);paintRaster();queueCursor()
  }
  function rasterPointer(e){
   const pj=selectedPj();if(!pj)return;
@@ -102,8 +105,51 @@ function openCal090(){
   const step=Number($('#calRasterStep090').value),[w,h]=resolution(selectedPj());
   setPixel((px.value?px.valueAsNumber:w/2)+delta[0]*step,(py.value?py.valueAsNumber:h/2)+delta[1]*step)
  };
- px.oninput=py.oninput=paintRaster;
+ px.oninput=py.oninput=()=>{paintRaster();queueCursor()};
 
+ const cursorStatus=$('#calCursorStatus090');
+ const cursorStart=$('#calCursorStart090'),cursorStop=$('#calCursorStop090');
+ const protectedInputs=[objectSelect,pjSelect,pointSelect,lineupPj,$('#calHost090'),$('#calPort090'),$('#calEdit090'),$('#calRemove090'),$('#calTransfer090'),$('#calOpenEditor090'),$('#calCloseEditor090'),$('#calRead090')];
+ let liveCursor=null,cursorRequest=null,nextPixel=null,cursorHeartbeat=null;
+ function cursorControls(){
+  cursorStart.disabled=Boolean(liveCursor)||!picked()||!selectedPj();
+  cursorStop.disabled=!liveCursor;
+  for(const el of protectedInputs)el.disabled=Boolean(liveCursor);
+  $('#calEdit090').disabled=Boolean(liveCursor)||!picked();
+  $('#calRemove090').disabled=Boolean(liveCursor)||!picked()
+ }
+ function queueCursor(){
+  const pj=selectedPj(),pixel=[px.valueAsNumber,py.valueAsNumber];
+  if(!liveCursor||!pj||!pixel.every(Number.isInteger))return;
+  const [w,h]=resolution(pj);
+  if(pixel[0]<0||pixel[1]<0||pixel[0]>=w||pixel[1]>=h)return;
+  nextPixel=pixel;
+  pumpCursor()
+ }
+ function pumpCursor(){
+  if(!liveCursor||cursorRequest||!nextPixel)return;
+  const session=liveCursor,pixel=nextPixel;nextPixel=null;
+  cursorRequest=iceSend0528(session.ep,{...session.target,op:'calCursor090',action:'move',texture:session.texture,pixel})
+   .then(r=>{
+    if(r.status!=='CURSOR_VISIBLE'||r.texture!==session.texture)throw Error(feedError0534(r));
+    cursorStatus.textContent='Крестик на '+selectedPj().name+' · '+r.pixel.join(', ')+' px'
+   }).catch(e=>{nextPixel=null;clearInterval(cursorHeartbeat);cursorStatus.textContent='Связь с крестиком прервана. '+e.message})
+   .finally(()=>{cursorRequest=null;if(nextPixel)pumpCursor()})
+ }
+ async function stopCursor(){
+  if(!liveCursor)return;
+  clearInterval(cursorHeartbeat);nextPixel=null;
+  const session=liveCursor;
+  if(cursorRequest)await cursorRequest;
+  const r=await iceSend0528(session.ep,{...session.target,op:'calCursor090',action:'stop',texture:session.texture});
+  if(r.status!=='CURSOR_STOPPED')throw Error(feedError0534(r));
+  liveCursor=null;cursorControls();cursorStatus.textContent='Крестик убран. Проектор вернулся к контенту.'
+ }
+ $('#modal').addEventListener('close',()=>{if(liveCursor)void stopCursor().catch(()=>{})},{once:true});
+ raster.closest('details').addEventListener('keydown',e=>{
+  if(!liveCursor||e.target===raster||e.target.matches('input,select,textarea')||!e.key.startsWith('Arrow'))return;
+  raster.onkeydown(e)
+ });
  function save(){change(()=>owner.universalCal090=structuredClone(draft))}
  function calibrationKey(){return JSON.stringify([draft.target,draft.projectors,draft.points,target().pos,target().rot,target().scale,endpoint()])}
  function checkSession(){
@@ -135,7 +181,7 @@ function openCal090(){
   $('#calLineup090').disabled=!point||!pj;
   const n=draft.points.findIndex(p=>p.id===pointId);
   pointHint.textContent=point&&pj?'P'+(n+1)+' · '+pj.name+' · '+resolution(pj).join('×')+' px · метка Designer '+point.id+(last?' · сохранено '+last.pixel.map(Math.round).join(', ')+' px':' · ожидает совмещения'):'Выбери точку и проектор.';
-  paintRaster()
+  paintRaster();cursorControls()
  }
  function refresh(){
   pointSelect.replaceChildren(...draft.points.map((p,i)=>new Option('P'+(i+1),p.id,false,p.id===pointId)));
@@ -153,7 +199,7 @@ function openCal090(){
  $('#calYaw090').oninput=e=>{yaw=+e.target.value;redraw()};
  $('#calPitch090').oninput=e=>{pitch=+e.target.value;redraw()};
  cv.onclick=e=>{
-  if(busy||draft.points.length>=128)return;
+  if(busy||liveCursor||draft.points.length>=128)return;
   const r=cv.getBoundingClientRect(),at=[(e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height];
   const marker=screenPoints.findIndex(([x,y])=>Math.hypot(x-at[0],y-at[1])<10);
   if(marker>=0){pointId=draft.points[marker].id;refresh();return}
@@ -197,7 +243,7 @@ function openCal090(){
   if(busy)return;busy=true;const controls=[...box.querySelectorAll('input,button,select')];
   for(const el of controls)el.disabled=true;$('#modalOK').disabled=true;
   try{await fn()}catch(e){status.textContent=e.message;ready=null}
-  finally{busy=false;for(const el of controls)el.disabled=false;$('#modalOK').disabled=false;if(status.isConnected)$('#calLineup090').disabled=!picked()||!selectedPj()}
+  finally{busy=false;for(const el of controls)el.disabled=false;$('#modalOK').disabled=false;if(status.isConnected){$('#calLineup090').disabled=!picked()||!selectedPj();cursorControls();if(liveCursor)raster.focus()}}
  }}
  $('#calTransfer090').onclick=run(async()=>{
   const {ep,key,...payload}=await plan(),request={op:'calRefs090',...payload};
@@ -209,6 +255,23 @@ function openCal090(){
   if(result.status!=='APPLIED'||result.references.length!==draft.points.length)throw Error(feedError0534(result));
   ready={key,identity:payload.identity};status.textContent='Designer подтвердил точки: '+result.references.length
  });
+ cursorStart.onclick=run(async()=>{
+  const pj=selectedPj(),point=picked();
+  if(!pj||!point)throw Error('Выбери проектор и точку.');
+  const {ep,identity,projectors:remote}=await plan();
+  const projector=remote[draft.projectors.indexOf(pj.id)],target={identity,projector};
+  if(!confirm('Показать крестик на физическом выходе '+pj.name+' в '+identity[0]+'?'))return;
+  const [w,h]=resolution(pj);
+  const pixel=[px.valueAsNumber,py.valueAsNumber].map((n,i)=>clamp(Number.isFinite(n)?Math.round(n):Math.floor([w,h][i]/2),0,[w,h][i]-1));
+  const result=await iceSend0528(ep,{...target,op:'calCursor090',action:'start',confirm:true,pixel});
+  if(result.status!=='CURSOR_VISIBLE')throw Error(feedError0534(result));
+  liveCursor={ep,target,texture:result.texture};
+  if(!status.isConnected||!$('#modal').open){await stopCursor();return}
+  px.value=result.pixel[0];py.value=result.pixel[1];paintRaster();
+  cursorHeartbeat=setInterval(()=>{if(!cursorRequest)queueCursor()},8000);
+  cursorStatus.textContent='Крестик на '+pj.name+' · '+result.pixel.join(', ')+' px · двигай стрелками.'
+ });
+ cursorStop.onclick=run(stopCursor);
  function editor(open){return run(async()=>{
   const pj=selectedPj();if(!pj)throw Error('Выбери проектор.');
   const {ep,identity,projectors:remote}=await plan();
@@ -245,6 +308,7 @@ function openCal090(){
   const {ep,key,points,projectors:remotePjs,...payload}=await plan();
   if(!ready||ready.key!==key||JSON.stringify(ready.identity)!==JSON.stringify(payload.identity))throw Error('Сначала проверь и перенеси точки в этот Stage.');
   if(!confirm('Записать QuickCal для '+pj.name+' в '+payload.identity[0]+' на '+pixel.join(', ')+' px?'))return;
+  await stopCursor();
   const r=await iceSend0528(ep,{...payload,op:'calLineup090',projectors:[remotePjs[draft.projectors.indexOf(pj.id)]],points:points.filter(x=>x.name===pt.id),pixel,confirm:true});
   checkSession();
   if(r.status!=='LINEUP_CONFIRMED')throw Error(feedError0534(r));

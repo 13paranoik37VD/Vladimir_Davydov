@@ -2449,7 +2449,7 @@ function installProjectionView0510(){
   return {o,wh,frame:iceFrame0528(o),ps}
  }
  function iceSignature0528(o){const i=iceInput0528(o);return JSON.stringify([o.id,o.name,i.wh,o.pos,o.rot,o.scale,resolution(o),i.ps.map(p=>[p.id,p.name,p.pos,p.aim,p.throw,p.shiftX,p.shiftY,p.roll,p.pxW,p.pxH,p.targets])])}
- function iceLocked0528(o){const a=project.ice0528;return !!(a?.locked&&o&&(o.id===a.surfaceId||a.result.stats.some(s=>s.id===o.id)))}
+ function iceLocked0528(o){const a=project.ice0528,u=project.universalCal090;return !!(o&&(a?.locked&&(o.id===a.surfaceId||a.result.stats.some(s=>s.id===o.id))||u?.locks?.length&&(u.locks.includes(o.id)||u.target===o.id)))}
  function iceCurrent0528(){
   const a=project.ice0528;if(!a)throw Error('Сначала сохрани калибровочный план.');
   const o=project.objects.find(o=>o.id===a.surfaceId);
@@ -2871,6 +2871,58 @@ function pointOnMesh090(point,triangles){
   return w?.every(x=>x>=-1e-6)&&Math.hypot(...sub(blendPoint090(t,w),point))<=.001
  })
 }
+// Use the same frustum and ray intersection as the volume projection study.
+function calVisibility090(o,local,projectors,tris){
+ const pos=world(o,local);
+ return projectors.filter(p=>{
+  const delta=sub(pos,p.pos),distance=Math.hypot(...delta);
+  return distance>1e-5&&coverageContains(p,pos)&&!rayHit0515(p.pos,mul(delta,1/distance),tris,distance-1e-5)
+ }).map(p=>p.id)
+}
+function calRayMesh090(o,triangles=calTriangles090(o)){
+ return triangles.map(t=>t.map(p=>world(o,p))).map(([a,b,c])=>({a,e1:sub(b,a),e2:sub(c,a)}))
+}
+function calAutoPoints090(o,ps,triangles,count=10){
+ const rays=calRayMesh090(o,triangles),unique=new Map();
+ // Preserve vertices and add interior samples to spread reference points across large faces.
+ const stride=Math.max(1,Math.ceil(triangles.length/160));
+ for(let i=0;i<triangles.length;i+=stride){
+  const t=triangles[i];
+  for(const p of [...t,blendPoint090(t,[1/3,1/3,1/3])]){
+   const k=p.map(n=>Math.round(n*1e6)).join(',');
+   if(!unique.has(k))unique.set(k,p)
+  }
+ }
+ if(rays.length*unique.size*Math.max(ps.length,1)>16000000)throw Error('Слишком сложная модель для автоматического поиска. Используй ручные точки.');
+ const items=[...unique.values()].map(xyz=>({xyz,projectors:calVisibility090(o,xyz,ps,rays)})).filter(p=>p.projectors.length);
+ const chosen=[];
+ for(const pj of ps){
+  const pool=items.filter(p=>p.projectors.includes(pj.id));
+  const selected=()=>chosen.filter(p=>p.projectors.includes(pj.id));
+  while(pool.length&&selected().length<count&&chosen.length<104){
+   const same=selected();
+   const score=p=>same.length?Math.min(...same.map(q=>Math.hypot(...sub(p.xyz,q.xyz)))):p.projectors.length;
+   let best=null,high=-Infinity;
+   for(const p of pool){const s=score(p);if(!chosen.includes(p)&&s>high){high=s;best=p}}
+   if(!best||high<1e-7)break;
+   chosen.push(best)
+  }
+ }
+ // Independent C points only where projectors overlap; never mark as QuickCal P.
+ const controls=items.filter(p=>p.projectors.length>1&&!chosen.includes(p));
+ return [...chosen.map(p=>({...p,kind:'P'})),...controls.slice(0,Math.min(24,128-chosen.length)).map(p=>({...p,kind:'C'}))]
+}
+function calSeams090(plan,visibility){
+ const out=[];
+ for(let i=0;i<plan.projectors.length;i++)for(let j=i+1;j<plan.projectors.length;j++){
+  const a=plan.projectors[i],b=plan.projectors[j],shared=plan.points.filter(p=>p.kind==='C'&&(visibility.get(p.id)||[]).includes(a)&&(visibility.get(p.id)||[]).includes(b));
+  const common=plan.points.some(p=>(visibility.get(p.id)||[]).includes(a)&&(visibility.get(p.id)||[]).includes(b));
+  if(!common)continue;
+  const errors=shared.map(p=>{const x=plan.measurements?.[p.id]?.[a],y=plan.measurements?.[p.id]?.[b];return isPoint090(x)&&isPoint090(y)?1000*Math.hypot(...sub(x,y)):null});
+  out.push({a,b,total:shared.length,measured:errors.filter(x=>x!==null).length,max:errors.some(x=>x!==null)?Math.max(...errors.filter(x=>x!==null)):null,pass:!!shared.length&&errors.every(x=>x!==null&&x<=20)})
+ }
+ return out
+}
 const isPoint090=p=>Array.isArray(p)&&p.length===3&&p.every(n=>Number.isFinite(n)&&Math.abs(n)<=100000);
 function readCal090(data,objects){
  const ids=new Set(objects.map(o=>o.id));
@@ -2879,11 +2931,15 @@ function readCal090(data,objects){
  const ids090=new Set(),points=[];
  for(const p of (Array.isArray(data.points)?data.points:[]).slice(0,128)){
   if(!p||!validId(p.id)||ids090.has(p.id)||!isPoint090(p.xyz))continue;
-  ids090.add(p.id);points.push({id:p.id,xyz:p.xyz.slice()})
+  ids090.add(p.id);points.push({id:p.id,xyz:p.xyz.slice(),kind:p.kind==='C'?'C':'P'})
  }
  const projectors=[...new Set(Array.isArray(data.projectors)?data.projectors.filter(id=>objects.some(o=>o.id===id&&o.type==='projector')):[])].slice(0,32);
  const results=(Array.isArray(data.results)?data.results:[]).filter(r=>r&&projectors.includes(r.projector)&&ids090.has(r.point)&&Array.isArray(r.pixel)&&r.pixel.length===2&&r.pixel.every(Number.isFinite)&&typeof r.method==='string'&&typeof r.projectorUid==='string'&&Array.isArray(r.identity)&&r.identity.length===3&&r.identity.every(x=>typeof x==='string')).slice(0,4096);
- return {target:data.target,points,projectors,results}
+ const locks=(Array.isArray(data.locks)?data.locks:[]).filter(id=>projectors.includes(id));
+ const measurements={};
+ for(const p of points.filter(p=>p.kind==='C'))for(const id of projectors){const v=data.measurements?.[p.id]?.[id];if(isPoint090(v))(measurements[p.id]??={})[id]=v.slice()}
+ return {target:data.target,points,projectors,results,locks,measurements,progress:Array.isArray(data.progress)?data.progress.filter(r=>r&&projectors.includes(r.id)&&Number.isInteger(r.done)&&Number.isInteger(r.required)&&typeof r.auto==='boolean').slice(0,32):[]}
+
 }
 function openCal090(){
  const owner=project,targets=owner.objects.filter(o=>o.type!=='projector'&&mesh(o,false).length);
@@ -2891,13 +2947,16 @@ function openCal090(){
  if(!targets.length||!projectors.length){say('Добавь поверхность или OBJ и хотя бы один проектор.','warn');return}
  let draft=readCal090(owner.universalCal090,owner.objects)||{target:targets[0].id,points:[],projectors:[],results:[]};
  if(!targets.some(o=>o.id===draft.target))draft={target:targets[0].id,points:[],projectors:[],results:[]};
- let pitch=-20,yaw=30,pointId=draft.points[0]?.id,ready=null,busy=false;
+ draft.locks??=[];draft.measurements??={};draft.progress??=[];
+ let pitch=-20,yaw=30,pointId=draft.points[0]?.id,ready=null,busy=false,visibility=new Map();
  const target=()=>targets.find(o=>o.id===draft.target);
  const endpoint=()=>({host:$('#calHost090').value.trim(),port:Number($('#calPort090').value)});
  let ep={host:'',port:80};try{Object.assign(ep,JSON.parse(localStorage.getItem('d3pb-endpoint')||'{}'))}catch{}
  modal('Универсальная калибровка','<div class="formgrid"><label>Объект<select id="calTarget090"></select></label><label>Проекторы<select multiple size="4" id="calProjectors090"></select></label></div>'+
   '<div class="row"><label>Поворот <input type="range" min="-180" max="180" value="30" id="calYaw090"></label><label>Наклон <input type="range" min="-90" max="90" value="-20" id="calPitch090"></label></div>'+
-  '<p>Щёлкни по поверхности, чтобы добавить Reference Point.</p><canvas id="calMesh090" width="720" height="330" style="width:100%;height:auto;background:#111922;border:1px solid #536470"></canvas>'+
+  '<div class="row"><button id="calAuto090">Автоматические точки</button><label>Тип новой точки <select id="calKind090"><option value="P">P · опорная</option><option value="C">C · контрольная</option></select></label></div>'+
+  '<p id="calVisibility090"></p><p id="calWorld090"></p>'+
+  '<p>Щёлкни по поверхности, чтобы добавить точку. XYZ ниже в локальных метрах объекта.</p><canvas id="calMesh090" width="720" height="330" style="width:100%;height:auto;background:#111922;border:1px solid #536470"></canvas>'+
   '<div class="row"><label>Точка <select id="calPoint090"></select></label>'+['X','Y','Z'].map((a,i)=>'<label>'+a+' (м) <input style="width:8em" type="number" step=".001" id="calCoord090_'+i+'"></label>').join('')+
   '<button id="calEdit090">Применить координаты</button><button id="calRemove090">Удалить точку</button></div>'+
   '<details class="section" open><summary>Designer и QuickCal</summary><div class="row"><label>IP <input id="calHost090" value="'+safe(ep.host)+'"></label><label>Порт <input type="number" id="calPort090" value="'+safe(ep.port)+'"></label><button id="calTransfer090">Проверить и перенести точки</button></div>'+
@@ -2909,6 +2968,8 @@ function openCal090(){
   '<p class="note">Растр на Mac задаёт координаты. Отправь позицию, чтобы увидеть её в режиме QuickCal. Для точного совмещения можно двигать метку в Designer и считать результат обратно.</p>'+
   '<div class="row"><label>Шаг стрелок <select id="calRasterStep090"><option>1</option><option>5</option><option>10</option></select></label></div>'+
   '<div class="row"><label>Проектор <select id="calLineupPj090"></select></label><label>X (px) <input type="number" id="calPixelX090" min="0"></label><label>Y (px) <input type="number" id="calPixelY090" min="0"></label><button id="calLineup090">Отправить позицию QuickCal</button></div></details>'+
+  '<details class="section" open><summary>Состояние и защита калибровки</summary><button id="calAudit090">Сверить все проекторы</button><button id="calLock090">Блокировка выбранного PJ</button><div id="calProgress090"></div></details>'+
+  '<details class="section"><summary>Контроль стыков и Dynamic Blend</summary><p>Выбери независимую C и проектор. Укажи измеренный XYZ попадания в мировых метрах.</p><div class="row">'+['X','Y','Z'].map((a,i)=>'<label>'+a+' <input id="calMeasure090_'+i+'" type="number" step=".001"></label>').join('')+'<button id="calMeasure090">Сохранить измерение C</button></div><div id="calSeams090"></div><button id="calBlend090">Проверить и применить Dynamic Blend</button></details>'+
   '<p id="calStatus090" role="status"></p>',()=>{
    if(busy||owner!==project)return false;
    if(liveCursor){status.textContent='Убери крестик перед закрытием калибровки.';return false}
@@ -2922,6 +2983,30 @@ function openCal090(){
  let screenPoints=[];
  const picked=()=>draft.points.find(p=>p.id===pointId);
  const selectedPj=()=>projectors.find(o=>o.id===lineupPj.value);
+ const isLocked=()=>draft.locks.includes(selectedPj()?.id),geometryLocked=()=>draft.locks.length>0;
+ const selectedProjectors=()=>projectors.filter(p=>draft.projectors.includes(p.id));
+ function updateVisibility(){
+  const rays=calRayMesh090(target(),triangles);
+  const ps=selectedProjectors();
+  if(rays.length*draft.points.length*ps.length>16000000){visibility=new Map();return}
+  visibility=new Map(draft.points.map(p=>[p.id,calVisibility090(target(),p.xyz,ps,rays)]))
+ }
+ function safePointEdit(){if(geometryLocked()){status.textContent='Калибровка защищена. Для изменения опорных точек сначала снимите блокировку.';return false}return true}
+ function renderProgress(){
+  const progress=$('#calProgress090'),seams=$('#calSeams090');
+  progress.replaceChildren();
+  for(const p of selectedProjectors()){
+   const r=draft.progress.find(r=>r.id===p.id),planned=draft.points.filter(t=>t.kind!=='C'&&(visibility.get(t.id)||[]).includes(p.id)).length;
+   const node=document.createElement('p');node.textContent=p.name+' · P в зоне '+planned+' · '+(r?r.done+'/'+r.required+' плановых P · '+(r.auto?'решение есть':'не решено'):'нет сверки')+(draft.locks.includes(p.id)?' · защищён':'');progress.append(node)
+  }
+  $('#calLock090').textContent=isLocked()?'Снять блокировку PJ':'Заблокировать выбранный PJ';
+  seams.replaceChildren();
+  for(const row of calSeams090(draft,visibility)){
+   const node=document.createElement('p'),name=id=>projectors.find(p=>p.id===id)?.name;
+   node.textContent=name(row.a)+' / '+name(row.b)+' · C '+row.measured+'/'+row.total+' · '+(row.max===null?'нет замеров':row.max.toFixed(1)+' мм')+' · '+(row.pass?'в допуске':'требует проверки');seams.append(node)
+  }
+ }
+
  const raster=$('#calRaster090'),rasterCtx=raster.getContext('2d'),pointHint=$('#calPointHint090');
  function paintRaster(){
   const pj=selectedPj(),[w,h]=pj?resolution(pj):[800,600];
@@ -2961,14 +3046,15 @@ function openCal090(){
 
  const cursorStatus=$('#calCursorStatus090');
  const cursorStart=$('#calCursorStart090'),cursorStop=$('#calCursorStop090');
- const protectedInputs=[objectSelect,pjSelect,pointSelect,lineupPj,$('#calHost090'),$('#calPort090'),$('#calEdit090'),$('#calRemove090'),$('#calTransfer090'),$('#calOpenEditor090'),$('#calCloseEditor090'),$('#calRead090')];
+ const protectedInputs=[objectSelect,pjSelect,pointSelect,lineupPj,$('#calAuto090'),$('#calKind090'),$('#calLock090'),$('#calAudit090'),$('#calMeasure090'),$('#calBlend090'),$('#calHost090'),$('#calPort090'),$('#calEdit090'),$('#calRemove090'),$('#calTransfer090'),$('#calOpenEditor090'),$('#calCloseEditor090'),$('#calRead090')];
  let liveCursor=null,cursorRequest=null,nextPixel=null,cursorHeartbeat=null;
  function cursorControls(){
-  cursorStart.disabled=Boolean(liveCursor)||!picked()||!selectedPj();
+  cursorStart.disabled=Boolean(liveCursor)||!picked()||!selectedPj()||isLocked()||picked()?.kind==='C';
   cursorStop.disabled=!liveCursor;
   for(const el of protectedInputs)el.disabled=Boolean(liveCursor);
-  $('#calEdit090').disabled=Boolean(liveCursor)||!picked();
-  $('#calRemove090').disabled=Boolean(liveCursor)||!picked()
+  $('#calEdit090').disabled=Boolean(liveCursor)||!picked()||geometryLocked();
+  $('#calRemove090').disabled=Boolean(liveCursor)||!picked()||geometryLocked();
+  $('#calOpenEditor090').disabled=Boolean(liveCursor)||isLocked()
  }
  function queueCursor(){
   const pj=selectedPj(),pixel=[px.valueAsNumber,py.valueAsNumber];
@@ -3022,7 +3108,7 @@ function openCal090(){
   }
   screenPoints=draft.points.map(p=>screen(view(p.xyz)));
   draft.points.forEach((p,i)=>{
-   const [x,y]=screenPoints[i];g.beginPath();g.arc(x,y,5,0,Math.PI*2);g.fillStyle=p.id===pointId?'#ffc374':'#78e0e6';g.fill();g.font='13px sans-serif';g.fillText('P'+(i+1),x+8,y-5)
+   const [x,y]=screenPoints[i];g.beginPath();g.arc(x,y,5,0,Math.PI*2);g.fillStyle=p.id===pointId?'#ffc374':p.kind==='C'?'#ff8b89':'#78e0e6';g.fill();g.font='13px sans-serif';g.fillText((p.kind||'P')+(i+1),x+8,y-5)
   })
  }
  function showPoint(){
@@ -3030,22 +3116,27 @@ function openCal090(){
   for(let i=0;i<3;i++)$('#calCoord090_'+i).value=point?.xyz[i].toFixed(5)??'';
   px.value=last?Math.round(last.pixel[0]):'';py.value=last?Math.round(last.pixel[1]):'';
   $('#calEdit090').disabled=$('#calRemove090').disabled=!point;
-  $('#calLineup090').disabled=!point||!pj;
+  $('#calLineup090').disabled=!point||!pj||isLocked()||point.kind==='C';
   const n=draft.points.findIndex(p=>p.id===pointId);
-  pointHint.textContent=point&&pj?'P'+(n+1)+' · '+pj.name+' · '+resolution(pj).join('×')+' px · метка Designer '+point.id+(last?' · сохранено '+last.pixel.map(Math.round).join(', ')+' px':' · ожидает совмещения'):'Выбери точку и проектор.';
-  paintRaster();cursorControls()
+  pointHint.textContent=point&&pj?point.kind+(n+1)+' · '+pj.name+' · '+resolution(pj).join('×')+' px · метка Designer '+point.id+(last?' · сохранено '+last.pixel.map(Math.round).join(', ')+' px':' · ожидает совмещения'):'Выбери точку и проектор.';
+  $('#calWorld090').textContent=point?'Мировые XYZ (м) · '+world(target(),point.xyz).map(x=>x.toFixed(3)).join(' / '):'';
+  const names=(visibility.get(pointId)||[]).map(id=>projectors.find(p=>p.id===id)?.name);
+  $('#calVisibility090').textContent=point?'Видимость по модели · '+(names.length?names.join(', '):'вне расчётного покрытия'):'Выбери точки для оценки видимости.';
+  paintRaster();cursorControls();renderProgress()
  }
  function refresh(){
-  pointSelect.replaceChildren(...draft.points.map((p,i)=>new Option('P'+(i+1),p.id,false,p.id===pointId)));
+  updateVisibility();
+  pointSelect.replaceChildren(...draft.points.map((p,i)=>new Option((p.kind||'P')+(i+1),p.id,false,p.id===pointId)));
   const prior=lineupPj.value;
   lineupPj.replaceChildren(...projectors.filter(p=>draft.projectors.includes(p.id)).map(p=>new Option(p.name,p.id,false,p.id===prior)));
   showPoint();redraw()
  }
  objectSelect.onchange=()=>{
-  if(draft.points.length&&!confirm('Выбрать другой объект и очистить локальный список точек?')){objectSelect.value=draft.target;return}
-  draft.target=objectSelect.value;draft.points=[];draft.results=[];pointId=null;ready=null;triangles=calTriangles090(target());refresh()
+  if(!safePointEdit()){objectSelect.value=draft.target;return}
+  if(draft.points.length&&!confirm('Выбрать другой объект? Текущий локальный список точек будет заменён.')){objectSelect.value=draft.target;return}
+  draft.target=objectSelect.value;draft.points=[];draft.results=[];draft.measurements={};draft.progress=[];pointId=null;ready=null;triangles=calTriangles090(target());refresh()
  };
- pjSelect.onchange=()=>{draft.projectors=[...pjSelect.selectedOptions].map(o=>o.value).slice(0,32);ready=null;refresh()};
+ pjSelect.onchange=()=>{if(geometryLocked()){for(const op of pjSelect.options)op.selected=draft.projectors.includes(op.value);return}draft.progress=[];draft.projectors=[...pjSelect.selectedOptions].map(o=>o.value).slice(0,32);ready=null;refresh()};
  pointSelect.onchange=()=>{pointId=pointSelect.value;showPoint();redraw()};
  lineupPj.onchange=showPoint;
  $('#calYaw090').oninput=e=>{yaw=+e.target.value;redraw()};
@@ -3062,22 +3153,39 @@ function openCal090(){
    const depth=blendPoint090(f.screen,w)[2];
    if(!nearest||depth>nearest.depth)nearest={depth,xyz:blendPoint090(f.t,w)}
   }
-  if(!nearest)return;
+  if(!nearest||!safePointEdit())return;
   pointId='d3pbq_'+crypto.randomUUID().replaceAll('-','').slice(0,24);
-  draft.points.push({id:pointId,xyz:nearest.xyz});ready=null;refresh()
+  draft.progress=[];draft.points.push({id:pointId,xyz:nearest.xyz,kind:$('#calKind090').value});ready=null;refresh()
  };
  $('#calEdit090').onclick=()=>{
   const inputs=[0,1,2].map(i=>$('#calCoord090_'+i)),xyz=inputs.map(e=>e.valueAsNumber),point=picked();
-  if(!point||!isPoint090(xyz)||!pointOnMesh090(xyz,triangles)){status.textContent='Укажи XYZ точки на поверхности выбранной модели.';return}
-  point.xyz=xyz;ready=null;draft.results=draft.results.filter(r=>r.point!==pointId);refresh()
+  if(!safePointEdit()||!point||!isPoint090(xyz)||!pointOnMesh090(xyz,triangles)){status.textContent='Укажи XYZ точки на поверхности выбранной модели.';return}
+  draft.progress=[];point.xyz=xyz;delete draft.measurements[pointId];ready=null;draft.results=draft.results.filter(r=>r.point!==pointId);refresh()
  };
  $('#calRemove090').onclick=()=>{
+  if(!safePointEdit())return;
+  draft.progress=[];delete draft.measurements[pointId];
   draft.points=draft.points.filter(p=>p.id!==pointId);draft.results=draft.results.filter(r=>r.point!==pointId);
   pointId=draft.points[0]?.id;ready=null;refresh()
  };
+ $('#calAuto090').onclick=()=>{
+  if(!safePointEdit()||!draft.projectors.length){if(!draft.projectors.length)status.textContent='Сначала выбери проекторы.';return}
+  try{
+   const proposed=calAutoPoints090(target(),selectedProjectors(),triangles);
+   const novel=proposed.filter(p=>!draft.points.some(q=>Math.hypot(...sub(p.xyz,q.xyz))<1e-5)).slice(0,128-draft.points.length);
+   if(novel.length)draft.progress=[];
+   for(const p of novel)draft.points.push({id:'d3pbq_'+crypto.randomUUID().replaceAll('-','').slice(0,24),xyz:p.xyz,kind:p.kind});
+   ready=null;pointId=draft.points[0]?.id;refresh();status.textContent='Добавлено '+novel.length+' точек. Проверь доступные физические метки.'
+  }catch(e){status.textContent=e.message}
+ };
+ $('#calMeasure090').onclick=()=>{
+  const pt=picked(),pj=selectedPj(),xyz=[0,1,2].map(i=>$('#calMeasure090_'+i).valueAsNumber);
+  if(!pj||pt?.kind!=='C'||!isPoint090(xyz)){status.textContent='Выбери C, проектор и введи измеренный мировой XYZ.';return}
+  (draft.measurements[pt.id]??={})[pj.id]=xyz;save();renderProgress()
+ };
  async function plan(){
   if(project.ice0528?.locked)throw Error('Сцена защищена Calibration Lock.');
-  if(!draft.points.length||!draft.projectors.length)throw Error('Расставь точки и выбери проекторы.');
+  if(!draft.points.some(p=>p.kind!=='C')||!draft.projectors.length)throw Error('Расставь точки и выбери проекторы.');
   if(!draft.points.every(p=>pointOnMesh090(p.xyz,triangles)))throw Error('Координаты точки вышли за поверхность.');
   const key=calibrationKey(),ep=endpoint(),v=await iceSend0528(ep,{op:'probe'});
   checkSession();
@@ -3089,27 +3197,78 @@ function openCal090(){
   };
   return {ep,key,identity:v.identity,surface:binding(target(),stageKind0517(target())||'surface'),
    projectors:draft.projectors.map(id=>binding(projectors.find(p=>p.id===id),'projector')),
-   points:draft.points.map(p=>({name:p.id,world:world(target(),p.xyz)}))}
+   points:draft.points.filter(p=>p.kind!=='C').map(p=>({name:p.id,world:world(target(),p.xyz)}))}
  }
  function run(fn){return async()=>{
   if(busy)return;busy=true;const controls=[...box.querySelectorAll('input,button,select')];
   for(const el of controls)el.disabled=true;$('#modalOK').disabled=true;
   try{await fn()}catch(e){status.textContent=e.message;ready=null}
-  finally{busy=false;for(const el of controls)el.disabled=false;$('#modalOK').disabled=false;if(status.isConnected){$('#calLineup090').disabled=!picked()||!selectedPj();cursorControls();if(liveCursor)raster.focus()}}
+  finally{busy=false;for(const el of controls)el.disabled=false;$('#modalOK').disabled=false;if(status.isConnected){$('#calLineup090').disabled=!picked()||!selectedPj()||isLocked()||picked()?.kind==='C';cursorControls();if(liveCursor)raster.focus()}}
  }}
+ async function auditAll(){
+  const payload=await plan(),r=await iceSend0528(payload.ep,{op:'iceAudit0528',identity:payload.identity});
+  checkSession();
+  if(r.status!=='OK'||JSON.stringify(r.identity)!==JSON.stringify(payload.identity))throw Error('Проверка Stage не подтверждена.');
+  const rows=payload.projectors.map(p=>r.projectors.find(x=>x.uid===p.uid&&!x.error));
+  const refs=(r.references||[]).filter(ref=>ref.parent===payload.surface.uid&&payload.points.some(p=>p.name===String(ref.name).toLowerCase()&&isPoint090(ref.world)&&Math.hypot(...sub(p.world,ref.world))<.001));
+  const planned=payload.points.map(p=>({id:p.name.slice(6),projectors:(visibility.get(p.name)||[]).map(id=>rows[draft.projectors.indexOf(id)]?.name).filter(Boolean)}));
+  const verified=iceLineupProgress0532(rows.filter(Boolean),planned,refs,r);
+  draft.progress=rows.map((row,i)=>{
+   const proof=verified.find(p=>p.name===row?.name);
+   return row&&Number.isInteger(row.required)?{id:draft.projectors[i],done:proof?.done??0,required:Math.max(4,row.required),auto:!!row.auto}:null
+  }).filter(Boolean);
+  save();renderProgress();return {payload,audit:r}
+ }
+ $('#calAudit090').onclick=run(async()=>{await auditAll();status.textContent='Состояние проекторов считано из Designer.'});
+ $('#calLock090').onclick=run(async()=>{
+  const pj=selectedPj();if(!pj)throw Error('Выбери проектор.');
+  if(isLocked()){
+   if(!confirm('Снять локальную блокировку '+pj.name+'?'))return;
+   draft.locks=draft.locks.filter(id=>id!==pj.id)
+  }else{
+   await auditAll();const r=draft.progress.find(x=>x.id===pj.id);
+   if(!r?.auto||r.done<Math.max(4,r.required))throw Error('Designer ещё не подтвердил решение QuickCal.');
+   draft.locks.push(pj.id)
+  }
+  save();refresh()
+ });
  $('#calTransfer090').onclick=run(async()=>{
-  const {ep,key,...payload}=await plan(),request={op:'calRefs090',...payload};
+  const {ep,key,...payload}=await plan(),request={op:'calRefs090',...payload,editUnused:true};
   const preview=await iceSend0528(ep,request);checkSession();
   if(preview.status!=='REFS_PREVIEW')throw Error(feedError0534(preview));
-  if(!confirm('Перенести точки в '+payload.identity[0]+'? Новых: '+preview.create.length+', уже есть: '+preview.existing.length))return;
+  if(!confirm('Перенести точки в '+payload.identity[0]+'? Новых: '+preview.create.length+', уже есть: '+preview.existing.length+'; перемещений свободных P: '+(preview.move||[]).map(x=>x.name+' '+x.before.join('/')+' → '+x.after.join('/')).join(', ')))return;
   if(key!==calibrationKey())throw Error('План изменился после предпросмотра.');
   const result=await iceSend0528(ep,{...request,stamp:preview.stamp});checkSession();
-  if(result.status!=='APPLIED'||result.references.length!==draft.points.length)throw Error(feedError0534(result));
+  if(result.status!=='APPLIED'||result.references.length!==payload.points.length)throw Error(feedError0534(result));
   ready={key,identity:payload.identity};status.textContent='Designer подтвердил точки: '+result.references.length
+ });
+ $('#calBlend090').onclick=run(async()=>{
+  const seams=calSeams090(draft,visibility);
+  if(draft.projectors.length<2||!seams.length||seams.some(s=>!s.pass))throw Error('Сначала измерь независимые C во всех расчётных перекрытиях (допуск 20 мм).');
+  const {payload,audit}=await auditAll();
+  const remote=payload.projectors.map(p=>audit.projectors.find(r=>r.uid===p.uid&&!r.error));
+  if(remote.some(r=>!r?.auto||r.lineups<Math.max(4,r.required)))throw Error('Заверши QuickCal всех проекторов.');
+  const refByName=new Map(audit.references.filter(r=>r.parent===payload.surface.uid&&!r.error).map(r=>[r.name,r]));
+  const jobs=remote.map((r,i)=>{
+   const id=draft.projectors[i],include=seams.filter(s=>s.a===id||s.b===id).map(s=>payload.projectors[draft.projectors.indexOf(s.a===id?s.b:s.a)].uid);
+   const pointUids=payload.points.filter(p=>(visibility.get(p.name)||[]).includes(id)).map(p=>refByName.get(p.name)?.uid);
+   if(pointUids.length<Math.max(4,r.required)||pointUids.some(u=>!u))throw Error('Недостаточно проверенных P для '+r.name);
+   return {uid:r.uid,include,pointUids}
+  });
+  const mode=remote[0];
+  if(!confirm('Подтверди, что '+mode.name+' вручную установлен в Designer в Exclude, а общие C измерены на реальном объекте. Подготовить Dynamic Blend?'))return;
+  const q={op:'calBlend090',identity:payload.identity,surfaceUid:payload.surface.uid,surfacePath:payload.surface.path,points:payload.points,modeSource:mode.uid,excludeMode:mode.blendMode,jobs};
+  const preview=await iceSend0528(payload.ep,{...q,preview:true});
+  if(preview.status!=='BLEND_PREVIEW'||!preview.digest)throw Error(feedError0534(preview));
+  if(!confirm('Применить Dynamic Blend к '+jobs.length+' проекторам?'))return;
+  if(localDesktop)await saveReportDisk('Universal_blend_090',{preview,seams});
+  const result=await iceSend0528(payload.ep,{...q,preview:false,expectedDigest:preview.digest,expected:preview.before.map(({uid,blend,blendMode,blendList})=>({uid,blend,blendMode,blendList}))});
+  if(result.status!=='APPLIED')throw Error(feedError0534(result));
+  status.textContent='Dynamic Blend подтверждён в Designer. Проверь свет на площадке.'
  });
  cursorStart.onclick=run(async()=>{
   const pj=selectedPj(),point=picked();
-  if(!pj||!point)throw Error('Выбери проектор и точку.');
+  if(!pj||!point||isLocked()||point.kind==='C')throw Error('Выбери опорную точку и незаблокированный проектор.');
   const {ep,identity,projectors:remote}=await plan();
   const projector=remote[draft.projectors.indexOf(pj.id)],target={identity,projector};
   if(!confirm('Показать крестик на физическом выходе '+pj.name+' в '+identity[0]+'?'))return;
@@ -3125,7 +3284,7 @@ function openCal090(){
  });
  cursorStop.onclick=run(stopCursor);
  function editor(open){return run(async()=>{
-  const pj=selectedPj();if(!pj)throw Error('Выбери проектор.');
+  const pj=selectedPj();if(!pj||open&&isLocked())throw Error('Выбери незаблокированный проектор.');
   const {ep,identity,projectors:remote}=await plan();
   const projector=remote[draft.projectors.indexOf(pj.id)];
   if(!confirm((open?'Открыть QuickCal на выходе ':'Вернуть контент на выход ')+pj.name+' в '+identity[0]+'?'))return;
@@ -3137,7 +3296,7 @@ function openCal090(){
  $('#calOpenEditor090').onclick=editor(true);
  $('#calCloseEditor090').onclick=editor(false);
  $('#calRead090').onclick=run(async()=>{
-  const pj=selectedPj(),pt=picked();if(!pj||!pt)throw Error('Выбери точку и проектор.');
+  const pj=selectedPj(),pt=picked();if(!pj||!pt||pt.kind==='C')throw Error('Выбери опорную точку и проектор.');
   const {ep,identity,surface,projectors:remote,points}=await plan();
   const audit=await iceSend0528(ep,{op:'iceAudit0528',identity});
   checkSession();
@@ -3152,11 +3311,12 @@ function openCal090(){
  function record(pj,pt,identity,remote,pixel){
   draft.results=draft.results.filter(x=>x.projector!==pj.id||x.point!==pt.id);
   draft.results.push({point:pt.id,projector:pj.id,projectorUid:remote.uid,identity,pixel,method:remote.method,pose:{position:remote.position,rotation:remote.rotation,aim:remote.aim,throw:remote.throw,shift:remote.shift,lineups:remote.lineups,required:remote.required}});
+  draft.progress=draft.progress.filter(r=>r.id!==pj.id);
   save();showPoint()
  }
  $('#calLineup090').onclick=run(async()=>{
   const pt=picked(),pj=selectedPj(),pixel=[px.valueAsNumber,py.valueAsNumber];
-  if(!pt||!pj||!pixel.every(x=>Number.isInteger(x)&&x>=0))throw Error('Выбери проектор, точку и координаты растра.');
+  if(!pt||!pj||isLocked()||pt.kind==='C'||!pixel.every(x=>Number.isInteger(x)&&x>=0))throw Error('Выбери проектор, точку и координаты растра.');
   const {ep,key,points,projectors:remotePjs,...payload}=await plan();
   if(!ready||ready.key!==key||JSON.stringify(ready.identity)!==JSON.stringify(payload.identity))throw Error('Сначала проверь и перенеси точки в этот Stage.');
   if(!confirm('Записать QuickCal для '+pj.name+' в '+payload.identity[0]+' на '+pixel.join(', ')+' px?'))return;
@@ -3240,7 +3400,7 @@ workspaceUI080.chooseCalibration=()=>{
   const normalize=n=>String(n||'').replace(/\\/g,'/').split('/').pop().replace(/\.apx$/i,'').toLowerCase();
   return local.objects.filter(o=>o.visible!==false).map(o=>{
    const matches=remote.stage.filter(r=>normalize(r.name)===normalize(o.name));
-   const protectedObject=!!local.ice0528?.locked&&(local.ice0528.surfaceId===o.id||local.ice0528.result?.stats?.some(s=>s.id===o.id));
+   const protectedObject=!!local.ice0528?.locked&&(local.ice0528.surfaceId===o.id||local.ice0528.result?.stats?.some(s=>s.id===o.id))||!!local.universalCal090?.locks?.length&&(local.universalCal090.target===o.id||local.universalCal090.locks.includes(o.id));
    const expected=stageKind0517(o);
    const state=protectedObject?'PROTECTED':!expected?'UNSUPPORTED':matches.length>1?'CONFLICT':!matches.length?'MISSING':!matches[0].uid||!matches[0].path||matches[0].kind!==expected?'CONFLICT':'VERIFY';
    return {name:o.name,id:o.id,state,expected,remoteUid:matches.length===1?matches[0].uid:null,note:state==='VERIFY'?'Совпадение имени/типа не доказывает совпадение геометрии или UID.':''}
@@ -3528,7 +3688,7 @@ workspaceUI080.chooseCalibration=()=>{
   return q
  }
  function localProtected080(p,o){
-  const a=p.ice0528;return !!(a?.locked&&(a.surfaceId===o.id||a.result?.stats?.some(s=>s.id===o.id)))
+  const a=p.ice0528,u=p.universalCal090;if(u?.locks?.length&&(u.target===o.id||u.locks.includes(o.id)))return true;return !!(a?.locked&&(a.surfaceId===o.id||a.result?.stats?.some(s=>s.id===o.id)))
  }
  function remoteProtected080(r,stage){
   return r.kind==='projector'?r.calibrationProtected!==false:stage.some(x=>x.kind==='projector'&&x.calibrationProtected!==false&&(!Array.isArray(x.screens)||x.screens.some(s=>s.uid===r.uid||s.path===r.path)))

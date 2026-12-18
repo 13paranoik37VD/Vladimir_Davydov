@@ -22,7 +22,7 @@
   return {o,wh,frame:iceFrame0528(o),ps}
  }
  function iceSignature0528(o){const i=iceInput0528(o);return JSON.stringify([o.id,o.name,i.wh,o.pos,o.rot,o.scale,resolution(o),i.ps.map(p=>[p.id,p.name,p.pos,p.aim,p.throw,p.shiftX,p.shiftY,p.roll,p.pxW,p.pxH,p.targets])])}
- function iceLocked0528(o){const a=project.ice0528;return !!(a?.locked&&o&&(o.id===a.surfaceId||a.result.stats.some(s=>s.id===o.id)))}
+ function iceLocked0528(o){const a=project.ice0528,u=project.universalCal090;return !!(o&&(a?.locked&&(o.id===a.surfaceId||a.result.stats.some(s=>s.id===o.id))||u?.locks?.length&&(u.locks.includes(o.id)||u.target===o.id)))}
  function iceCurrent0528(){
   const a=project.ice0528;if(!a)throw Error('Сначала сохрани калибровочный план.');
   const o=project.objects.find(o=>o.id===a.surfaceId);

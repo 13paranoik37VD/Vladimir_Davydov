@@ -161,9 +161,15 @@ if operation=='iceRefs0528':
         if len([r for r in final if uid(r)==row['uid'] and close(ice_vec0528(r.worldPos),row['world'])])!=1:
             return {'show0310':True,'status':'REFS_PARTIAL','message':'Final stage reference readback mismatch','references':existing+created}
     return {'show0310':True,'status':'APPLIED','references':existing+created}
-if operation=='iceBlend0528':
+if operation in ('iceBlend0528','calBlend090'):
     s=ice_screen0528(q)
-    transform=ice_validate_refs0530(s,st,q)
+    if operation=='iceBlend0528':
+        transform=ice_validate_refs0530(s,st,q)
+    else:
+        if not ice_stage_parent0530(s,st):raise ValueError('Parented surface requires manual Blend')
+        transform={'worldVertices':[ice_vec0528(s.world.transform(v.pos)) for v in s.mesh.verts],
+                   'resolution':xy(s.resolution)}
+        if not transform['worldVertices']:raise ValueError('Mesh geometry unavailable')
     referenceRows=[]
     for point in q['points']:
         matches=[r for r in ice_refs0528() if key(r)==point['name'].lower()]

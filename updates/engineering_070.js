@@ -32,7 +32,7 @@
   const normalize=n=>String(n||'').replace(/\\/g,'/').split('/').pop().replace(/\.apx$/i,'').toLowerCase();
   return local.objects.filter(o=>o.visible!==false).map(o=>{
    const matches=remote.stage.filter(r=>normalize(r.name)===normalize(o.name));
-   const protectedObject=!!local.ice0528?.locked&&(local.ice0528.surfaceId===o.id||local.ice0528.result?.stats?.some(s=>s.id===o.id));
+   const protectedObject=!!local.ice0528?.locked&&(local.ice0528.surfaceId===o.id||local.ice0528.result?.stats?.some(s=>s.id===o.id))||!!local.universalCal090?.locks?.length&&(local.universalCal090.target===o.id||local.universalCal090.locks.includes(o.id));
    const expected=stageKind0517(o);
    const state=protectedObject?'PROTECTED':!expected?'UNSUPPORTED':matches.length>1?'CONFLICT':!matches.length?'MISSING':!matches[0].uid||!matches[0].path||matches[0].kind!==expected?'CONFLICT':'VERIFY';
    return {name:o.name,id:o.id,state,expected,remoteUid:matches.length===1?matches[0].uid:null,note:state==='VERIFY'?'Совпадение имени/типа не доказывает совпадение геометрии или UID.':''}

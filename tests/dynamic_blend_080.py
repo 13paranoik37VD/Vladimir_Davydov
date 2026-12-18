@@ -3,7 +3,7 @@ import copy,json,ast,pathlib
 from types import SimpleNamespace as N
 root=pathlib.Path(__file__).resolve().parents[1]
 src=(root/'updates/ice_remote_0528.py.txt').read_text()
-body=src[src.index("if operation=='iceBlend0528':"):]
+body=src[src.index("if operation in ('iceBlend0528','calBlend090'):"):]
 assert any(isinstance(n,ast.Constant) and isinstance(n.value,str) and body.strip() in n.value for n in ast.walk(ast.parse((root/'updates/show0310.py').read_text())))
 def ref(uid,x):return N(uid=uid,name=uid,path=uid,parent='s',world=[x,0,0])
 refs=[ref('p1',0),ref('p2',1)]

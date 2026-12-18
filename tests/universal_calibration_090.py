@@ -63,6 +63,19 @@ class UniversalCalibration(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'Existing reference differs'):
             self.send(points=[dict(self.q['points'][0],world=[11,2,0])])
 
+    def test_move_unused_reference_with_preview(self):
+        self.send(stamp=self.send()['stamp'])
+        points=[dict(self.q['points'][0],world=[11,2,0])]
+        preview=self.send(points=points,editUnused=True)
+        self.assertEqual(preview['move'][0]['after'],[11,2,0])
+        self.assertEqual(self.references[0].worldPos,vec(12,2,0))
+        self.references[0].isInUse=lambda:True
+        with self.assertRaisesRegex(ValueError,'Existing reference differs'):
+            self.send(points=points,editUnused=True,stamp=preview['stamp'])
+        self.references[0].isInUse=lambda:False
+        self.assertEqual(self.send(points=points,editUnused=True,stamp=preview['stamp'])['references'][0]['world'],[11,2,0])
+        self.assertEqual(len(self.references),1)
+
     def test_editor_requires_external_output(self):
         p=self.env['state'].stage.projectors[0]
         p.config=object()

@@ -21,15 +21,20 @@ if operation in ('calRefs090','calLineup090'):
     determinant=dot090(axes[0],cofactors[0])
     if abs(determinant)<1e-10:raise ValueError('Singular calibration target transform')
     refs=ice_refs0528()
-    jobs=[];existing=[]
+    jobs=[];existing=[];moves=[]
     for point in q['points']:
         matches=[r for r in refs if key(r)==point['name']]
         if matches:
             if len(matches)!=1:raise ValueError('Ambiguous reference point')
             row=ice_ref_row0528(matches[0])
-            if row['parent']!=uid(target) or not ice_close0530(row['world'],point['world']):
-                raise ValueError('Existing reference differs: '+point['name'])
-            existing.append(row)
+            if row['parent']!=uid(target):raise ValueError('Existing reference differs: '+point['name'])
+            if not ice_close0530(row['world'],point['world']):
+                if operation!='calRefs090' or not q.get('editUnused') or row['used']:
+                    raise ValueError('Existing reference differs: '+point['name'])
+                delta=[a-b for a,b in zip(point['world'],origin)]
+                offset=[dot090(delta,c)/determinant for c in cofactors]
+                moves.append((row,point,offset))
+            else:existing.append(row)
         else:
             resource='objects/referencepoint/'+point['name']+'.apx'
             if resourceManager.exists(resource):raise ValueError('Reference exists outside this Stage')
@@ -43,12 +48,18 @@ if operation in ('calRefs090','calLineup090'):
         old=[row for row in p['points'] if row['uid']==r['uid']]
         if len(old)>1 or any(row['poses']>1 for row in old):raise ValueError('Multiple QuickCal poses')
         return dict(show0310=True,status='LINEUP_TARGET',identity=identity,projector=p,reference=r,previous=old)
-    stamp=hashlib.sha256(json.dumps([identity,q['surface'],q['projectors'],q['points'],origin,axes,existing,jobs],sort_keys=True).encode('utf-8')).hexdigest()
+    stamp=hashlib.sha256(json.dumps([identity,q['surface'],q['projectors'],q['points'],origin,axes,existing,jobs,moves],sort_keys=True).encode('utf-8')).hexdigest()
     if not q['stamp']:
-        return dict(show0310=True,status='REFS_PREVIEW',stamp=stamp,existing=existing,create=[t[0]['name'] for t in jobs])
+        return dict(show0310=True,status='REFS_PREVIEW',stamp=stamp,existing=existing,create=[t[0]['name'] for t in jobs],move=[dict(name=p['name'],before=r['world'],after=p['world']) for r,p,_ in moves])
     if stamp!=q['stamp']:raise ValueError('Calibration target or reference points changed since preview')
-    added=[]
+    added=[];changed=[]
     try:
+        for row,point,offset in moves:
+            r=next(r for r in refs if uid(r)==row['uid'])
+            if r.isInUse() or not ice_close0530(ice_vec0528(r.worldPos),row['world']):raise ValueError('Reference changed after preview')
+            changed.append((r,ice_vec0528(r.offset),row['world']))
+            markDirty(r);r.offset=Vec(*offset);save(r)
+            if not ice_close0530(ice_vec0528(r.worldPos),point['world']):raise ValueError('Moved reference readback differs')
         for point,resource,offset in jobs:
             r=resourceManager.loadOrCreate(resource,d3.ReferencePoint)
             if not isinstance(r,d3.ReferencePoint):raise ValueError('Unexpected resource type')
@@ -61,7 +72,14 @@ if operation in ('calRefs090','calLineup090'):
             save(r)
         if added:save(st)
     except (Exception, ValueError, RuntimeError, TypeError, AttributeError, LookupError, IOError) as error:
-        return dict(show0310=True,status='REFS_PARTIAL',message=str(error),added=[uid(r) for r in added])
+        failures=[]
+        for r,offset,previous in reversed(changed):
+            try:
+                markDirty(r);r.offset=Vec(*offset);save(r)
+                if not ice_close0530(ice_vec0528(r.worldPos),previous):raise ValueError('Reference rollback mismatch')
+            except (Exception, ValueError, RuntimeError, TypeError, AttributeError, LookupError, IOError) as rollback:
+                failures.append(str(rollback))
+        return dict(show0310=True,status='REFS_PARTIAL',message=str(error),added=[uid(r) for r in added],rollbackErrors=failures)
     names=set(point['name'] for point in q['points'])
     rows=[ice_ref_row0528(r) for r in ice_refs0528() if key(r) in names]
     if len(rows)!=len(names) or any(row['parent']!=uid(target) or

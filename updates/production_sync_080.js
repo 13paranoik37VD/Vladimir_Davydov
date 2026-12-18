@@ -10,7 +10,7 @@
   return q
  }
  function localProtected080(p,o){
-  const a=p.ice0528;return !!(a?.locked&&(a.surfaceId===o.id||a.result?.stats?.some(s=>s.id===o.id)))
+  const a=p.ice0528,u=p.universalCal090;if(u?.locks?.length&&(u.target===o.id||u.locks.includes(o.id)))return true;return !!(a?.locked&&(a.surfaceId===o.id||a.result?.stats?.some(s=>s.id===o.id)))
  }
  function remoteProtected080(r,stage){
   return r.kind==='projector'?r.calibrationProtected!==false:stage.some(x=>x.kind==='projector'&&x.calibrationProtected!==false&&(!Array.isArray(x.screens)||x.screens.some(s=>s.uid===r.uid||s.path===r.path)))

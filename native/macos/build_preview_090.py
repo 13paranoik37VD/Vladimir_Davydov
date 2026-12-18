@@ -1,4 +1,4 @@
-"""Build the isolated 0.9.0 test app from an existing, signed D3PB 0.8.0 app."""
+"""Build D3 Project Builder 0.9.0 from a signed 0.8.0 or existing 0.9.0 bundle."""
 import argparse
 import hashlib
 from pathlib import Path
@@ -8,7 +8,7 @@ import subprocess
 import tempfile
 
 VERSION = '0.9.0'
-TITLE = 'D3 Project Builder 0.9.0 Test'
+TITLE = 'D3 Project Builder 0.9.0'
 IDENTIFIER = 'local.d3pb.projectbuilder.preview090'
 PORT = '8767'
 REPO = Path(__file__).resolve().parents[2]
@@ -23,8 +23,11 @@ def build(base, output):
         raise ValueError(f'Provide a new destination named {TITLE}.app')
     check('/usr/bin/codesign', '--verify', '--deep', '--strict', base)
     original = plistlib.loads((base / 'Contents/Info.plist').read_bytes())
-    if original['CFBundleShortVersionString'] != '0.8.0':
-        raise ValueError('The seed application must be 0.8.0')
+    base_version = original['CFBundleShortVersionString']
+    if base_version not in ('0.8.0', VERSION):
+        raise ValueError('The seed application must be 0.8.0 or 0.9.0')
+    if base_version == VERSION and original['CFBundleIdentifier'] != IDENTIFIER:
+        raise ValueError('Unexpected 0.9.0 bundle identifier')
     with tempfile.TemporaryDirectory(prefix='d3pb-preview-', dir=output.parent) as temp:
         stage = Path(temp)
         app = stage / output.name
@@ -56,13 +59,15 @@ def build(base, output):
         seed.write_bytes(data)
         bridge = res / 'bridge.py'
         text = bridge.read_text()
-        text, changes = re.subn(r"(?m)^VERSION\s*=\s*['\"]0\.8\.0['\"]", "VERSION = '0.9.0'", text, count=1)
+        text, changes = re.subn(r"(?m)^VERSION\s*=\s*['\"]"+re.escape(base_version)+r"['\"]", "VERSION = '0.9.0'", text, count=1)
         if changes != 1:
             raise ValueError('Cannot identify native bridge version')
         needle = "                        from d3pb_mapping_update import update"
         if text.count(needle) != 1:
             raise ValueError('Cannot identify legacy update route')
-        text = text.replace(needle, "                        raise ValueError('Legacy updates are disabled in this preview')\n" + needle, 1)
+        refusal = "                        raise ValueError('Legacy updates are disabled in this preview')\n"
+        if refusal not in text:
+            text = text.replace(needle, refusal + needle, 1)
         compile(text, str(bridge), 'exec')
         bridge.write_text(text)
         swift = (REPO / 'native/macos/D3PBDesktop.swift').read_text()

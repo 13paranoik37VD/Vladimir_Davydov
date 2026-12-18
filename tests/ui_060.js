@@ -87,9 +87,20 @@ const assert=require('node:assert/strict'),fs=require('fs'),pw=require('playwrig
  await hit('header','Проекты');await p.click('#saveHome300');
  await p.waitForFunction(()=>document.querySelector('.homeStatus300').innerText.includes('Сохран'));
  const before=await p.evaluate(()=>project.objects.map(o=>o.id));
- await p.fill('#newName300','Second');await p.click('#newHome300');
+ await p.fill('#newName300','Second · '+ 'Длинное название проекта '.repeat(3));await p.click('#newHome300');
  await p.waitForSelector('.home300',{state:'hidden'});
  await hit('header','Проекты');
+ await p.locator('.projectCard300').filter({hasText:'Ice arena'}).first().waitFor();
+ for(const width of [1366,800,620]){
+  await p.setViewportSize({width,height:768});
+  const layout=await p.evaluate(()=>{
+   const sidebar=document.querySelector('.homeActions300'),list=document.querySelector('.projectsList300');
+   const a=sidebar.getBoundingClientRect(),b=list.getBoundingClientRect();
+   return {separate:a.right<=b.left+1||a.bottom<=b.top+1,buttons:[...sidebar.querySelectorAll('button,input')].every(e=>e.getBoundingClientRect().right<=a.right+1),cards:[...list.querySelectorAll('.projectCard300')].every(e=>e.getBoundingClientRect().right<=b.right+1)}
+  });
+  assert(layout.separate && layout.buttons && layout.cards,JSON.stringify({width,layout}));
+ }
+ await p.setViewportSize({width:1366,height:768});
  await p.locator('.projectCard300').filter({hasText:'Ice arena'}).first().click();
  await p.waitForSelector('.home300',{state:'hidden'});
  assert(ops.includes('projectRead'));assert.deepEqual(before,await p.evaluate(()=>project.objects.map(o=>o.id)));

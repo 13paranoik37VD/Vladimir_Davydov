@@ -115,3 +115,15 @@ body.hybrid .hySync .section{padding:11px}
 body.hybrid .hyIce #iceMapView0530 svg{max-height:49vh}
 body.hybrid .hyIce .section[hidden]{display:none!important}
 body.hybrid header #save{background:#272e36;color:#dee7ef;border-color:#37414c}
+
+/* Projects: isolate the sidebar and card grid from intrinsic button/input widths. */
+body.hybrid .home300{box-sizing:border-box;width:min(920px,94vw);max-height:92vh;overflow:auto}
+body.hybrid .homeLayout300{grid-template-columns:minmax(0,230px) minmax(0,1fr);gap:20px;align-items:start}
+body.hybrid .homeLayout300>*,body.hybrid .homeActions300>*{min-width:0;max-width:100%;box-sizing:border-box}
+body.hybrid .homeActions300{grid-template-columns:minmax(0,1fr)}
+body.hybrid .homeActions300 button,body.hybrid .homeActions300 input{width:100%;min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;box-sizing:border-box}
+body.hybrid .projectsList300{grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:10px;padding:2px;max-height:54vh}
+body.hybrid .projectsList300>div{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;align-content:start;min-width:0}
+body.hybrid .home300 .projectCard300{width:100%;min-width:0;max-width:100%;min-height:84px;box-sizing:border-box;margin:0;overflow-wrap:anywhere;white-space:normal}
+body.hybrid .projectsList300>div>.danger{justify-self:end;margin:0;max-width:100%}
+@media(max-width:680px){body.hybrid .homeLayout300{grid-template-columns:minmax(0,1fr);gap:14px}body.hybrid .projectsList300{max-height:36vh}}

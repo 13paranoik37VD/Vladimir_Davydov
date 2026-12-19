@@ -1,0 +1,176 @@
+/* Dock the existing Timeline/Transport renderer beneath Stage. Project and
+   transport state remain owned by the verified legacy timeline commands. */
+(function (scope) {
+  'use strict';
+
+  function dockHeight(requested, available) {
+    const maximum = Math.max(100, available - 170);
+    return Math.max(Math.min(130, maximum), Math.min(maximum, Math.round(requested)));
+  }
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { dockHeight };
+    return;
+  }
+
+  const stage = document.querySelector('#stage');
+  const show = document.querySelector('#show');
+  if (!stage || !show) return;
+  const storageKey = 'd3pb-alpha-timeline-dock-v1';
+  function readSettings() {
+    try { return JSON.parse(localStorage.getItem(storageKey) || '{}') || {}; }
+    catch { return {}; }
+  }
+  const saved = readSettings();
+  let height = Number.isFinite(saved.height) ? saved.height : 260;
+  let collapsed = saved.collapsed === true;
+  let lastRevision = -1;
+  let lastProject = null;
+  let rendering = false;
+  const dock = document.createElement('section');
+  dock.id = 'alpha-timeline-dock';
+  dock.setAttribute('aria-label','Таймлайн Stage');
+  const grip = document.createElement('div');
+  grip.className = 'alpha-timeline-grip';
+  grip.setAttribute('role','separator');
+  grip.setAttribute('aria-label','Изменить высоту таймлайна');
+  grip.setAttribute('aria-orientation','horizontal');
+  const bar = document.createElement('div');
+  bar.className = 'alpha-timeline-bar';
+  const title = document.createElement('strong');
+  title.textContent = 'Timeline';
+  function control(label, text, action) {
+    const button = document.createElement('button');
+    button.type = 'button';button.textContent=text;button.title=label;button.setAttribute('aria-label',label);
+    button.addEventListener('click',action);return button;
+  }
+  const toggle = control('Свернуть или восстановить Timeline','⌄',()=>setCollapsed(!collapsed));
+  const play = control('Воспроизведение / пауза','▶',togglePlayback);
+  const stop = control('Остановить','■',()=>transportCommand('stop'));
+  const timecode = document.createElement('output');timecode.className='alpha-timeline-timecode';timecode.textContent='00:00:00:00';
+  timecode.setAttribute('aria-label','Текущий таймкод');
+  const selectedTimeline = document.createElement('select');selectedTimeline.setAttribute('aria-label','Активный Timeline');
+  let choosingTimeline = false;
+  selectedTimeline.addEventListener('pointerdown',()=>{choosingTimeline=true;});
+  selectedTimeline.addEventListener('focusin',()=>{choosingTimeline=true;});
+  document.addEventListener('pointerdown',event=>{if(event.target!==selectedTimeline)choosingTimeline=false;},true);
+  selectedTimeline.addEventListener('change',()=>{const id=selectedTimeline.value;choosingTimeline=false;activeTL=id;activeClip='';renderShow();});
+  const spacer = document.createElement('span');spacer.className='spacer';
+  bar.append(toggle,title,selectedTimeline,spacer,play,stop,timecode);
+  dock.append(grip,bar,show);
+  stage.append(dock);
+  document.body.classList.add('alpha-timeline-stage');
+
+  const originalRender = renderShow;
+  const originalRenderAll = renderAll;
+  const originalSwitch = switchTab;
+  const originalRefresh = refreshShow;
+  const originalRepaint = repaintPreview;
+  function currentTransports() { return showData().transports.filter(t=>t.enabled && (!activeTL || t.timelineId===activeTL)); }
+  function updateHeader() {
+    const d=showData();
+    if(!d.timelines.some(t=>t.id===activeTL)){activeTL=d.timelines[0]?.id||'';activeClip='';}
+    const key=JSON.stringify(d.timelines.map(t=>[t.id,t.name]));
+    if(selectedTimeline.dataset.key!==key){selectedTimeline.replaceChildren(...d.timelines.map(t=>new Option(t.name,t.id)));selectedTimeline.dataset.key=key;}
+    if(!choosingTimeline) selectedTimeline.value=activeTL || d.timelines[0]?.id || '';
+    const transports=currentTransports();
+    const running=transports.find(t=>runFor(t).playing);
+    const state=running||transports[0];
+    timecode.textContent=state?tcFormat(runFor(state).time,d.fps):tcFormat(0,d.fps);
+    play.textContent=running?'Ⅱ':'▶';play.disabled=!transports.length;stop.disabled=!transports.length;
+  }
+  function transportCommand(command) {
+    const transports=currentTransports();
+    if (!transports.length) { say('Создай транспорт для выбранного Timeline.','warn'); return; }
+    transports.forEach(t=>transportAction(t,command));
+    refreshShow();
+  }
+  function togglePlayback() {
+    transportCommand(currentTransports().some(t=>runFor(t).playing)?'pause':'play');
+  }
+  function store() {
+    try{localStorage.setItem(storageKey,JSON.stringify({height,collapsed}));}catch{}
+  }
+  function layout() {
+    height=dockHeight(height,stage.clientHeight||innerHeight-100);
+    dock.classList.toggle('alpha-timeline-collapsed',collapsed);
+    dock.style.height=(collapsed?31:height)+'px';
+    toggle.textContent=collapsed?'⌃':'⌄';
+    show.classList.toggle('hidden',collapsed || tab!=='stage');
+    requestAnimationFrame(resize);
+    store();
+  }
+  function setCollapsed(value) {
+    collapsed=Boolean(value);layout();
+    if(!collapsed && tab==='stage') renderShow();
+    else updateHeader();
+  }
+  renderShow=function(){
+    if(rendering)return;
+    const previous=tab;
+    if(tab==='stage'&&collapsed){updateHeader();return;}
+    rendering=true;
+    // Existing Show Control, PNG-drop and layer reorder wrappers use the show
+    // context during rendering. Restore Stage before any user command executes.
+    if(tab==='stage')tab='show';
+    try{originalRender.apply(this,arguments);}
+    finally{tab=previous;rendering=false;}
+    lastRevision=revision;lastProject=project;
+    updateHeader();
+  };
+  renderAll=function(){
+    const result=originalRenderAll.apply(this,arguments);
+    if(tab==='stage'){
+      if(!collapsed&&(lastRevision!==revision||lastProject!==project||!show.childElementCount))renderShow();
+      else updateHeader();
+    }
+    return result;
+  };
+  switchTab=function(next){
+    if(next==='show'){
+      collapsed=false;
+      const result=originalSwitch('stage');
+      layout();renderShow();return result;
+    }
+    const result=originalSwitch.apply(this,arguments);
+    if(next==='stage'){layout();if(!collapsed)renderShow();}
+    return result;
+  };
+  refreshShow=function(){const result=originalRefresh.apply(this,arguments);updateHeader();return result;};
+  repaintPreview=function(){const result=originalRepaint.apply(this,arguments);if(tab==='stage')refreshShow();return result;};
+  let drag=null;
+  grip.addEventListener('pointerdown',event=>{
+    if(event.button!==0)return;event.preventDefault();
+    if(collapsed)setCollapsed(false);
+    drag={id:event.pointerId,y:event.clientY,height};grip.setPointerCapture(event.pointerId);
+  });
+  grip.addEventListener('pointermove',event=>{
+    if(drag?.id!==event.pointerId)return;
+    height=dockHeight(drag.height+drag.y-event.clientY,stage.clientHeight);dock.style.height=height+'px';requestAnimationFrame(resize);
+  });
+  for(const type of ['pointerup','pointercancel','lostpointercapture'])grip.addEventListener(type,event=>{if(drag?.id!==event.pointerId)return;drag=null;store();});
+  scope.addEventListener('resize',()=>{if(tab==='stage')layout();});
+  scope.addEventListener('keydown',event=>{
+    if(tab!=='stage'||event.code!=='Space'||event.metaKey||event.ctrlKey||event.altKey||event.repeat||
+      event.target?.closest?.('input,textarea,select,button,[contenteditable],dialog[open]'))return;
+    event.preventDefault();event.stopImmediatePropagation();togglePlayback();
+  },true);
+  const style=document.createElement('style');style.textContent=`
+    #alpha-timeline-dock {flex:none;min-height:31px;display:flex;flex-direction:column;background:var(--panel);border-top:1px solid var(--line);overflow:hidden}
+    .alpha-timeline-grip {height:5px;flex-shrink:0;cursor:ns-resize;background:var(--line)}
+    .alpha-timeline-grip:hover {background:var(--accent)}
+    .alpha-timeline-bar {display:flex;align-items:center;gap:6px;min-height:26px;padding:2px 6px;background:var(--panel2);border-bottom:1px solid var(--line);flex-shrink:0}
+    .alpha-timeline-bar button {min-width:28px;padding:2px 5px}
+    .alpha-timeline-bar select {max-width:180px}
+    .alpha-timeline-timecode {font:13px var(--font-number);min-width:100px;text-align:right;font-variant-numeric:tabular-nums;color:var(--text);padding:0 6px}
+    #alpha-timeline-dock #show {flex:1;min-height:0;overflow:auto;padding:5px;background:var(--bg)}
+    #alpha-timeline-dock #show .feedtop {padding:2px 4px;min-height:26px;margin:0}
+    #alpha-timeline-dock #show .feedtop h2,#alpha-timeline-dock #showStage,#alpha-timeline-dock #tlPick {display:none}
+    #alpha-timeline-dock #show .showpanel {margin-top:5px!important;padding:4px;border:1px solid var(--line);border-radius:var(--radius-control);background:var(--panel)}
+    #alpha-timeline-dock #show .tlrow {min-height:27px}
+    #alpha-timeline-dock #show .tltrack {height:26px}
+    #alpha-timeline-dock #show .tlclip {border-radius:2px}
+    #alpha-timeline-dock.alpha-timeline-collapsed #show {display:none!important}
+    body.clean-preview #alpha-timeline-dock {display:none!important}
+  `;document.head.append(style);
+  layout();if(tab==='stage'&&!collapsed)renderShow();else updateHeader();
+})(typeof window !== 'undefined' ? window : globalThis);

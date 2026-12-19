@@ -188,3 +188,7 @@
 ## Кандидат 0.8.0 · 16.12.2026 — этапы 4–7 сохранены
 
 В ветке PR #10 реализованы отдельный технический импорт .d3pb, дополнительные UI-контролы, защищённые Dynamic Blend preview/apply, persistent Smart Sync UID/path и общий read-only Production Check. Подробные результаты/ограничения — PROJECT_STATUS.md и CANDIDATE_080.md. Не закрывать пункты реальной приёмки: нативные Mapping/маски/warp/topology на разных Designer, точная multi-category синхронизация, полный сквозной UI/macOS, реальные Feeds/QuickCal и физический контроль. Рабочий 0.6.1 и manifest не изменять до согласования релиза.
+
+## Экспериментальная ветка 1.0.0 Alpha
+
+Согласованное [полное ТЗ](REDESIGN_SPEC.md), последовательность подэтапов и условия проверки — [PLAN.md](PLAN.md). История и следующий шаг — [PROGRESS.md](PROGRESS.md).

@@ -58,12 +58,16 @@ def build(base, output):
         if data.count(legacy_calculator) != 1:
             raise ValueError('Cannot identify legacy calculator')
         data = data.replace(legacy_calculator, legacy_calculator + b' return;', 1)
-        numeric = (REPO / 'updates/alpha/numeric.js').read_bytes()
-        if b'</script' in numeric.lower():
-            raise ValueError('Invalid Alpha module')
+        modules = ['numeric.js', 'floating.js', 'stage_tools.js']
+        scripts = []
+        for name in modules:
+            source = (REPO / 'updates/alpha' / name).read_bytes()
+            if b'</script' in source.lower():
+                raise ValueError('Invalid Alpha module: ' + name)
+            scripts.append(b'<script>\n' + source + b'\n</script>')
         # Alpha-only code lives outside the stable updater's integration block.
         prefix, closing = data.rsplit(b'</body>', 1)
-        data = prefix + b'<script>\n' + numeric + b'\n</script></body>' + closing
+        data = prefix + b'\n'.join(scripts) + b'</body>' + closing
         seed.write_bytes(data)
         bridge = res / 'bridge.py'
         text = bridge.read_text()

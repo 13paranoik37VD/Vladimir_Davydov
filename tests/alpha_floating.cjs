@@ -1,0 +1,10 @@
+const assert = require('node:assert/strict');
+const { constrainedBounds } = require('../updates/alpha/floating.js');
+const view = { width: 1200, height: 800, top: 72 };
+assert.deepEqual(constrainedBounds({ x: 14, y: 120, width: 280, height: 480 }, view), { x: 14, y: 120, width: 280, height: 480 });
+assert.deepEqual(constrainedBounds({ x: -40, y: -3, width: 120, height: 100 }, view), { x: 0, y: 72, width: 240, height: 130 });
+assert.deepEqual(constrainedBounds({ x: 1300, y: 850, width: 700, height: 500 }, view), { x: 500, y: 300, width: 700, height: 500 });
+assert.deepEqual(constrainedBounds({ x: 4000, y: 1000, width: 1500, height: 1000 }, view), { x: 0, y: 72, width: 1200, height: 728 });
+const smallMonitor = { width: 680, height: 440, top: 80 };
+assert.deepEqual(constrainedBounds({ x: 900, y: 200, width: 340, height: 680 }, smallMonitor), { x: 340, y: 80, width: 340, height: 360 });
+console.log('Alpha floating tools: bounds and visibility after viewport changes OK');

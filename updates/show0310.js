@@ -3626,24 +3626,7 @@ workspaceUI080.chooseCalibration=()=>{
   return 'Designer: чтение '+x.status+' · '+date+' · '+(x.mode&&now-x.modeAt<=30000?x.mode:'Solo/Session не проверен')+(x.identity?' · '+x.identity[0]:'')
  }
  function installWorkspaceControls080(){
-  const style=document.createElement('style');style.textContent='.numericCalc080{position:fixed;z-index:50000;font-size:12px;padding:2px 6px;min-height:22px;border:1px solid var(--accent);background:var(--panel2);color:var(--accent);box-shadow:0 2px 8px #0006}.pngDrop080{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}.pngDrop080 button{max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:grab}.pngDrop080 .hint{color:var(--muted)}.tlgrid.drop080{outline:2px solid var(--accent)}';document.head.append(style);
-  let field=null,calc=null;
-  function clear(){calc?.remove();calc=null;field=null}
-  function numeric(el){return el instanceof HTMLInputElement&&el.type==='number'&&!el.disabled&&!el.readOnly}
-  function evaluate(el){
-   if(!numeric(el)||!el.isConnected)return;
-   const expression=prompt('Арифметическое выражение для этого поля',el.value);if(expression===null)return;
-   try{const before=el.value,n=calculatedField080(expression,el.min===''?-Infinity:Number(el.min),el.max===''?Infinity:Number(el.max),el.step==='any'?NaN:el.step===''?1:Number(el.step),el.min===''?Number(el.getAttribute('value'))||0:Number(el.min));
-    el.value=String(n);if(!el.checkValidity()){el.value=before;throw Error('Значение не прошло проверку поля')}
-    if(el.value!==before){el.dispatchEvent(new Event('input',{bubbles:true}));if(el.isConnected)el.dispatchEvent(new Event('change',{bubbles:true}));if(el.isConnected&&el.dataset.mapField)($('#directApply023')||$('#mapApply'))?.click()}
-   }catch(e){say(e.message,'warn');alert(e.message)}
-   if(el.isConnected)el.focus({preventScroll:true})
-  }
-  function position(){if(!field||!field.isConnected||!calc){clear();return}const r=field.getBoundingClientRect();if(!r.width||r.bottom<0||r.top>innerHeight){clear();return}calc.style.top=Math.min(innerHeight-24,Math.max(0,r.bottom+2))+'px';calc.style.left=Math.max(0,Math.min(innerWidth-36,r.right-34))+'px'}
-  document.addEventListener('focusin',e=>{clear();if(!numeric(e.target))return;field=e.target;calc=document.createElement('button');calc.type='button';calc.textContent='ƒx';calc.className='numericCalc080';calc.title='Калькулятор поля (Option + =)';calc.setAttribute('aria-label','Рассчитать значение поля');calc.onpointerdown=x=>x.preventDefault();calc.onclick=()=>evaluate(field);(field.closest('dialog')||document.body).append(calc);position()});
-  document.addEventListener('focusout',()=>setTimeout(()=>{if(field&&document.activeElement!==field&&document.activeElement!==calc)clear()},0));
-  document.addEventListener('scroll',position,true);window.addEventListener('resize',position);
-  document.addEventListener('keydown',e=>{if(e.altKey&&!e.ctrlKey&&!e.metaKey&&e.code==='Equal'&&numeric(document.activeElement)){e.preventDefault();e.stopImmediatePropagation();evaluate(document.activeElement)}},true);
+  const style=document.createElement('style');style.textContent='.pngDrop080{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}.pngDrop080 button{max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:grab}.pngDrop080 .hint{color:var(--muted)}.tlgrid.drop080{outline:2px solid var(--accent)}';document.head.append(style);
   // Middle-button pan keeps the existing selection, region drag, and snapping
   // handlers untouched. Ctrl+wheel zoom is anchored to the cursor.
   const renderMap=renderMapping;renderMapping=function(){renderMap.apply(this,arguments);if(tab!=='mapping')return;for(const c of $$('#mapping .mapscroll canvas')){

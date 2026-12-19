@@ -54,6 +54,16 @@ def build(base, output):
         data = data.replace(b"const VERSION='0.9.0'", b"const VERSION='1.0.0'", 1)
         if b"const VERSION='1.0.0'" not in data:
             raise ValueError('Cannot identify editor version')
+        legacy_calculator = b'(function calculator0218(){'
+        if data.count(legacy_calculator) != 1:
+            raise ValueError('Cannot identify legacy calculator')
+        data = data.replace(legacy_calculator, legacy_calculator + b' return;', 1)
+        numeric = (REPO / 'updates/alpha/numeric.js').read_bytes()
+        if b'</script' in numeric.lower():
+            raise ValueError('Invalid Alpha module')
+        # Alpha-only code lives outside the stable updater's integration block.
+        prefix, closing = data.rsplit(b'</body>', 1)
+        data = prefix + b'<script>\n' + numeric + b'\n</script></body>' + closing
         seed.write_bytes(data)
         bridge = res / 'bridge.py'
         text = bridge.read_text()

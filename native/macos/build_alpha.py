@@ -58,7 +58,56 @@ def build(base, output):
         if data.count(legacy_calculator) != 1:
             raise ValueError('Cannot identify legacy calculator')
         data = data.replace(legacy_calculator, legacy_calculator + b' return;', 1)
-        modules = ['numeric.js', 'floating.js', 'object_editors.js', 'stage_tools.js', 'views.js', 'timeline.js']
+        # Route only Mapping mutations through the Alpha draft. Exact-match
+        # checks reject an incompatible seed rather than silently editing live data.
+        mapping_hooks = {
+            b"$('#mediaLibrary').onclick=mediaLibrary": b"$('#mediaLibrary').onclick=()=>mediaLibrary()",
+            b"async function openHome300(startup=false){":
+                b"async function openHome300(startup=false){if(!startup&&window.alphaMappingDraft?.hasChanges())return window.alphaMappingDraft.leave(()=>openHome300(startup));",
+            b"const mediaAsset=id=>mediaAssets().find(a=>a.id===id);":
+                b"const mediaAsset=id=>mediaAssets().find(a=>a.id===id)||window.alphaMappingDraft?.asset(id);",
+            b"mediaAssets()[0]}\nfunction mapCommit":
+                b"(window.alphaMappingDraft?.assets()||mediaAssets())[0]}\nfunction mapCommit",
+            b'${mediaAssets().map(x=>`<option value="${safe(x.id)}"':
+                b'${(window.alphaMappingDraft?.assets()||mediaAssets()).map(x=>`<option value="${safe(x.id)}"',
+            "say('Content Mapping обновлён.','good')".encode(): "say('Черновик Mapping обновлён.','good')".encode(),
+            b"change(()=>{o.contentMap=list.map(mapClean)})":
+                b"window.alphaMappingDraft.regions(o,list.map(mapClean))",
+            b"change(()=>o.contentMap=next)": b"window.alphaMappingDraft.regions(o,next)",
+            b"change(()=>delete o.contentMap)": b"window.alphaMappingDraft.regions(o,undefined)",
+            b"mapAssetId='';pickMedia(o?.id||null)": b"mapAssetId='';window.alphaMappingDraft.pick(o)",
+            "button(left,'+ Импорт PNG',()=>pickMedia());".encode():
+                "button(left,'+ Импорт PNG',()=>window.alphaMappingDraft.pick(mapObject()));".encode(),
+            b"assets=mediaAssets().filter(a=>a.kind==='image')":
+                b"assets=window.alphaMappingDraft.assets().filter(a=>a.kind==='image')",
+            b"change(()=>{for(let [o,list] of groups)o.contentMap=list})":
+                b"window.alphaMappingDraft.route(groups)",
+            b"!owner.objects.includes(o))return;":
+                b"!window.alphaMappingDraft.contains(o))return;",
+            b"const same=mediaAssets().find(x=>x.kind==='image'&&x.w===a.w&&x.h===a.h&&x.data===a.data);":
+                b"const same=window.alphaMappingDraft.assets().find(x=>x.kind==='image'&&x.w===a.w&&x.h===a.h&&x.data===a.data);",
+            b"change(()=>{if(!same)project.media=[...mediaAssets(),a];o.opacityMask022={id:a.id,mode:'white'}});":
+                b"window.alphaMappingDraft.mask(o,a,!!same);",
+            b"change(()=>delete o.opacityMask022);mediaChanged()":
+                b"window.alphaMappingDraft.removeMask(o);mediaChanged()",
+            b"project===owner&&owner.objects.includes(o)&&dialog.open&&cv.isConnected":
+                b"project===owner&&(owner.objects.includes(o)||window.alphaMappingDraft.contains(o))&&dialog.open&&cv.isConnected",
+            b"change(()=>{project.media=[...mediaAssets(),a];o.opacityMask022={id:a.id,mode:'white'}});mediaElement(a);":
+                b"if(window.alphaMappingDraft.contains(o))window.alphaMappingDraft.mask(o,a,false);else change(()=>{project.media=[...mediaAssets(),a];o.opacityMask022={id:a.id,mode:'white'}});mediaElement(a);",
+            b"change(()=>{project.media=[...mediaAssets(),...list];o.mediaId=a.id;o.mediaFit='stretch';delete o.contentMap;if(mask)o.opacityMask022={id:mask.id,mode:'white'}});":
+                b"if(window.alphaMappingDraft.contains(o))window.alphaMappingDraft.atlas(o,a,mask,list);else change(()=>{project.media=[...mediaAssets(),...list];o.mediaId=a.id;o.mediaFit='stretch';delete o.contentMap;if(mask)o.opacityMask022={id:mask.id,mode:'white'}});",
+            "Выбери PNG…</option>'+mediaAssets().filter(a=>a.kind==='image')".encode():
+                "Выбери PNG…</option>'+(window.alphaMappingDraft.contains(o)?window.alphaMappingDraft.assets():mediaAssets()).filter(a=>a.kind==='image')".encode(),
+            b"dialog.close();projectorVolumeDialog0515(o,null,i)":
+                b"dialog.close();window.alphaMappingDraft.outside(o,live=>projectorVolumeDialog0515(live,null,i))",
+            b"dialog.close();uvCopy0514(o,q.mode==='cross'?'atlas':'cross')":
+                b"dialog.close();window.alphaMappingDraft.outside(o,live=>uvCopy0514(live,q.mode==='cross'?'atlas':'cross'))",
+        }
+        for needle, replacement in mapping_hooks.items():
+            if data.count(needle) != 1:
+                raise ValueError('Cannot identify Mapping hook: ' + needle.decode())
+            data = data.replace(needle, replacement, 1)
+        modules = ['numeric.js', 'floating.js', 'object_editors.js', 'stage_tools.js', 'views.js', 'timeline.js', 'mapping_draft.js']
         scripts = []
         for name in modules:
             source = (REPO / 'updates/alpha' / name).read_bytes()

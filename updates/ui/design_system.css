@@ -1,0 +1,66 @@
+/* D3 Project Builder Alpha – shared visual tokens and base controls. */
+:root, body.hybrid {
+  color-scheme: dark;
+  --bg: #191919;
+  --panel: #262626;
+  --panel2: #303030;
+  --line: #393939;
+  --accent: #929292;
+  --text: #e4e4e4;
+  --muted: #a3a3a3;
+  --surface-deep: #1d1d1d;
+  --surface-hover: #383838;
+  --surface-active: #454545;
+  --line-strong: #515151;
+  --text-bright: #f0f0f0;
+  --good: #76b78c;
+  --warn: #d2ae6c;
+  --bad: #c77a74;
+  --selection: #d4a563;
+  --selection-bg: #40382e;
+  --radius-control: 3px;
+  --radius-window: 4px;
+  --control-height: 26px;
+  --font-ui: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-number: ui-monospace, Menlo, Consolas, monospace;
+}
+body.hybrid {
+  font-family: var(--font-ui);
+  font-size: 12px;
+  background: var(--bg);
+  color: var(--text);
+}
+body.hybrid button,
+body.hybrid select,
+body.hybrid input:not([type=checkbox],[type=radio],[type=range],[type=color]),
+body.hybrid textarea {
+  min-height: var(--control-height);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--panel2);
+  color: var(--text);
+  font-family: var(--font-ui);
+}
+body.hybrid button:hover:not(:disabled),
+body.hybrid select:hover:not(:disabled) {
+  background: var(--surface-hover);
+  border-color: var(--line-strong);
+}
+body.hybrid button:focus-visible,
+body.hybrid select:focus-visible,
+body.hybrid input:focus-visible,
+body.hybrid textarea:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 1px;
+}
+body.hybrid button:disabled { opacity: .46; }
+body.hybrid input[type=number] { font-family: var(--font-number); font-variant-numeric: tabular-nums; }
+body.hybrid input[type=range], body.hybrid input[type=checkbox], body.hybrid input[type=radio] { accent-color: var(--accent); }
+body.hybrid button.primary { background: var(--surface-active); color: var(--text-bright); border: 1px solid var(--line-strong); }
+body.hybrid button.danger { color: var(--bad); }
+body.hybrid .good { color: var(--good); }
+body.hybrid .warn { color: var(--warn); }
+body.hybrid .bad { color: var(--bad); }
+body.hybrid dialog { background: var(--panel); border: 1px solid var(--line-strong); border-radius: var(--radius-window); box-shadow: 0 8px 26px #0006; }
+body.hybrid dialog::backdrop { background: #0008; }
+body.hybrid .section { border-color: var(--line); }

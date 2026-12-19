@@ -56,6 +56,7 @@ function hybridMenus(groups){
  new MutationObserver(refresh).observe(nav,{attributes:true,attributeFilter:['class'],subtree:true});
  new MutationObserver(refresh).observe(body,{attributes:true,attributeFilter:['class']});
  const dialog=$('#modal'),box=$('#modalBody');
+ /* workspaces */
   function adapt(){
   const isSync=!!$('#mode057'),isIce=!!$('#iceSurface0528');
   dialog.classList.toggle('hyIce',isIce);dialog.classList.toggle('hySync',isSync);

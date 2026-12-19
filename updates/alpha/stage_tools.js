@@ -11,6 +11,7 @@
   const menu = new AlphaContextMenu();
   tools.register('objects', list, { x: 14, y: 120, width: 280, height: 480 });
   const editors = new AlphaObjectEditors(tools, inspector);
+  window.alphaStageTools = { tools, editors };
   document.body.classList.add('alpha-floating-stage');
   requestAnimationFrame(resize);
 

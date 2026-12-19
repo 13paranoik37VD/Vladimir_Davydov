@@ -5,12 +5,12 @@
   const inspector = document.querySelector('.workspace > aside.right');
   const submenu = document.querySelector('#hySub');
   const shape = document.querySelector('#shapeMenu');
-  if (!list || !inspector || !submenu || !shape || !window.AlphaFloatingTools || !window.AlphaContextMenu) return;
+  if (!list || !inspector || !submenu || !shape || !window.AlphaFloatingTools || !window.AlphaContextMenu || !window.AlphaObjectEditors) return;
 
   const tools = new AlphaFloatingTools();
   const menu = new AlphaContextMenu();
   tools.register('objects', list, { x: 14, y: 120, width: 280, height: 480 });
-  tools.register('inspector', inspector, { x: innerWidth - 360, y: 120, width: 340, height: 580 });
+  const editors = new AlphaObjectEditors(tools, inspector);
   document.body.classList.add('alpha-floating-stage');
   requestAnimationFrame(resize);
 
@@ -21,7 +21,7 @@
     return true;
   }
   function inspectorFor(object) {
-    if (selectObject(object)) tools.open('inspector');
+    if (selectObject(object)) editors.open(object);
   }
   function command(id) { document.getElementById(id)?.click(); }
   function creationActions() {

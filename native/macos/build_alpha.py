@@ -58,7 +58,7 @@ def build(base, output):
         if data.count(legacy_calculator) != 1:
             raise ValueError('Cannot identify legacy calculator')
         data = data.replace(legacy_calculator, legacy_calculator + b' return;', 1)
-        modules = ['numeric.js', 'floating.js', 'stage_tools.js']
+        modules = ['numeric.js', 'floating.js', 'object_editors.js', 'stage_tools.js']
         scripts = []
         for name in modules:
             source = (REPO / 'updates/alpha' / name).read_bytes()

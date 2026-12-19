@@ -94,6 +94,7 @@
         }
       });
       observer.observe(element);
+      tool.observer = observer;
       this.position(tool, tool.bounds);
       if (tool.open) this.focus(id);
       return tool;
@@ -166,6 +167,19 @@
     }
 
     closeAll() { for (const id of this.tools.keys()) this.close(id); }
+
+    unregister(id, preserveSettings = false) {
+      const tool = this.tools.get(id);
+      if (!tool) return;
+      tool.observer?.disconnect();
+      tool.element.remove();
+      this.tools.delete(id);
+      if (!preserveSettings) {
+        delete this.settings[id];
+        writeSettings(this.settings);
+      }
+      this.updateOrder();
+    }
 
     minimize(id) {
       const tool = this.tools.get(id);
@@ -259,6 +273,7 @@
 
   const style = document.createElement('style');
   style.textContent = `
+    body .alpha-inspector-fallback { display:none!important }
     body.alpha-floating-stage #splitLeft,body.alpha-floating-stage #splitRight { display:none!important }
     body.alpha-floating-stage .workspace .center { flex:1 1 100%;min-width:0;width:100% }
     body.hybrid .alpha-floating-tool { position:fixed;display:flex!important;flex-direction:column;min-width:240px;min-height:130px;overflow:hidden;resize:both;background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--radius-window);box-shadow:0 6px 22px #0007 }
@@ -271,7 +286,9 @@
     body.hybrid .alpha-tool-control[aria-pressed=true] { color:var(--text-bright);border-color:var(--accent);background:var(--surface-active) }
     body.hybrid .alpha-floating-tool.alpha-tool-minimized { height:30px!important;min-height:30px;resize:none }
     .alpha-tool-minimized > :not(.heading) { display:none!important }
-    .alpha-floating-tool #tree,.alpha-floating-tool #inspector { flex:1;min-height:0;overflow:auto }
+    .alpha-floating-tool #tree,.alpha-floating-tool #inspector,.alpha-floating-tool .alpha-inspector-body { flex:1;min-height:0;overflow:auto }
+    body.hybrid .alpha-object-editor .alpha-inspector-body .section { margin:0;padding:8px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:var(--panel) }
+    body.hybrid .alpha-object-editor .alpha-inspector-body input:not([type=checkbox],[type=range],[type=color]) { background:var(--bg);border:1px solid var(--line);border-radius:var(--radius-control);min-height:26px }
     body.hybrid .alpha-floating-tool .inspector024 { background:var(--panel2);border-color:var(--line);color:var(--text) }
     body.hybrid .alpha-floating-tool .tree-row.active { box-shadow:inset 2px 0 var(--selection) }
     .alpha-context-menu { position:fixed;z-index:8000;max-height:calc(100vh - 8px);overflow:auto;min-width:180px;padding:3px;background:var(--panel2);border:1px solid var(--line-strong);border-radius:var(--radius-control);box-shadow:0 6px 18px #0007 }

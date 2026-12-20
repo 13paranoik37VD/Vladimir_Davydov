@@ -142,6 +142,7 @@
       tool.order = ++this.sequence;
       for (const entry of this.tools.values()) entry.element.classList.toggle('alpha-tool-active', entry === tool);
       this.updateOrder();
+      scope.dispatchEvent(new Event('alpha-workspace-change'));
     }
 
     open(id) {
@@ -201,11 +202,45 @@
     setHidden(hidden) {
       this.hidden = hidden;
       document.body.classList.toggle('alpha-tools-hidden', hidden);
+      scope.dispatchEvent(new Event('alpha-workspace-change'));
+    }
+
+    capture() {
+      return { hidden: this.hidden, active: this.active, tools: Object.fromEntries([...this.tools].map(([id, tool]) => [id, {
+        bounds: { ...tool.bounds }, pinned: tool.pinned, open: tool.open, minimized: tool.minimized, order: tool.order,
+      }])) };
+    }
+
+    restore(snapshot, createMissing) {
+      const entries = snapshot?.tools || {};
+      for (const [id, item] of Object.entries(entries)) {
+        if (validBounds(item?.bounds)) this.settings[id] = { bounds: { ...item.bounds }, pinned: !!item.pinned, open: !!item.open, minimized: !!item.minimized };
+      }
+      createMissing?.();
+      for (const [id, tool] of this.tools) {
+        const item = entries[id];
+        if (tool.element.contains(document.activeElement)) document.activeElement.blur();
+        tool.open = item?.open === true;
+        tool.minimized = item?.minimized === true;
+        tool.pinned = item?.pinned === true;
+        tool.order = Number.isFinite(item?.order) ? item.order : 0;
+        tool.element.hidden = !tool.open;
+        tool.element.classList.toggle('alpha-tool-minimized', tool.minimized);
+        tool.pinButton.setAttribute('aria-pressed', String(tool.pinned));
+        this.position(tool, validBounds(item?.bounds) ? item.bounds : tool.bounds);
+        this.save(tool);
+      }
+      this.sequence = Math.max(0, ...[...this.tools.values()].map(tool => tool.order));
+      this.active = this.tools.get(snapshot?.active)?.open ? snapshot.active : null;
+      for (const tool of this.tools.values()) tool.element.classList.toggle('alpha-tool-active', tool.id === this.active);
+      this.setHidden(snapshot?.hidden === true);
+      this.updateOrder();
     }
 
     save(tool) {
       this.settings[tool.id] = { bounds: tool.bounds, pinned: tool.pinned, open: tool.open, minimized: tool.minimized };
       writeSettings(this.settings);
+      scope.dispatchEvent(new Event('alpha-workspace-change'));
     }
   }
 

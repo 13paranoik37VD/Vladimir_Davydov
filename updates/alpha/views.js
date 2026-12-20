@@ -45,7 +45,7 @@
   const saved = readSettings();
   let count = [1,2,4].includes(saved.count) ? saved.count : 1;
   let active = Number.isInteger(saved.active) && saved.active >= 0 && saved.active < count ? saved.active : 0;
-  let expanded = null;
+  let expanded = Number.isInteger(saved.expanded) && saved.expanded >= 0 && saved.expanded < count ? saved.expanded : null;
   let frame = 0;
   let saveTimer = 0;
   let painting = false;
@@ -212,7 +212,7 @@
   function setCount(next) { expanded=null;count=next;layout(); }
   function persist() {
     clearTimeout(saveTimer);
-    saveTimer=setTimeout(()=>{try{views[active].camera=copyCamera(camera);localStorage.setItem(storageKey,JSON.stringify({count,active,cameras:views.map(v=>v.camera)}));}catch{}},160);
+    saveTimer=setTimeout(()=>{try{views[active].camera=copyCamera(camera);localStorage.setItem(storageKey,JSON.stringify({count,active,expanded,cameras:views.map(v=>v.camera)}));scope.dispatchEvent(new Event('alpha-workspace-change'));}catch{}},160);
   }
   const viewCount=document.createElement('select');
   viewCount.setAttribute('aria-label','Конфигурация 3D-видов');
@@ -220,6 +220,36 @@
   viewCount.value=String(count);
   viewCount.addEventListener('change',()=>setCount(Number(viewCount.value)));
   viewbar.prepend(viewCount);
+  scope.alphaViews = {
+    capture() {
+      views[active].camera = copyCamera(camera);
+      return { count, active, expanded, cameras: views.map(view => copyCamera(view.camera)) };
+    },
+    restore(state) {
+      if (![1,2,4].includes(state?.count)) return;
+      views[active].holder.replaceChildren(views[active].preview);
+      count = state.count;
+      expanded = Number.isInteger(state.expanded) && state.expanded >= 0 && state.expanded < count ? state.expanded : null;
+      const visible = layoutIndices(count, expanded);
+      active = visible.includes(state.active) ? state.active : visible[0];
+      for (let index = 0; index < views.length; index++) {
+        const saved = state.cameras?.[index];
+        if (!validCamera(saved)) continue;
+        const next = copyCamera(saved);
+        if (next.mode === 'projector' && !project.objects.some(object => object.id === next.projectorId && object.type === 'projector')) {
+          const projector = project.objects.find(object => object.type === 'projector');
+          if (projector) next.projectorId = projector.id;
+          else next.mode = 'orbit';
+        }
+        views[index].camera = next;
+      }
+      views[active].holder.replaceChildren(primary);
+      camera = copyCamera(views[active].camera);
+      viewCount.value = String(count);
+      layout();
+      draw();
+    },
+  };
   primary.addEventListener('wheel',persist,{passive:true});
   primary.addEventListener('pointerup',persist);
   const observer=new ResizeObserver(()=>queue());observer.observe(grid);

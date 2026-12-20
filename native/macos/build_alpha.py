@@ -125,7 +125,7 @@ def build(base, output):
             if data.count(needle) != 1:
                 raise ValueError('Cannot identify Designer hook: ' + needle.decode())
             data = data.replace(needle, replacement, 1)
-        modules = ['numeric.js', 'floating.js', 'object_editors.js', 'stage_tools.js', 'views.js', 'timeline.js', 'mapping_draft.js', 'projection_tools.js', 'feeds_outputs.js', 'designer_sync.js']
+        modules = ['numeric.js', 'floating.js', 'object_editors.js', 'stage_tools.js', 'views.js', 'timeline.js', 'mapping_draft.js', 'projection_tools.js', 'feeds_outputs.js', 'designer_sync.js', 'workspaces.js']
         scripts = []
         for name in modules:
             source = (REPO / 'updates/alpha' / name).read_bytes()

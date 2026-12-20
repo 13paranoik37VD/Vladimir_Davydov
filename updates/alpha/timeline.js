@@ -53,7 +53,7 @@
   selectedTimeline.addEventListener('pointerdown',()=>{choosingTimeline=true;});
   selectedTimeline.addEventListener('focusin',()=>{choosingTimeline=true;});
   document.addEventListener('pointerdown',event=>{if(event.target!==selectedTimeline)choosingTimeline=false;},true);
-  selectedTimeline.addEventListener('change',()=>{const id=selectedTimeline.value;choosingTimeline=false;activeTL=id;activeClip='';renderShow();});
+  selectedTimeline.addEventListener('change',()=>{const id=selectedTimeline.value;choosingTimeline=false;activeTL=id;activeClip='';renderShow();store();});
   const spacer = document.createElement('span');spacer.className='spacer';
   bar.append(toggle,title,selectedTimeline,spacer,play,stop,timecode);
   dock.append(grip,bar,show);
@@ -88,7 +88,7 @@
     transportCommand(currentTransports().some(t=>runFor(t).playing)?'pause':'play');
   }
   function store() {
-    try{localStorage.setItem(storageKey,JSON.stringify({height,collapsed}));}catch{}
+    try{localStorage.setItem(storageKey,JSON.stringify({height,collapsed}));scope.dispatchEvent(new Event('alpha-workspace-change'));}catch{}
   }
   function layout() {
     height=dockHeight(height,stage.clientHeight||innerHeight-100);
@@ -154,6 +154,15 @@
       event.target?.closest?.('input,textarea,select,button,[contenteditable],dialog[open]'))return;
     event.preventDefault();event.stopImmediatePropagation();togglePlayback();
   },true);
+  scope.alphaTimeline = {
+    capture: () => ({ height, collapsed, activeTL }),
+    restore(state) {
+      if (!state || !Number.isFinite(state.height)) return;
+      height = state.height;
+      if (showData().timelines.some(timeline => timeline.id === state.activeTL)) { activeTL = state.activeTL; activeClip = ''; }
+      setCollapsed(state.collapsed === true);
+    },
+  };
   const style=document.createElement('style');style.textContent=`
     #alpha-timeline-dock {flex:none;min-height:31px;display:flex;flex-direction:column;background:var(--panel);border-top:1px solid var(--line);overflow:hidden}
     .alpha-timeline-grip {height:5px;flex-shrink:0;cursor:ns-resize;background:var(--line)}

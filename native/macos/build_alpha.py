@@ -183,6 +183,9 @@ def build(base, output):
             try candidatePage.write(to: previewPage, options: .atomic)
         }''', 1)
         native_hooks = {
+            '        quitting = true\n        web.callAsyncJavaScript(': '        quitting = true\n        window.makeKeyAndOrderFront(nil)\n        web.callAsyncJavaScript(',
+            '                    let a = NSAlert(); a.messageText = "Project not saved or operation active";':
+                '                    if case .success(let value) = result, (value as? String) == "cancelled" { return }\n                    let a = NSAlert(); a.messageText = "Project not saved or operation active";',
             '    private var window: NSWindow!': '    private let alphaTools = AlphaToolWindows()\n    private var window: NSWindow!',
             'config.preferences.javaScriptCanOpenWindowsAutomatically = false': 'config.preferences.javaScriptCanOpenWindowsAutomatically = true',
             '        guard message.name == "d3pbNative", message.frameInfo.isMainFrame,':

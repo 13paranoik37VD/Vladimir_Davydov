@@ -887,11 +887,17 @@ def workspace_op(d):
             desired=folder/(title+'.d3pb')
             if desired.is_symlink():raise ValueError('Unsafe project file')
             if desired.exists() and current!=desired and not (current and current.parent==folder and same_name(current.name,desired.name) and os.path.samefile(current,desired)):raise ValueError('Project filename conflict')
-            # Preserve a legacy file or an explicit-save checkpoint before replacing anything.
-            if current and (current.parent!=folder or d.get('backup') is True):
-                if current.read_bytes()!=data or current.parent!=folder:
-                    back=unique_name(dirs['Backups'],title+'_Before_Save_'+stamp056(),'.d3pb')
-                    workspace_write(back,current.read_bytes())
+            # Preserve the previous file at the first change and periodically during
+            # autosave, in addition to the explicit-save and migration checkpoints.
+            if current:
+                previous=current.read_bytes()
+                if previous!=data or current.parent!=folder:
+                    latest=max((item.stat().st_mtime for item in dirs['Backups'].glob('*.d3pb')
+                                if item.is_file() and not item.is_symlink()),default=0)
+                    automatic=datetime.datetime.now().timestamp()-latest>=300
+                    if current.parent!=folder or d.get('backup') is True or automatic:
+                        back=unique_name(dirs['Backups'],title+'_Before_Save_'+stamp056(),'.d3pb')
+                        workspace_write(back,previous)
             if current and current.parent==folder and current!=desired:
                 if same_name(current.name,desired.name):
                     # Case-only rename is safe on case-insensitive macOS volumes.

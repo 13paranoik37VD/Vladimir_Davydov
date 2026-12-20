@@ -203,21 +203,31 @@
     refresh();
     say('Черновик Mapping отменён.');
   }
-  function requestLeave(leave) {
+  function requestLeave(leave, cancel = () => {}) {
     if (!draft?.changed()) { draft = null; leave(); return; }
+    const dialog = document.querySelector('#modal');
+    let accepted = false;
     modal('Несохранённый Mapping', '<p>Применить изменения черновика к проекту?</p><button id="alpha-map-discard-close" type="button">Отменить изменения и закрыть</button>', () => {
       if (!confirmDraft()) return false;
       draft = null;
-      document.querySelector('#modal').close();
+      accepted = true;
+      dialog.close();
       queueMicrotask(leave);
       return false;
     }, 'Подтвердить и закрыть');
     document.querySelector('#alpha-map-discard-close').onclick = () => {
       discard();
       draft = null;
-      document.querySelector('#modal').close();
+      accepted = true;
+      dialog.close();
       leave();
     };
+    const closed = () => {
+      if (dialog.open) return;
+      dialog.removeEventListener('close', closed);
+      if (!accepted) cancel();
+    };
+    dialog.addEventListener('close', closed);
   }
   function historyStep(backward, fallback) {
     if (focused() && draft?.owner === project && (draft.history.length || draft.future.length)) {
@@ -293,6 +303,24 @@
       refresh();
       say('PNG добавлены в черновик Mapping.', 'good');
     } catch (error) { say(error.message, 'warn'); }
+  };
+  // Keep the draft associated with its original project until the user decides.
+  const previousHome = openHome300;
+  openHome300 = function (...args) {
+    if (!draft?.changed()) return previousHome.apply(this, args);
+    if (document.querySelector('#modal').open) return;
+    return new Promise(resolve => requestLeave(() => {
+      manager.close('mapping');
+      Promise.resolve(previousHome.apply(this, args)).then(resolve, () => resolve(false));
+    }, () => resolve(false)));
+  };
+  const previousNativeSave = scope.d3pbNativeSave051;
+  scope.d3pbNativeSave051 = async function () {
+    scope.alphaNumeric?.finish();
+    if (!draft?.changed()) return previousNativeSave();
+    if (!scope.d3pbNativeCanQuit051?.()) return false;
+    const accepted = await new Promise(resolve => requestLeave(() => resolve(true), () => resolve(false)));
+    return accepted ? previousNativeSave() : 'cancelled';
   };
   scope.alphaMappingDraft = {
     hasChanges: () => !!draft?.changed(),

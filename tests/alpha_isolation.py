@@ -79,10 +79,27 @@ def exercise(stable, alpha):
             alpha_path = Path(call(1, 'projectSave', project=copy, verify=True)['path'])
             assert alpha_path.is_relative_to(roots[1]) and stable_path.read_bytes() == original
             assert call(1, 'projectRead', id='isolation-test')['project'] == copy
+            # Autosaved revisions preserve the original Alpha file, explicit saves
+            # create another checkpoint, and all writes stay outside the stable root.
+            alpha_before = alpha_path.read_bytes()
+            copy['objects'] = [{'id': 'qa-object', 'type': 'screen'}]
+            changed_path = Path(call(1, 'projectSave', project=copy, verify=True)['path'])
+            backups = changed_path.parent / 'Backups'
+            initial_backups = list(backups.glob('*.d3pb'))
+            assert len(initial_backups) == 1 and initial_backups[0].read_bytes() == alpha_before
+            copy['name'] = 'Alpha test renamed'
+            renamed_path = Path(call(1, 'projectSave', project=copy, verify=True)['path'])
+            assert len(list((renamed_path.parent / 'Backups').glob('*.d3pb'))) == 1
+            before_explicit = renamed_path.read_bytes()
+            copy['objects'] = []
+            call(1, 'projectSave', project=copy, backup=True, verify=True)
+            assert any(item.read_bytes() == before_explicit for item in (renamed_path.parent / 'Backups').glob('*.d3pb'))
+            assert stable_path.read_bytes() == original
             for i, value in enumerate((project, copy)):
                 request(ports[i], '/bridge/recovery', {'project': value}, info[i]['token'])
             paths = [home / 'Library/Application Support' / name / 'recovery.d3pb' for name in ('D3 Project Builder 0.9.0', 'D3 Project Builder 1.0.0 Alpha')]
             assert [json.loads(p.read_bytes()) for p in paths] == [project, copy]
+            assert request(ports[1], '/bridge/recovery', token=info[1]['token'])['project'] == copy
             assert call(1, 'updateCheck')['available'] is False
             assert call(1, 'updateInstall')['status'] == 'PREVIEW'
             print('Bundle signatures, separate IDs and ports, simultaneous Bridges, project copy, recovery and Alpha update lock: OK')

@@ -1,0 +1,13 @@
+const assert = require('node:assert/strict');
+const { displayState, reportFailure } = require('../updates/alpha/designer_sync.js');
+assert.equal(displayState('unset', null, false), 'unset');
+assert.equal(displayState('online', null, false), 'online');
+assert.equal(displayState('offline', null, false), 'offline');
+assert.equal(displayState('online', 'check', false), 'checking');
+assert.equal(displayState('offline', 'sync', false), 'syncing');
+assert.equal(displayState('unset', 'local', false), 'local');
+assert.equal(displayState('online', null, true), 'error');
+assert.equal(displayState('unknown', 'check', true), 'checking');
+for (const state of ['ERROR', 'DESIGNER_ERROR', 'BUILD_PARTIAL', 'CONNECTION_ERROR', 'TIMELINE_ROLLBACK_FAILED', 'TIMING_CONFLICT', 'WAIT_REOPEN']) assert.ok(reportFailure(state));
+for (const state of ['OK', 'BUILD_STARTED', 'BUILD_FINISHED', 'CREATED', 'EXISTING']) assert.ok(!reportFailure(state));
+console.log('Alpha Designer status: connection, checking, sync, local planning and error states OK');

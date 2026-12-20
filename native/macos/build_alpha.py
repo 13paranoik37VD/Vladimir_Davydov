@@ -115,7 +115,17 @@ def build(base, output):
             if data.count(needle) != 1:
                 raise ValueError('Cannot identify Mapping hook: ' + needle.decode())
             data = data.replace(needle, replacement, 1)
-        modules = ['numeric.js', 'floating.js', 'object_editors.js', 'stage_tools.js', 'views.js', 'timeline.js', 'mapping_draft.js', 'projection_tools.js', 'feeds_outputs.js']
+        designer_hooks = {
+            b"function openTechnicalSnapshot070(){":
+                b"workspaceUI080.openTechnicalImport=openTechnicalSnapshot070;\n function openTechnicalSnapshot070(){",
+            b"if(connection.textContent!==labels[state])connection.textContent=labels[state];":
+                "if(window.alphaDesignerStatus){window.alphaDesignerStatus.connection(state,(ep?key(ep):'Адрес не задан')+(same?' · '+new Date(last.at).toLocaleTimeString():''));return;}if(connection.textContent!==labels[state])connection.textContent=labels[state];".encode(),
+        }
+        for needle, replacement in designer_hooks.items():
+            if data.count(needle) != 1:
+                raise ValueError('Cannot identify Designer hook: ' + needle.decode())
+            data = data.replace(needle, replacement, 1)
+        modules = ['numeric.js', 'floating.js', 'object_editors.js', 'stage_tools.js', 'views.js', 'timeline.js', 'mapping_draft.js', 'projection_tools.js', 'feeds_outputs.js', 'designer_sync.js']
         scripts = []
         for name in modules:
             source = (REPO / 'updates/alpha' / name).read_bytes()

@@ -6,11 +6,11 @@
   const manager = scope.alphaStageTools?.tools;
   if (!manager) return;
   const sessions = new Map();
-  const openers = { 'specialist:universal': () => workspaceUI080.openUniversalCal() };
+  const openers = { 'specialist:universal': () => workspaceUI080.openUniversalCal(), 'specialist:ice': () => document.querySelector('#iceStudio0528')?.click() };
   let authorized = null, activeOperation = null;
   const previousChange = change, previousCheckpoint = checkpoint, previousSetProject = setProject;
   const previousUndo = undo, previousRedo = redo, previousRender = renderAll;
-  const previousClose = manager.close.bind(manager), previousHome = openHome300;
+  const previousClose = manager.close.bind(manager), previousCloseAll = manager.closeAll.bind(manager), previousHome = openHome300;
   const previousSave = scope.d3pbNativeSave051;
   function blocksScene() { return !!activeOperation || [...sessions.values()].some(session => session.blocking()); }
   function guardMutation() {
@@ -56,7 +56,9 @@
       function finish(result) { decided = true; dialog.close(); queueMicrotask(() => resolve(result)); }
       modal('Несохранённая калибровка', '<p>' + safe(session.title.textContent) + ' · Сохранить изменения плана?</p><button id="alphaCalDiscard" type="button">Отменить изменения</button>', () => {
         if (!valid(session)) return false;
-        session.save(); finish('save'); return false;
+        session.save();
+        if (session.dirty()) return false;
+        finish('save'); return false;
       }, 'Сохранить');
       document.querySelector('#modalOK').disabled = !valid(session);
       document.querySelector('#alphaCalDiscard').onclick = () => finish('discard');
@@ -122,7 +124,7 @@
       end() { if (activeOperation === session) activeOperation = null; showState(session); },
       change(fn) {
         session.assertValid();
-        if (activeOperation && activeOperation !== session) throw Error('Выполняется другая калибровка.');
+        if (activeOperation && activeOperation !== session || [...sessions.values()].some(other => other !== session && other.blocking())) throw Error('Выполняется другая калибровка.');
         authorized = session;
         try { const result = change(fn); session.revision = revision; return result; }
         finally { authorized = null; showState(session); }
@@ -131,7 +133,7 @@
         title.textContent = label; body.innerHTML = html; error.textContent = ''; ok.textContent = confirmText;
         cancel.textContent = 'Закрыть'; cancel.onclick = () => closeSession(session);
         ok.onclick = () => {
-          try { error.textContent = ''; session.assertValid(); if (action?.() !== false) finishClose(session); }
+          try { error.textContent = ''; if (!action) { void closeSession(session); return; } session.assertValid(); if (action() !== false) finishClose(session); }
           catch (failure) { error.textContent = failure.message || String(failure); say(error.textContent, 'warn'); }
         };
         shell.open = true; body.scrollTop = 0;
@@ -140,13 +142,20 @@
     };
     session.tool = manager.register(id, host, { x: 45, y: 120, width: Math.min(780, innerWidth - 60), height: Math.min(700, innerHeight - 160) });
     sessions.set(id, session);
-    shell.close = () => closeSession(session);
+    shell.close = () => {
+      shell.open = false;
+      queueMicrotask(() => { if (!shell.open && sessions.has(id)) { shell.open = true; void closeSession(session); } });
+    };
     reload.onclick = async () => { if (await closeSession(session)) openers[id](); };
     return session;
   }
   manager.close = function (id) {
     const session = sessions.get(id);
     return session ? closeSession(session) : previousClose(id);
+  };
+  manager.closeAll = function () {
+    if (!sessions.size) return previousCloseAll();
+    return settle([...sessions.values()], true).then(accepted => { if (accepted) previousCloseAll(); });
   };
   openHome300 = async function (...args) {
     if (args[0] === true || !sessions.size) return previousHome.apply(this, args);

@@ -165,6 +165,73 @@ def build(base, output):
             if data.count(needle) != 1:
                 raise ValueError('Cannot identify specialist calibration hook: ' + needle.decode())
             data = data.replace(needle, replacement, 1)
+        # The Ice wizard shares the specialist shell, including its nested local
+        # forms. Scope the legacy profile fields without changing their math.
+        profile_begin = data.index(b'function setProfileFields(p){')
+        profile_end = data.index(b'function rememberProfile(d){', profile_begin)
+        profile = data[profile_begin:profile_end]
+        for old, new in {
+            b'function setProfileFields(p){': b'function setProfileFields(p,query=$){',
+            b'function bindProfileFields(o){': b'function bindProfileFields(o,query=$){',
+            b'function getProfileFields(){': b'function getProfileFields(query=$){',
+            b'setProfileFields(p);': b'setProfileFields(p,query);',
+            b'throw:(l[1]+l[2])/2});': b'throw:(l[1]+l[2])/2},query);',
+            b'throw:o.throw});}': b'throw:o.throw},query);}',
+        }.items():
+            if profile.count(old) != 1:
+                raise ValueError('Cannot identify scoped projector profile hook: ' + old.decode())
+            profile = profile.replace(old, new, 1)
+        profile = profile.replace(b"$('#", b"query('#")
+        data = data[:profile_begin] + profile + data[profile_end:]
+        ice_begin = data.index(b' function openIce0528(){')
+        ice_end = data.index(b' function installIce0528(){', ice_begin)
+        ice = data[ice_begin:ice_end]
+        ice_hooks = {
+            'const owner=project,existing=project.ice0528;':
+                "const owner=project,existing=project.ice0528;\n  const specialist=window.alphaSpecialist.create('specialist:ice','Ледовая калибровка',owner);if(!specialist)return;\n  const $=specialist.query,$$=specialist.queryAll,modal=specialist.modal,change=specialist.change;",
+            "let mapAngle=0,mapFilter='',mirrorX=false,mirrorY=false;":
+                "let mapAngle=0,mapFilter='',mirrorX=false,mirrorY=false;\n  const localSignature=()=>JSON.stringify([sid,manual,excluded,draft,cfg,sig]);let savedSignature=localSignature();\n  const markSaved=()=>savedSignature=localSignature();\n  specialist.configure({dirty:()=>localSignature()!==savedSignature,save:()=>{render();commit()},blocking:()=>busy});",
+            "const own=()=>{if(project!==owner||!$('#modal').open)": "const own=()=>{specialist.assertValid();if(project!==owner||!$('#modal').open)",
+            "function action(fn){return async()=>{if(busy)return;busy=true;": "function action(fn){return async()=>{if(busy||!specialist.begin())return;busy=true;",
+            "const buttons=$$('#modalBody button');buttons.forEach(b=>b.disabled=true);":
+                "const buttons=[...$('#modalBody').querySelectorAll('button,input,select,textarea')].map(b=>[b,b.disabled]);buttons.forEach(([b])=>b.disabled=true);",
+            "finally{busy=false;buttons.forEach(b=>{if(b.isConnected)b.disabled=false})}}}":
+                "finally{busy=false;specialist.end();buttons.forEach(([b,disabled])=>{if(b.isConnected)b.disabled=disabled})}}}",
+            "const d=getProfileFields();": "const d=getProfileFields($);",
+            "if(isNew){bindProfileFields();": "if(isNew){bindProfileFields(undefined,$);",
+            "max:d.profile.max,throw:d.throw});$('#pjRemember')": "max:d.profile.max,throw:d.throw},$);$('#pjRemember')",
+            "document.getElementById('iceSurface0528').hyPlan=draft": "$('#iceSurface0528').hyPlan=draft",
+            "status(o.name+' уже сохранён как Screen2 OBJ.');return": "markSaved();status(o.name+' уже сохранён как Screen2 OBJ.');return",
+            "sig=project.ice0528.signature;status(o.name+' сохранён": "sig=project.ice0528.signature;markSaved();status(o.name+' сохранён",
+            "sid=$('#iceSurface0528').value;readMap();draft=null;sig=null;manual=[];excluded=[];render()": "if(specialist.dirty()&&!confirm('Отменить черновик текущей поверхности?')){$('#iceSurface0528').value=sid;return}sid=$('#iceSurface0528').value;readMap();draft=null;sig=null;manual=[];excluded=[];markSaved();render()",
+            "$('#modal').close();openIce0528();return false": "sid=p.id;readMap();draft=null;sig=null;manual=[];excluded=[];markSaved();render();return false",
+            "const p=make('surface',n,{width:w,height:h,pxW,pxH,rot:[-90,0,0]});change(":
+                "if(specialist.dirty()&&!confirm('Отменить предыдущий черновик калибровки и создать новую поверхность?'))return false;const p=make('surface',n,{width:w,height:h,pxW,pxH,rot:[-90,0,0]});change(",
+            "return false},'Create')});": "return false},'Create');$('#modalCancel').onclick=render});",
+            "draft=null;sig=null;render()}});": "draft=null;sig=null;markSaved();render()}});",
+            "iceTestMedia0528(o,a.result);": "iceTestMedia0528(o,a.result,change);",
+            "existing.some(p=>iceLocked0528(p)||(Array.isArray(p.targetIds058)":
+                "existing.some(p=>iceLocked0528(p)||window.alphaObjectSelection?.locked(p)||(Array.isArray(p.targetIds058)",
+            "const o=source();if(!o)throw Error('Выбери поверхность для преобразования.');":
+                "const o=source();if(!o)throw Error('Выбери поверхность для преобразования.');if(window.alphaObjectSelection?.locked(o))throw Error('Поверхность заблокирована.');",
+            "if(lock||!o)throw Error('Выбери незаблокированный лёд');if(confirm(":
+                "if(lock||!o||window.alphaObjectSelection?.locked(o)||project.objects.some(p=>p.visible&&p.type==='projector'&&window.alphaObjectSelection?.locked(p)))throw Error('Выбери незаблокированную поверхность и проекторы.');if(confirm(",
+            "  }\n  render()\n }\n": "  }\n  render();markSaved()\n }\n",
+        }
+        for old, new in ice_hooks.items():
+            old_bytes, new_bytes = old.encode(), new.encode()
+            if ice.count(old_bytes) != 1:
+                raise ValueError('Cannot identify Ice specialist hook: ' + old)
+            ice = ice.replace(old_bytes, new_bytes, 1)
+        data = data[:ice_begin] + ice + data[ice_end:]
+        ice_media_hooks = {
+            b'function iceTestMedia0528(o,a){': b'function iceTestMedia0528(o,a,mutate=change){',
+            b'uvLimit0514(assets);change(()=>project.media=[...mediaAssets(),...assets]);': b'uvLimit0514(assets);mutate(()=>project.media=[...mediaAssets(),...assets]);',
+        }
+        for old, new in ice_media_hooks.items():
+            if data.count(old) != 1:
+                raise ValueError('Cannot identify Ice media hook: ' + old.decode())
+            data = data.replace(old, new, 1)
         modules = ['numeric.js', 'floating.js', 'object_editors.js', 'stage_tools.js', 'views.js', 'timeline.js', 'mapping_draft.js', 'projection_tools.js', 'feeds_outputs.js', 'designer_sync.js', 'specialist_tools.js', 'workspaces.js', 'object_selection.js', 'detached_tools.js']
         scripts = []
         for name in modules:

@@ -133,11 +133,15 @@ def build(base, output):
             b"const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));":
                 b"const $=s=>window.alphaDetached?.query(s)||document.querySelector(s), $$=s=>window.alphaDetached?.queryAll(s)||Array.from(document.querySelectorAll(s));",
         }
+        group_members = b"o.type==='projector'?groupPJ(o):moveGroups&&o.group?groupMembers(o):[o]"
+        if data.count(group_members) != 2:
+            raise ValueError('Cannot identify Stage move selection hooks')
+        data = data.replace(group_members, b"(window.alphaObjectSelection?.members(o)||(o.type==='projector'?groupPJ(o):moveGroups&&o.group?groupMembers(o):[o]))")
         for needle, replacement in window_hooks.items():
             if data.count(needle) != 1:
                 raise ValueError('Cannot identify native tool hook: ' + needle.decode())
             data = data.replace(needle, replacement, 1)
-        modules = ['numeric.js', 'floating.js', 'object_editors.js', 'stage_tools.js', 'views.js', 'timeline.js', 'mapping_draft.js', 'projection_tools.js', 'feeds_outputs.js', 'designer_sync.js', 'workspaces.js', 'detached_tools.js']
+        modules = ['numeric.js', 'floating.js', 'object_editors.js', 'stage_tools.js', 'views.js', 'timeline.js', 'mapping_draft.js', 'projection_tools.js', 'feeds_outputs.js', 'designer_sync.js', 'workspaces.js', 'object_selection.js', 'detached_tools.js']
         scripts = []
         for name in modules:
             source = (REPO / 'updates/alpha' / name).read_bytes()

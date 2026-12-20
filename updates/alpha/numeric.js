@@ -68,7 +68,7 @@
   let drag = null;
 
   function eligible(input) {
-    return input instanceof HTMLInputElement && input.matches(selector) && !input.disabled && !input.readOnly;
+    return input?.tagName === 'INPUT' && input.matches(selector) && !input.disabled && !input.readOnly;
   }
 
   function start(input) {
@@ -123,60 +123,67 @@
 
   // Capture before the historical input listeners: a partial arithmetic
   // expression must never enter the model or the geometry calculations.
-  scope.addEventListener('focusin', event => { if (eligible(event.target)) start(event.target); }, true);
-  scope.addEventListener('focusout', event => { if (editing?.input === event.target) finish(); }, true);
-  for (const type of ['input', 'change']) {
-    scope.addEventListener(type, event => {
-      if (editing?.input === event.target) event.stopImmediatePropagation();
-    }, true);
-  }
-  scope.addEventListener('keydown', event => {
-    if (editing?.input !== event.target || event.isComposing) return;
-    if (event.key === 'Enter' || event.key === 'Escape') {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      const input = editing.input;
-      finish(event.key === 'Escape');
-      if (input.isConnected) input.blur();
-    } else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      editing.input.value = String(adjustment(current(), event.key === 'ArrowUp' ? 1 : -1, editing.limits, modifier(event)));
+  const attached = new WeakSet();
+  function attach(target) {
+    if (!target || attached.has(target)) return;
+    attached.add(target);
+    target.addEventListener('focusin', event => { if (eligible(event.target)) start(event.target); }, true);
+    target.addEventListener('focusout', event => { if (editing?.input === event.target) finish(); }, true);
+    for (const type of ['input', 'change']) {
+      target.addEventListener(type, event => {
+        if (editing?.input === event.target) event.stopImmediatePropagation();
+      }, true);
     }
-  }, true);
-  scope.addEventListener('wheel', event => {
-    if (editing?.input !== event.target || !event.deltaY) return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    editing.input.value = String(adjustment(current(), event.deltaY < 0 ? 1 : -1, editing.limits, modifier(event)));
-  }, { capture: true, passive: false });
-  scope.addEventListener('pointerdown', event => {
-    if (!event.altKey || event.button !== 0 || (!eligible(event.target) && editing?.input !== event.target)) return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    const input = event.target;
-    input.focus();
-    if (!editing) start(input);
-    if (editing?.input !== input) return;
-    drag = { input, id: event.pointerId, x: event.clientX, value: current() };
-    input.setPointerCapture(event.pointerId);
-  }, true);
-  scope.addEventListener('pointermove', event => {
-    if (drag?.id !== event.pointerId) return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    const count = Math.trunc((event.clientX - drag.x) / 5);
-    drag.input.value = String(adjustment(drag.value, count, editing.limits, event.shiftKey ? 10 : 1));
-  }, true);
-  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-    scope.addEventListener(type, event => {
-      if (drag?.id !== event.pointerId) return;
-      const { input, id } = drag;
-      finish(type !== 'pointerup');
-      if (input.isConnected && input.hasPointerCapture(id)) input.releasePointerCapture(id);
-      if (input.isConnected) input.blur();
+    target.addEventListener('keydown', event => {
+      if (editing?.input !== event.target || event.isComposing) return;
+      if (event.key === 'Enter' || event.key === 'Escape') {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        const input = editing.input;
+        finish(event.key === 'Escape');
+        if (input.isConnected) input.blur();
+      } else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        editing.input.value = String(adjustment(current(), event.key === 'ArrowUp' ? 1 : -1, editing.limits, modifier(event)));
+      }
     }, true);
+    target.addEventListener('wheel', event => {
+      if (editing?.input !== event.target || !event.deltaY) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      editing.input.value = String(adjustment(current(), event.deltaY < 0 ? 1 : -1, editing.limits, modifier(event)));
+    }, { capture: true, passive: false });
+    target.addEventListener('pointerdown', event => {
+      if (!event.altKey || event.button !== 0 || (!eligible(event.target) && editing?.input !== event.target)) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      const input = event.target;
+      input.focus();
+      if (!editing) start(input);
+      if (editing?.input !== input) return;
+      drag = { input, id: event.pointerId, x: event.clientX, value: current() };
+      input.setPointerCapture(event.pointerId);
+    }, true);
+    target.addEventListener('pointermove', event => {
+      if (drag?.id !== event.pointerId) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      const count = Math.trunc((event.clientX - drag.x) / 5);
+      drag.input.value = String(adjustment(drag.value, count, editing.limits, event.shiftKey ? 10 : 1));
+    }, true);
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      target.addEventListener(type, event => {
+        if (drag?.id !== event.pointerId) return;
+        const { input, id } = drag;
+        finish(type !== 'pointerup');
+        if (input.isConnected && input.hasPointerCapture(id)) input.releasePointerCapture(id);
+        if (input.isConnected) input.blur();
+      }, true);
+    }
   }
+  attach(scope);
+  scope.alphaNumeric = { attach, finish };
   const style = document.createElement('style');
   style.textContent = 'input.alphaNumeric{font-family:var(--font-number);font-variant-numeric:tabular-nums;outline:1px solid var(--accent)}';
   document.head.append(style);

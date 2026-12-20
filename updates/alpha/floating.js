@@ -85,7 +85,7 @@
       element.addEventListener('pointerdown', () => this.focus(id), true);
       this.drag(tool);
       const observer = new ResizeObserver(() => {
-        if (tool.open && !tool.minimized && !element.hidden) {
+        if (tool.open && !tool.detached && !tool.minimized && !element.hidden) {
           const box = element.getBoundingClientRect();
           if (box.width > 0 && box.height > 0) {
             tool.bounds = { x: box.left, y: box.top, width: box.width, height: box.height };
@@ -125,6 +125,7 @@
     position(tool, bounds) {
       tool.bounds = constrainedBounds(bounds, viewport());
       const { x, y, width, height } = tool.bounds;
+      if (tool.detached) return;
       Object.assign(tool.element.style, {
         left: x + 'px', top: y + 'px', width: width + 'px', height: (tool.minimized ? 30 : height) + 'px',
       });
@@ -207,7 +208,7 @@
 
     capture() {
       return { hidden: this.hidden, active: this.active, tools: Object.fromEntries([...this.tools].map(([id, tool]) => [id, {
-        bounds: { ...tool.bounds }, pinned: tool.pinned, open: tool.open, minimized: tool.minimized, order: tool.order,
+        bounds: { ...tool.bounds }, pinned: tool.pinned, open: tool.open, minimized: tool.minimized, order: tool.order, detached: !!tool.detached, native: tool.native ? { ...tool.native } : null,
       }])) };
     }
 
@@ -238,7 +239,7 @@
     }
 
     save(tool) {
-      this.settings[tool.id] = { bounds: tool.bounds, pinned: tool.pinned, open: tool.open, minimized: tool.minimized };
+      this.settings[tool.id] = { bounds: tool.bounds, pinned: tool.pinned, open: tool.open, minimized: tool.minimized, detached: !!tool.detached, native: tool.native || null };
       writeSettings(this.settings);
       scope.dispatchEvent(new Event('alpha-workspace-change'));
     }

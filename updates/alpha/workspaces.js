@@ -95,12 +95,14 @@
         for (const key of Object.keys(manager.settings)) {
           if (key.startsWith(prefix) && !Object.hasOwn(windows.tools, key)) manager.settings[key].open = false;
         }
+        scope.alphaDetached?.prepare(windows);
         manager.restore(windows, () => editors.restoreOpenEditors());
         switchTab(layout.workspace === 'feed' ? 'feed' : 'stage');
         views.restore(layout.views);
         timeline.restore(layout.timeline);
         renderAll();
         if (manager.tools.get('mapping')?.open) renderMapping();
+        scope.alphaDetached?.restore(windows);
         library.activeId = library.get(id)?.id || null;
         library.last = capture();
         persist();

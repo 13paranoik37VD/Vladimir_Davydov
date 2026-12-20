@@ -125,7 +125,19 @@ def build(base, output):
             if data.count(needle) != 1:
                 raise ValueError('Cannot identify Designer hook: ' + needle.decode())
             data = data.replace(needle, replacement, 1)
-        modules = ['numeric.js', 'floating.js', 'object_editors.js', 'stage_tools.js', 'views.js', 'timeline.js', 'mapping_draft.js', 'projection_tools.js', 'feeds_outputs.js', 'designer_sync.js', 'workspaces.js']
+        window_hooks = {
+            b"let q=clone(d.orig),hit=document.elementFromPoint(e.clientX,e.clientY),cross=side===":
+                b"let q=clone(d.orig),hit=e.target.ownerDocument.elementFromPoint(e.clientX,e.clientY),cross=side===",
+            b"dst=$('#mapCanvas_dst'),hit=document.elementFromPoint(e.clientX,e.clientY);":
+                b"dst=$('#mapCanvas_dst'),hit=e.target.ownerDocument.elementFromPoint(e.clientX,e.clientY);",
+            b"const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));":
+                b"const $=s=>window.alphaDetached?.query(s)||document.querySelector(s), $$=s=>window.alphaDetached?.queryAll(s)||Array.from(document.querySelectorAll(s));",
+        }
+        for needle, replacement in window_hooks.items():
+            if data.count(needle) != 1:
+                raise ValueError('Cannot identify native tool hook: ' + needle.decode())
+            data = data.replace(needle, replacement, 1)
+        modules = ['numeric.js', 'floating.js', 'object_editors.js', 'stage_tools.js', 'views.js', 'timeline.js', 'mapping_draft.js', 'projection_tools.js', 'feeds_outputs.js', 'designer_sync.js', 'workspaces.js', 'detached_tools.js']
         scripts = []
         for name in modules:
             source = (REPO / 'updates/alpha' / name).read_bytes()
@@ -170,6 +182,19 @@ def build(base, output):
         if (try? Data(contentsOf: previewPage)) != candidatePage {
             try candidatePage.write(to: previewPage, options: .atomic)
         }''', 1)
+        native_hooks = {
+            '    private var window: NSWindow!': '    private let alphaTools = AlphaToolWindows()\n    private var window: NSWindow!',
+            'config.preferences.javaScriptCanOpenWindowsAutomatically = false': 'config.preferences.javaScriptCanOpenWindowsAutomatically = true',
+            '        guard message.name == "d3pbNative", message.frameInfo.isMainFrame,':
+                '        if alphaTools.handle(message) { return }\n        guard message.name == "d3pbNative", message.frameInfo.isMainFrame,',
+            '        if let url = navigationAction.request.url, ["http", "https"].contains(url.scheme ?? ""), !local(url) { NSWorkspace.shared.open(url) }':
+                '        if webView === web, local(web.url), let child = alphaTools.create(webView, configuration: configuration, action: navigationAction, features: windowFeatures) { return child }\n        if let url = navigationAction.request.url, ["http", "https"].contains(url.scheme ?? ""), !local(url) { NSWorkspace.shared.open(url) }',
+        }
+        for needle, replacement in native_hooks.items():
+            if swift.count(needle) != 1:
+                raise ValueError('Cannot identify native window hook: ' + needle)
+            swift = swift.replace(needle, replacement, 1)
+        swift += '\n' + (REPO / 'native/macos/AlphaToolWindows.swift').read_text()
         host = res / 'D3PBDesktop.swift'
         host.write_text(swift)
         launcher = contents / 'MacOS' / original['CFBundleExecutable']

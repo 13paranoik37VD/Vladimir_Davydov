@@ -80,16 +80,16 @@
     target.replaceChildren(new Option('— Выбери поверхность —', ''), ...surfaces.map(object => new Option(object.name, object.id)));
     target.value = project.target || '';
     const stats = coverageStats();
-    document.querySelector('#cov025').textContent = stats ? fmt(stats.covered, 1) + '%' : '—';
-    document.querySelector('#over025').textContent = stats ? fmt(stats.overlap, 1) + '%' : '—';
-    document.querySelector('#meter025').style.width = (stats?.covered || 0) + '%';
+    metrics.querySelector('#cov025').textContent = stats ? fmt(stats.covered, 1) + '%' : '—';
+    metrics.querySelector('#over025').textContent = stats ? fmt(stats.overlap, 1) + '%' : '—';
+    metrics.querySelector('#meter025').style.width = (stats?.covered || 0) + '%';
     const visible = projectors.filter(object => object.visible).length;
-    document.querySelector('#summary025').textContent = visible + ' видимых проекторов' + (stats ? ' · ' + fmt(100 - stats.covered, 1) + '% без покрытия' : '');
+    metrics.querySelector('#summary025').textContent = visible + ' видимых проекторов' + (stats ? ' · ' + fmt(100 - stats.covered, 1) + '% без покрытия' : '');
     refreshOverlayButtons();
   }
   function refreshOverlayButtons() {
     for (const [control, checkbox] of [['foot025', 'coverage'], ['rays025', 'beams'], ['heat025', 'heatMap']]) {
-      const button = document.getElementById(control), input = document.getElementById(checkbox);
+      const button = metrics.querySelector('#' + control), input = document.getElementById(checkbox);
       button.classList.toggle('active', input.checked);
       button.setAttribute('aria-pressed', String(input.checked));
     }
@@ -106,8 +106,8 @@
   renderCalibration = function (...args) {
     const result = originalCalibration.apply(this, args);
     calibration.classList.remove('hidden');
-    document.querySelector('#calStage')?.remove();
-    document.querySelector('#calFeed')?.remove();
+    calibration.querySelector('#calStage')?.remove();
+    calibration.querySelector('#calFeed')?.remove();
     const title = calibration.querySelector('.feedtop h2');
     if (title) title.textContent = 'Коррекция растра';
     calRevision = revision; calProject = project;

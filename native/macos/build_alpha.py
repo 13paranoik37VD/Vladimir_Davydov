@@ -61,6 +61,14 @@ def build(base, output):
         # Route only Mapping mutations through the Alpha draft. Exact-match
         # checks reject an incompatible seed rather than silently editing live data.
         mapping_hooks = {
+            b"e.key.toLowerCase()==='d'&&!e.repeat&&!$('#modal').open":
+                b"e.key.toLowerCase()==='d'&&!e.repeat&&!window.alphaMappingDraft?.focused()&&!$('#modal').open",
+            b"$('#mapTarget').onchange=e=>{selected=e.target.value;mapRegionIndex=0;mapAssetId='';renderMapping()}":
+                b"$('#mapTarget').onchange=e=>{window.alphaMappingDraft.select(e.target.value);mapRegionIndex=0;mapAssetId='';renderMapping()}",
+            b"if(tab==='mapping'){let o=mapObject(),a=mapAssetFor(o),list=clone(mapRegions(o))":
+                b"if(tab==='mapping'||window.alphaMappingDraft?.focused()){let o=mapObject(),a=mapAssetFor(o),list=clone(mapRegions(o))",
+            b"if(tab!=='mapping'||drag)return;for(let c of $$('#mapping .mapscroll canvas'))":
+                b"if(!window.alphaMappingDraft?.isOpen()||drag)return;for(let c of $$('#mapping .mapscroll canvas'))",
             b"$('#mediaLibrary').onclick=mediaLibrary": b"$('#mediaLibrary').onclick=()=>mediaLibrary()",
             b"async function openHome300(startup=false){":
                 b"async function openHome300(startup=false){if(!startup&&window.alphaMappingDraft?.hasChanges())return window.alphaMappingDraft.leave(()=>openHome300(startup));",

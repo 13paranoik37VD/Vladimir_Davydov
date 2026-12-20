@@ -96,7 +96,7 @@
           if (key.startsWith(prefix) && !Object.hasOwn(windows.tools, key)) manager.settings[key].open = false;
         }
         scope.alphaDetached?.prepare(windows);
-        manager.restore(windows, () => { editors.restoreOpenEditors(); scope.alphaMappingDraft?.restoreTools(windows); scope.alphaSpecialist?.restoreTools(windows); });
+        manager.restore(windows, () => { editors.restoreOpenEditors(); scope.alphaMappingDraft?.restoreTools(windows); scope.alphaSpecialist?.restoreTools(windows); scope.alphaAuxiliary?.restore(windows); });
         scope.alphaMappingDraft?.restoreActive(windows.active);
         switchTab(layout.workspace === 'feed' ? 'feed' : 'stage');
         views.restore(layout.views);

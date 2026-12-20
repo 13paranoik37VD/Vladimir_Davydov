@@ -409,6 +409,10 @@
   }
   scope.alphaMappingDraft = {
     hasChanges, isOpen: () => [...contexts.values()].some(entry => isOpen(entry)), focused, select: selectTarget,
+    openFor(id) {
+      if (primary.draft?.changed() && primary.target !== id) return newMapping(id);
+      selectTarget(id, primary); active(primary); manager.open(primary.id); activate(primary); renderContext(primary); return primary;
+    },
     leave: callback => resolveChanges([...contexts.values()], true).then(accepted => { if (accepted) callback(); }),
     validContext,
     restoreTools(snapshot) {
@@ -477,7 +481,7 @@
         const cancel = document.createElement('button'); cancel.textContent = 'Отменить изменения'; cancel.disabled = !entry.draft.changed(); cancel.onclick = () => discard(entry);
         const another = document.createElement('button'); another.textContent = 'Новый редактор'; another.onclick = () => newMapping(entry.target);
         const library = document.createElement('button'); library.textContent = 'Библиотека PNG'; library.onclick = () => mediaLibrary();
-        const layers = document.createElement('button'); layers.textContent = 'Слои'; layers.onclick = () => originalSwitch('layers');
+        const layers = document.createElement('button'); layers.textContent = 'Слои'; layers.onclick = () => switchTab('layers');
         controls.append(label, apply, cancel, another, library, layers); bar.after(controls);
       } finally { entry.rendering = false; }
     });

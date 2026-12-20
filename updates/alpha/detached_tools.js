@@ -6,7 +6,7 @@
   if (!manager || !scope.webkit?.messageHandlers?.d3pbNative) return;
   const detached = new Map();
   const isMapping = id => id === 'mapping' || id.startsWith('mapping:');
-  const supported = id => id === 'objects' || id === 'projection' || id === 'calibration' || isMapping(id) || scope.alphaSpecialist?.supports(id) || id.startsWith('object:');
+  const supported = id => id === 'objects' || id === 'layers' || id === 'check' || id === 'projection' || id === 'calibration' || isMapping(id) || scope.alphaSpecialist?.supports(id) || id.startsWith('object:');
   function send(entry, kind, value = {}) {
     try { entry.popup.webkit.messageHandlers.d3pbNative.postMessage({ kind, ...value }); }
     catch (error) { say('Нативное окно: ' + error.message, 'warn'); }
@@ -78,7 +78,7 @@
       event.preventDefault(); scope.alphaNumeric?.finish(); document.querySelector('#save')?.click(); return;
     }
     if (input || event.isComposing || event.defaultPrevented) return;
-    if (!isMapping(entry.tool.id)) {
+    if (entry.tool.id === 'objects' || entry.tool.id.startsWith('object:')) {
       if (command && event.key.toLowerCase() === 'd' && !event.shiftKey && tab === 'stage') { event.preventDefault(); scope.alphaDetached?.query('#duplicate')?.click(); return; }
       scope.alphaObjectSelection?.deleteShortcut(event);
       if (event.defaultPrevented) return;

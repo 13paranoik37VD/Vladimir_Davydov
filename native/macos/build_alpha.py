@@ -232,7 +232,11 @@ def build(base, output):
             if data.count(old) != 1:
                 raise ValueError('Cannot identify Ice media hook: ' + old.decode())
             data = data.replace(old, new, 1)
-        modules = ['numeric.js', 'floating.js', 'object_editors.js', 'stage_tools.js', 'views.js', 'timeline.js', 'mapping_draft.js', 'projection_tools.js', 'feeds_outputs.js', 'designer_sync.js', 'specialist_tools.js', 'workspaces.js', 'object_selection.js', 'detached_tools.js']
+        layer_rows = b"$$('[data-layer]').forEach(b=>b.onclick="
+        if data.count(layer_rows) != 1:
+            raise ValueError('Cannot identify composition layer selector')
+        data = data.replace(layer_rows, b"$$('#layers [data-layer]').forEach(b=>b.onclick=", 1)
+        modules = ['numeric.js', 'floating.js', 'object_editors.js', 'stage_tools.js', 'views.js', 'timeline.js', 'mapping_draft.js', 'projection_tools.js', 'feeds_outputs.js', 'designer_sync.js', 'specialist_tools.js', 'workspaces.js', 'object_selection.js', 'auxiliary_tools.js', 'detached_tools.js']
         scripts = []
         for name in modules:
             source = (REPO / 'updates/alpha' / name).read_bytes()

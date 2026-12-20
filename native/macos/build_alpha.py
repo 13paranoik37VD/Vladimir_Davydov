@@ -133,6 +133,10 @@ def build(base, output):
             b"const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));":
                 b"const $=s=>window.alphaDetached?.query(s)||document.querySelector(s), $$=s=>window.alphaDetached?.queryAll(s)||Array.from(document.querySelectorAll(s));",
         }
+        nudge = b"else if(tab==='stage'){let o=obj();if(o){let b=cameraBasis()"
+        if data.count(nudge) != 1:
+            raise ValueError('Cannot identify Stage nudge lock hook')
+        data = data.replace(nudge, b"else if(tab==='stage'){let o=obj();if(o&&(!window.alphaObjectSelection||window.alphaObjectSelection.canMove(o))){let b=cameraBasis()", 1)
         group_members = b"o.type==='projector'?groupPJ(o):moveGroups&&o.group?groupMembers(o):[o]"
         if data.count(group_members) != 2:
             raise ValueError('Cannot identify Stage move selection hooks')

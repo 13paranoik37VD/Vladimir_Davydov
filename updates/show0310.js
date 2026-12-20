@@ -1339,17 +1339,26 @@ updateButton.type='button';updateButton.textContent='GitHub Updates';updateButto
   if(candidate.length>100)throw Error('Имя копии слишком длинное');
   return candidate
  }
+ function copyObject052(o,delta,used){
+  const q=snapshot0214(o);q.id=uid();delete q.group;delete q.alphaLocked;q.name=nextCopy052(o.name,used);used.add(q.name);
+  q.pos=o.pos.map((v,j)=>v+delta[j]);if(q.aim)q.aim=o.aim.map((v,j)=>v+delta[j]);
+  if([...q.pos,...(q.aim||[])].some(v=>!Number.isFinite(v)||Math.abs(v)>100000))throw Error('Координата вне диапазона');
+  return q
+ }
+ function commitCopies052(copies){
+  change(()=>{project.objects.push(...copies);selected=copies.at(-1).id});
+  say('Создано: '+copies.map(x=>x.name).join(', '),'good');return copies
+ }
  duplicateObjects0216=function(o,count,delta){
   if(!o||!Number.isInteger(count)||count<1||count>100||!Array.isArray(delta)||delta.length!==3||!delta.every(Number.isFinite)||project.objects.length+count>1500)throw Error('Проверь количество и шаг. Максимум 1500 объектов.');
   const used=new Set(project.objects.map(x=>x.name)),copies=[];
-  for(let i=1;i<=count;i++){
-   const q=snapshot0214(o);q.id=uid();delete q.group;q.name=nextCopy052(o.name,used);used.add(q.name);
-   q.pos=o.pos.map((v,j)=>v+delta[j]*i);if(q.aim)q.aim=o.aim.map((v,j)=>v+delta[j]*i);
-   if([...q.pos,...(q.aim||[])].some(v=>!Number.isFinite(v)||Math.abs(v)>100000))throw Error('Координата вне диапазона');
-   copies.push(q)
-  }
-  change(()=>{project.objects.push(...copies);selected=copies.at(-1).id});
-  say('Создано: '+copies.map(x=>x.name).join(', '),'good');return copies
+  for(let i=1;i<=count;i++)copies.push(copyObject052(o,delta.map(v=>v*i),used));
+  return commitCopies052(copies)
+ };
+ workspaceUI080.duplicateSelection=objects=>{
+  if(!Array.isArray(objects)||!objects.length||objects.some(o=>!project.objects.includes(o))||project.objects.length+objects.length>1500)throw Error('Проверь выделение. Максимум 1500 объектов.');
+  const used=new Set(project.objects.map(x=>x.name)),offset=Math.max(1,...objects.map(o=>o.type==='projector'?1:dimensions(o)[0]*o.scale));
+  return commitCopies052(objects.map(o=>copyObject052(o,[offset,0,0],used)))
  };
  // Display inspector values compactly while leaving project precision unchanged.
  const field052=field;
@@ -2450,6 +2459,7 @@ function installProjectionView0510(){
  }
  function iceSignature0528(o){const i=iceInput0528(o);return JSON.stringify([o.id,o.name,i.wh,o.pos,o.rot,o.scale,resolution(o),i.ps.map(p=>[p.id,p.name,p.pos,p.aim,p.throw,p.shiftX,p.shiftY,p.roll,p.pxW,p.pxH,p.targets])])}
  function iceLocked0528(o){const a=project.ice0528,u=project.universalCal090;return !!(o&&(a?.locked&&(o.id===a.surfaceId||a.result.stats.some(s=>s.id===o.id))||u?.locks?.length&&(u.locks.includes(o.id)||u.target===o.id)))}
+ workspaceUI080.isCalibrationLocked=iceLocked0528;
  function iceCurrent0528(){
   const a=project.ice0528;if(!a)throw Error('Сначала сохрани калибровочный план.');
   const o=project.objects.find(o=>o.id===a.surfaceId);

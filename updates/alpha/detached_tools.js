@@ -77,6 +77,11 @@
       event.preventDefault(); scope.alphaNumeric?.finish(); document.querySelector('#save')?.click(); return;
     }
     if (input || event.isComposing || event.defaultPrevented) return;
+    if (entry.tool.id !== 'mapping') {
+      if (command && event.key.toLowerCase() === 'd' && !event.shiftKey && tab === 'stage') { event.preventDefault(); scope.alphaDetached?.query('#duplicate')?.click(); return; }
+      scope.alphaObjectSelection?.deleteShortcut(event);
+      if (event.defaultPrevented) return;
+    }
     if (command && event.key.toLowerCase() === 'z') {
       event.preventDefault(); event.shiftKey ? redo() : undo(); return;
     }
@@ -134,6 +139,7 @@
       popup.addEventListener('load', () => { if (detached.has(id)) attachDocument(entry); });
       send(entry, 'alphaToolConfigure', { id, title: entry.title, frame: tool.native, pinned: tool.pinned, minimized: tool.minimized });
       manager.focus(id);
+      blockExternal();
       if (manager.hidden) send(entry, 'alphaToolVisibility', { visible: false });
     } catch (error) {
       dock(id);

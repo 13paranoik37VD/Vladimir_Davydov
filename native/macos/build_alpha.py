@@ -61,6 +61,8 @@ def build(base, output):
         # Route only Mapping mutations through the Alpha draft. Exact-match
         # checks reject an incompatible seed rather than silently editing live data.
         mapping_hooks = {
+            b"if(e.key==='Escape'&&mapDrag){mapDrag=null;mapPaint();say":
+                b"if(e.key==='Escape'&&mapDrag){e.preventDefault();mapDrag=null;mapPaint();say",
             b"e.key.toLowerCase()==='d'&&!e.repeat&&!$('#modal').open":
                 b"e.key.toLowerCase()==='d'&&!e.repeat&&!window.alphaMappingDraft?.focused()&&!$('#modal').open",
             b"$('#mapTarget').onchange=e=>{selected=e.target.value;mapRegionIndex=0;mapAssetId='';renderMapping()}":

@@ -208,7 +208,7 @@
 
     capture() {
       return { hidden: this.hidden, active: this.active, tools: Object.fromEntries([...this.tools].map(([id, tool]) => [id, {
-        bounds: { ...tool.bounds }, pinned: tool.pinned, open: tool.open, minimized: tool.minimized, order: tool.order, detached: !!tool.detached, native: tool.native ? { ...tool.native } : null,
+        bounds: { ...tool.bounds }, pinned: tool.pinned, open: tool.open, minimized: tool.minimized, order: tool.order, detached: !!tool.detached, native: tool.native ? { ...tool.native } : null, mappingTarget: tool.mappingTarget || null,
       }])) };
     }
 

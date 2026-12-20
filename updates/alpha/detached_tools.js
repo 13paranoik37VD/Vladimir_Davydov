@@ -5,7 +5,8 @@
   const manager = scope.alphaStageTools?.tools;
   if (!manager || !scope.webkit?.messageHandlers?.d3pbNative) return;
   const detached = new Map();
-  const supported = id => id === 'objects' || id === 'projection' || id === 'calibration' || id === 'mapping' || id.startsWith('object:');
+  const isMapping = id => id === 'mapping' || id.startsWith('mapping:');
+  const supported = id => id === 'objects' || id === 'projection' || id === 'calibration' || isMapping(id) || id.startsWith('object:');
   function send(entry, kind, value = {}) {
     try { entry.popup.webkit.messageHandlers.d3pbNative.postMessage({ kind, ...value }); }
     catch (error) { say('Нативное окно: ' + error.message, 'warn'); }
@@ -50,7 +51,7 @@
   };
   manager.close = function (id) {
     if (detached.has(id)) {
-      if (id === 'mapping' && scope.alphaMappingDraft?.hasChanges()) return scope.alphaMappingDraft.leave(() => { dock(id); previousClose(id); });
+      if (isMapping(id)) return previousClose(id);
       dock(id);
     }
     return previousClose(id);
@@ -77,7 +78,7 @@
       event.preventDefault(); scope.alphaNumeric?.finish(); document.querySelector('#save')?.click(); return;
     }
     if (input || event.isComposing || event.defaultPrevented) return;
-    if (entry.tool.id !== 'mapping') {
+    if (!isMapping(entry.tool.id)) {
       if (command && event.key.toLowerCase() === 'd' && !event.shiftKey && tab === 'stage') { event.preventDefault(); scope.alphaDetached?.query('#duplicate')?.click(); return; }
       scope.alphaObjectSelection?.deleteShortcut(event);
       if (event.defaultPrevented) return;
@@ -88,7 +89,7 @@
     if (event.key === 'Tab' && !event.shiftKey && !command && !event.altKey) {
       event.preventDefault(); manager.setHidden(!manager.hidden); return;
     }
-    if (entry.tool.id === 'mapping' && (event.key === 'Escape' || event.key.startsWith('Arrow'))) {
+    if (isMapping(entry.tool.id) && (event.key === 'Escape' || event.key.startsWith('Arrow'))) {
       event.preventDefault();
       document.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: event.key, shiftKey: event.shiftKey, altKey: event.altKey }));
     }
@@ -108,7 +109,7 @@
         body.alpha-external-window{display:flex;flex-direction:column}
         body.alpha-external-window .alpha-floating-tool{display:flex!important;position:static!important;inset:auto!important;width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;border:0!important;border-radius:0!important;resize:none!important;box-shadow:none!important;flex:1;visibility:visible!important}
         body.alpha-external-window .alpha-floating-tool .heading{cursor:default}
-        body.alpha-external-window .alpha-floating-tool .heading button:is([aria-label="Закрыть инструмент"],[aria-label="Свернуть или развернуть инструмент"]){display:none!important}
+        body.alpha-external-window .alpha-floating-tool .heading button:is([aria-label="Закрыть инструмент"],[aria-label="Свернуть или развернуть инструмент"],[aria-label="Развернуть или восстановить Mapping"]){display:none!important}
         body.alpha-external-window .alpha-tool-minimized{height:100%!important;min-height:0}
       `;
       doc.head.append(style);
@@ -160,7 +161,7 @@
     if (closeWindow) { try { popup.close(); } catch {} }
   }
   scope.alphaDetached = {
-    query, queryAll,
+    query, queryAll, dock,
     nativeGeometry(id, frame) {
       const entry = detached.get(id);
       if (!entry) return;

@@ -91,35 +91,11 @@
     module.exports = { MappingDraft };
     return;
   }
-  const root = document.querySelector('#mapping');
+  const primaryRoot = document.querySelector('#mapping');
   const manager = scope.alphaStageTools?.tools;
-  if (!root || !manager) return;
-  const host = document.createElement('section');
-  const heading = document.createElement('div');
-  heading.className = 'heading';
-  const title = document.createElement('span');
-  title.textContent = 'Мэппинг';
-  heading.append(title);
-  host.append(heading, root);
-  const mappingTool = manager.register('mapping', host, {
-    x: Math.max(12, Math.round(innerWidth * .12)), y: 120,
-    width: Math.min(1150, Math.round(innerWidth * .76)), height: Math.min(720, innerHeight - 160),
-  });
-  root.classList.remove('hidden');
-  const maximize = document.createElement('button');
-  maximize.type = 'button'; maximize.className = 'alpha-tool-control'; maximize.textContent = '↗';
-  maximize.title = 'Развернуть или восстановить Mapping';
-  maximize.setAttribute('aria-label', maximize.title);
-  let restoredBounds = null;
-  maximize.onclick = () => {
-    if (restoredBounds) { manager.position(mappingTool, restoredBounds); restoredBounds = null; }
-    else { restoredBounds = { ...mappingTool.bounds }; manager.position(mappingTool, { x: 0, y: 0, width: innerWidth, height: innerHeight }); }
-    manager.save(mappingTool);
-  };
-  heading.append(maximize);
-  let draft = null, mappingSelected = null, rendering = false;
-  let renderedRevision = -1, renderedProject = null;
-  const mappingCache = new RasterCache029(48 * 1024 * 1024);
+  if (!primaryRoot || !manager) return;
+  const contexts = new Map();
+  let current = null, sequence = 0;
   const originalRender = renderMapping;
   const originalPaint = mapPaint;
   const originalSwitch = switchTab;
@@ -127,100 +103,185 @@
   const originalUndo = undo;
   const originalRedo = redo;
   const originalClose = manager.close.bind(manager);
+  const originalCloseAll = manager.closeAll.bind(manager);
+  const originalFocus = manager.focus.bind(manager);
   const originalRenderAll = renderAll;
   const originalMediaChanged = mediaChanged;
-  function isOpen() { return mappingTool.open; }
-  function visible() { return isOpen() && !mappingTool.minimized && !manager.hidden; }
-  function focused() { return visible() && manager.active === 'mapping'; }
-  function active() {
-    if (!draft || (draft.owner !== project && !draft.changed())) draft = new MappingDraft(project);
-    return draft;
-  }
+  const isMapping = id => id === 'mapping' || id.startsWith('mapping:');
   function eligible(object) { return mediaTarget(object) && resolution(object).every(value => value > 0); }
-  function selectTarget(id) {
-    if (eligible(project.objects.find(object => object.id === id))) mappingSelected = id;
+  function contextId() { return 'mapping:' + encodeURIComponent(project.projectId300) + ':' + uid(); }
+  function validContext(id) { return id === 'mapping' || id.startsWith('mapping:' + encodeURIComponent(project.projectId300) + ':'); }
+  function contextNodes(entry) { return [entry.root, ...entry.root.querySelectorAll('[id]')]; }
+  function deactivate(entry) {
+    for (const node of contextNodes(entry)) {
+      if (!node.id) continue;
+      if (!node.dataset.alphaMappingId) node.dataset.alphaMappingId = node.id;
+      node.id = entry.prefix + node.dataset.alphaMappingId;
+    }
   }
-  function currentTarget() {
+  function activate(entry, interactive = false) {
+    if (!entry || entry === current) return;
+    if (current) {
+      if (interactive) scope.alphaNumeric?.finish();
+      current.state = { asset: mapAssetId, region: mapRegionIndex, tool: mapTool, zoom: mapZoom, side: snapMapSide, drag: interactive ? null : mapDrag };
+      deactivate(current);
+    }
+    for (const node of contextNodes(entry)) {
+      if (!node.dataset.alphaMappingId) continue;
+      node.id = node.dataset.alphaMappingId;
+      delete node.dataset.alphaMappingId;
+    }
+    const state = entry.state;
+    mapAssetId = state.asset; mapRegionIndex = state.region; mapTool = state.tool; mapZoom = state.zoom; snapMapSide = state.side; mapDrag = state.drag || null;
+    current = entry;
+  }
+  function withContext(entry, callback) {
+    const previous = current;
+    activate(entry);
+    try { return callback(); }
+    finally { if (previous && previous !== entry && contexts.has(previous.id)) activate(previous); }
+  }
+  function createContext(id, target = null) {
+    if (contexts.has(id)) return contexts.get(id);
+    const number = ++sequence;
+    const root = id === 'mapping' ? primaryRoot : document.createElement('div');
+    root.id = 'mapping'; root.classList.add('alpha-mapping-root'); root.classList.remove('hidden');
+    const host = document.createElement('section');
+    const heading = document.createElement('div'); heading.className = 'heading';
+    const title = document.createElement('span'); title.textContent = id === 'mapping' ? 'Мэппинг' : 'Мэппинг · ' + number;
+    heading.append(title); host.append(heading, root);
+    const entry = {
+      id, projectId: id === 'mapping' ? null : project.projectId300, prefix: 'alpha-map-' + number + '-', root, host, title,
+      target, draft: null, renderRevision: -1, renderProject: null, rendering: false,
+      cache: new RasterCache029(48 * 1024 * 1024), state: { asset: '', region: 0, tool: 'move', zoom: 1, side: 'dst' },
+    };
+    contexts.set(id, entry);
+    if (current) deactivate(entry); else current = entry;
+    entry.tool = manager.register(id, host, {
+      x: Math.max(12, Math.round(innerWidth * .12) + (number - 1) * 28), y: 120 + (number - 1) * 28,
+      width: Math.min(1150, Math.round(innerWidth * .76)), height: Math.min(720, innerHeight - 160),
+    });
+    entry.tool.mappingTarget = target;
+    const maximize = document.createElement('button');
+    maximize.type = 'button'; maximize.className = 'alpha-tool-control'; maximize.textContent = '↗'; maximize.title = 'Развернуть или восстановить Mapping'; maximize.setAttribute('aria-label', maximize.title);
+    maximize.onclick = () => {
+      if (entry.restoredBounds) { manager.position(entry.tool, entry.restoredBounds); entry.restoredBounds = null; }
+      else { entry.restoredBounds = { ...entry.tool.bounds }; manager.position(entry.tool, { x: 0, y: 0, width: innerWidth, height: innerHeight }); }
+      manager.save(entry.tool);
+    };
+    heading.append(maximize);
+    const interact = () => { if (entry.tool.open) manager.focus(id); };
+    for (const type of ['pointerdown', 'focusin', 'wheel', 'click', 'change', 'input']) root.addEventListener(type, interact, true);
+    entry.resizeObserver = new ResizeObserver(() => { if (visible(entry) && !mapDrag) withContext(entry, () => mapPaint()); });
+    entry.resizeObserver.observe(host);
+    return entry;
+  }
+  const primary = createContext('mapping');
+  manager.focus = function (id) {
+    const entry = contexts.get(id);
+    if (entry?.tool?.open) activate(entry, true);
+    return originalFocus(id);
+  };
+  function isOpen(entry = current) { return !!entry?.tool.open; }
+  function visible(entry = current) { return isOpen(entry) && !entry.tool.minimized && !manager.hidden; }
+  function focused() { return visible() && manager.active === current.id; }
+  function hasChanges(id) { return id === undefined ? [...contexts.values()].some(entry => entry.draft?.changed()) : !!contexts.get(id)?.draft?.changed(); }
+  function active(entry = current) {
+    if (!entry.draft || (entry.draft.owner !== project && !entry.draft.changed())) entry.draft = new MappingDraft(project);
+    return entry.draft;
+  }
+  function selectTarget(id, entry = current) {
+    if (eligible(project.objects.find(object => object.id === id))) {
+      entry.target = id; entry.tool.mappingTarget = id; manager.save(entry.tool);
+    }
+  }
+  function currentTarget(entry = current) {
     const candidates = project.objects.filter(eligible);
-    let target = candidates.find(object => object.id === mappingSelected);
+    let target = candidates.find(object => object.id === entry.target);
     if (!target) target = candidates.find(object => object.type !== 'projector') || candidates[0];
-    mappingSelected = target?.id || null;
+    entry.target = target?.id || null;
+    entry.tool.mappingTarget = entry.target;
     return target;
   }
-  function inMapping(callback) {
+  function inMapping(entry, callback) {
     const previousTab = tab, previousSelected = selected, previousCache = mediaFrameCache;
-    tab = 'mapping'; selected = mappingSelected; mediaFrameCache = mappingCache;
+    tab = 'mapping'; selected = entry.target; mediaFrameCache = entry.cache;
     try { return callback(); }
     finally { tab = previousTab; selected = previousSelected; mediaFrameCache = previousCache; }
   }
   mapObject = function () {
-    if (!isOpen() || draft?.owner !== project) return null;
+    if (!isOpen() || current.draft?.owner !== project) return null;
     const object = currentTarget();
     return object ? active().object(object) : null;
   };
   mapPaint = function (...args) {
-    if (!visible() || draft?.owner !== project) return;
-    return inMapping(() => originalPaint.apply(this, args));
+    if (!visible() || current.draft?.owner !== project) return;
+    return inMapping(current, () => originalPaint.apply(this, args));
   };
-  function refresh() {
-    mappingCache.clear();
-    if (isOpen()) renderMapping();
+  function refresh(entry = current) {
+    entry.cache.clear();
+    if (isOpen(entry)) renderContext(entry);
   }
-  function openMapping() {
-    if (!isOpen() || !draft?.changed()) selectTarget(selected);
-    active();
-    manager.open('mapping');
-    renderMapping();
+  function openMapping(entry = primary) {
+    if (!isOpen(entry) || !entry.draft?.changed()) selectTarget(selected, entry);
+    if (entry.draft?.owner !== project && !entry.draft?.changed()) entry.draft = null;
+    active(entry);
+    manager.open(entry.id);
+    activate(entry);
+    renderContext(entry);
   }
-  function finishClose() {
-    draft = null;
-    mappingSelected = null;
-    mappingCache.clear();
-    originalClose('mapping');
+  function newMapping(target = current?.target) {
+    const entry = createContext(contextId(), target);
+    active(entry); manager.open(entry.id); activate(entry); renderContext(entry);
+    return entry;
   }
-  function confirmDraft() {
-    if (!draft?.changed()) return true;
-    try {
-      const apply = draft.prepare(project, resolution, object => {
-        const list = object.contentMap || [];
-        return list.length <= 256 && list.every((r, i) => mapValid(r, mediaAsset(r.assetId), ...resolution(object)) && !list.slice(0, i).some(q => mapOverlap(q, r))) &&
-          (!object.mediaId || !!mediaAsset(object.mediaId)) && (!object.opacityMask022 || !!mediaAsset(object.opacityMask022.id));
-      });
-      draft = null;
-      change(apply);
-      refresh();
-      say('Mapping подтверждён и применён к проекту.', 'good');
-      return true;
-    } catch (error) {
-      say(error.message, 'warn');
-      return false;
+  function finishClose(entry) {
+    entry.draft = null; entry.target = null; entry.tool.mappingTarget = null; entry.cache.clear();
+    scope.alphaDetached?.dock(entry.id);
+    originalClose(entry.id);
+    if (entry !== primary) {
+      if (current === entry) activate(primary);
+      entry.resizeObserver?.disconnect();
+      manager.unregister(entry.id, true);
+      contexts.delete(entry.id);
     }
   }
-  function discard() {
-    draft = null;
-    mapRegionIndex = 0;
-    mapAssetId = '';
-    refresh();
-    say('Черновик Mapping отменён.');
+  function confirmDraft(entry = current) {
+    return withContext(entry, () => {
+      if (!entry.draft?.changed()) return true;
+      try {
+        const apply = entry.draft.prepare(project, resolution, object => {
+          const original = project.objects.find(item => item.id === object.id);
+          if (scope.alphaObjectSelection?.locked(original)) throw Error('Объект заблокирован: ' + original.name);
+          const list = object.contentMap || [];
+          return list.length <= 256 && list.every((r, i) => mapValid(r, mediaAsset(r.assetId), ...resolution(object)) && !list.slice(0, i).some(q => mapOverlap(q, r))) &&
+            (!object.mediaId || !!mediaAsset(object.mediaId)) && (!object.opacityMask022 || !!mediaAsset(object.opacityMask022.id));
+        });
+        entry.draft = null;
+        change(apply);
+        refresh(entry);
+        say('Mapping подтверждён и применён к проекту.', 'good');
+        return true;
+      } catch (error) { say(error.message, 'warn'); return false; }
+    });
   }
-  function requestLeave(leave, cancel = () => {}) {
-    if (!draft?.changed()) { draft = null; leave(); return; }
+  function discard(entry = current) {
+    withContext(entry, () => {
+      entry.draft = null; mapRegionIndex = 0; mapAssetId = '';
+      refresh(entry); say('Черновик Mapping отменён.');
+    });
+  }
+  function requestLeave(entry, leave, cancel = () => {}) {
+    if (!entry.draft?.changed()) { entry.draft = null; leave(); return; }
     const dialog = document.querySelector('#modal');
     let accepted = false;
-    modal('Несохранённый Mapping', '<p>Применить изменения черновика к проекту?</p><button id="alpha-map-discard-close" type="button">Отменить изменения и закрыть</button>', () => {
-      if (!confirmDraft()) return false;
-      draft = null;
-      accepted = true;
-      dialog.close();
-      queueMicrotask(leave);
-      return false;
+    manager.focus(entry.id);
+    modal('Несохранённый Mapping', '<p>' + safe(entry.title.textContent) + ' · Применить изменения черновика к проекту?</p><button id="alpha-map-discard-close" type="button">Отменить изменения и закрыть</button>', () => {
+      if (!confirmDraft(entry)) return false;
+      entry.draft = null; accepted = true; dialog.close(); queueMicrotask(leave); return false;
     }, 'Подтвердить и закрыть');
     document.querySelector('#alpha-map-discard-close').onclick = () => {
-      discard();
-      draft = null;
-      accepted = true;
-      dialog.close();
-      leave();
+      discard(entry); entry.draft = null; accepted = true; dialog.close(); queueMicrotask(leave);
     };
     const closed = () => {
       if (dialog.open) return;
@@ -229,35 +290,50 @@
     };
     dialog.addEventListener('close', closed);
   }
+  function resolveChanges(entries, close = false) {
+    const pending = entries.filter(entry => entry.draft?.changed());
+    return new Promise(resolve => {
+      function next() {
+        const entry = pending.shift();
+        if (!entry) { resolve(true); return; }
+        requestLeave(entry, () => { if (close) finishClose(entry); next(); }, () => resolve(false));
+      }
+      next();
+    });
+  }
   function historyStep(backward, fallback) {
-    if (focused() && draft?.owner === project && (draft.history.length || draft.future.length)) {
-      if (draft.step(backward)) refresh();
+    if (focused() && current.draft?.owner === project && (current.draft.history.length || current.draft.future.length)) {
+      if (current.draft.step(backward)) refresh(current);
       return;
     }
     return fallback();
   }
-  undo = () => historyStep(true, originalUndo);
-  redo = () => historyStep(false, originalRedo);
-  document.querySelector('#undo').onclick = undo;
-  document.querySelector('#redo').onclick = redo;
+  undo = () => historyStep(true, originalUndo); redo = () => historyStep(false, originalRedo);
+  document.querySelector('#undo').onclick = undo; document.querySelector('#redo').onclick = redo;
   manager.close = function (id) {
-    if (id === 'mapping' && isOpen()) return requestLeave(finishClose);
+    const entry = contexts.get(id);
+    if (entry && isOpen(entry)) return requestLeave(entry, () => finishClose(entry));
     return originalClose(id);
+  };
+  manager.closeAll = function () {
+    const entries = [...contexts.values()];
+    if (!hasChanges()) return originalCloseAll();
+    return resolveChanges(entries).then(accepted => { if (accepted) originalCloseAll(); });
   };
   switchTab = function (target) {
     if (target === 'mapping') return openMapping();
     const result = originalSwitch(target);
-    root.classList.remove('hidden');
+    for (const entry of contexts.values()) entry.root.classList.remove('hidden');
     return result;
   };
   mediaLibrary = function (...args) {
-    if (focused()) return requestLeave(() => { finishClose(); originalLibrary.apply(this, args); });
+    if (focused()) { const entry = current; return requestLeave(entry, () => { finishClose(entry); originalLibrary.apply(this, args); }); }
     return originalLibrary.apply(this, args);
   };
-  root.addEventListener('pointerdown', () => manager.focus('mapping'), true);
   document.addEventListener('pointerdown', event => {
-    if (!host.contains(event.target) && !event.target.closest('.alpha-floating-tool,dialog')) {
-      if (manager.active === 'mapping') { manager.active = null; host.classList.remove('alpha-tool-active'); }
+    if (!event.target.closest('.alpha-floating-tool,dialog') && manager.active && isMapping(manager.active)) {
+      manager.active = null;
+      for (const entry of contexts.values()) entry.host.classList.remove('alpha-tool-active');
     }
   }, true);
   const top = document.querySelector('#hyTop');
@@ -268,172 +344,161 @@
     if (control?.textContent.trim() !== 'Мэппинг') return;
     event.preventDefault(); event.stopImmediatePropagation(); openMapping();
   }, true);
+  function renderAllMappings() {
+    for (const entry of [...contexts.values()]) {
+      if (entry.projectId && entry.projectId !== project.projectId300 && !entry.draft?.changed()) { finishClose(entry); continue; }
+      if (isOpen(entry) && (entry.renderRevision !== revision || entry.renderProject !== project)) {
+        if (!entry.draft?.changed()) entry.draft = null;
+        entry.cache.clear(); renderContext(entry);
+      }
+    }
+  }
   renderAll = function (...args) {
-    const result = originalRenderAll.apply(this, args);
-    if (isOpen() && (renderedRevision !== revision || renderedProject !== project)) { mappingCache.clear(); renderMapping(); }
-    return result;
+    const result = originalRenderAll.apply(this, args); renderAllMappings(); return result;
   };
   mediaChanged = function (...args) {
     const result = originalMediaChanged.apply(this, args);
-    if (visible() && !rendering && !mapDrag) mapPaint();
+    if (!mapDrag) for (const entry of contexts.values()) if (visible(entry) && !entry.rendering) withContext(entry, () => mapPaint());
     return result;
   };
   const picker = document.createElement('input');
   picker.type = 'file'; picker.accept = 'image/png,.png'; picker.multiple = true; picker.hidden = true;
   document.body.append(picker);
-  let importDraft = null, importObject = null;
+  let importEntry, importDraft, importObject;
   picker.onchange = async () => {
-    const session = importDraft, object = importObject, files = [...picker.files];
+    const entry = importEntry, session = importDraft, object = importObject, files = [...picker.files];
     picker.value = '';
     if (!files.length || !session) return;
     try {
       const assets = [];
       for (const file of files) assets.push(await readMedia(file));
-      if (draft !== session || project !== session.owner || !isOpen()) throw Error('Редактор Mapping закрыт.');
-      session.record();
-      session.addMedia(assets);
-      if (object) {
-        object.mediaId = assets[0].id;
-        object.mediaFit = 'native';
-        if (object.type === 'model' && (!object.pxW || !object.pxH)) {
-          object.pxW = assets[0].w; object.pxH = assets[0].h;
+      if (entry.draft !== session || project !== session.owner || !isOpen(entry)) throw Error('Редактор Mapping закрыт.');
+      if (object && scope.alphaObjectSelection?.locked(project.objects.find(item => item.id === object.id))) throw Error('Объект заблокирован.');
+      withContext(entry, () => {
+        session.record(); session.addMedia(assets);
+        if (object) {
+          object.mediaId = assets[0].id; object.mediaFit = 'native';
+          if (object.type === 'model' && (!object.pxW || !object.pxH)) { object.pxW = assets[0].w; object.pxH = assets[0].h; }
         }
-      }
-      mapAssetId = assets[0].id;
-      refresh();
+        mapAssetId = assets[0].id; refresh(entry);
+      });
       say('PNG добавлены в черновик Mapping.', 'good');
     } catch (error) { say(error.message, 'warn'); }
   };
-  // Keep the draft associated with its original project until the user decides.
   const previousHome = openHome300;
-  openHome300 = function (...args) {
-    if (!draft?.changed()) return previousHome.apply(this, args);
+  openHome300 = async function (...args) {
+    if (!hasChanges()) return previousHome.apply(this, args);
     if (document.querySelector('#modal').open) return;
-    return new Promise(resolve => requestLeave(() => {
-      manager.close('mapping');
-      Promise.resolve(previousHome.apply(this, args)).then(resolve, () => resolve(false));
-    }, () => resolve(false)));
+    if (await resolveChanges([...contexts.values()], true)) return previousHome.apply(this, args);
+    return false;
   };
   const previousNativeSave = scope.d3pbNativeSave051;
   scope.d3pbNativeSave051 = async function () {
     scope.alphaNumeric?.finish();
-    if (!draft?.changed()) return previousNativeSave();
+    if (!hasChanges()) return previousNativeSave();
     if (!scope.d3pbNativeCanQuit051?.()) return false;
-    const accepted = await new Promise(resolve => requestLeave(() => resolve(true), () => resolve(false)));
-    return accepted ? previousNativeSave() : 'cancelled';
+    return await resolveChanges([...contexts.values()]) ? previousNativeSave() : 'cancelled';
   };
+  function containing(object) { return [...contexts.values()].find(entry => entry.draft?.owner === project && entry.draft.contains(object)); }
+  function modify(object, callback) {
+    const entry = containing(object);
+    if (!entry) throw Error('Черновик Mapping изменился.');
+    const original = project.objects.find(item => item.id === object.id);
+    if (scope.alphaObjectSelection?.locked(original)) throw Error('Объект заблокирован: ' + original.name);
+    return withContext(entry, () => { entry.draft.record(); callback(entry.draft); refresh(entry); });
+  }
   scope.alphaMappingDraft = {
-    hasChanges: () => !!draft?.changed(),
-    leave: callback => requestLeave(() => { finishClose(); callback(); }),
-    isOpen, focused, select: selectTarget,
-    assets: () => active().assets(),
-    asset: id => draft?.owner === project ? draft.media.find(asset => asset.id === id) : undefined,
-    contains: object => draft?.owner === project && draft.contains(object),
-    regions(object, list) {
-      const session = active();
-      if (!session.contains(object)) throw Error('Черновик Mapping изменился.');
-      const target = object;
-      session.record();
-      if (list === undefined) delete target.contentMap;
-      else target.contentMap = copy(list);
-      refresh();
+    hasChanges, isOpen: () => [...contexts.values()].some(entry => isOpen(entry)), focused, select: selectTarget,
+    leave: callback => resolveChanges([...contexts.values()], true).then(accepted => { if (accepted) callback(); }),
+    validContext,
+    restoreTools(snapshot) {
+      for (const [id, value] of Object.entries(snapshot.tools || {})) {
+        if (!isMapping(id) || !validContext(id) || !value.open) continue;
+        const entry = contexts.get(id) || createContext(id, value.mappingTarget || null);
+        if (!entry.draft?.changed()) {
+          entry.draft = null;
+          entry.renderRevision = -1;
+          if (value.mappingTarget) selectTarget(value.mappingTarget, entry);
+        }
+      }
     },
+    restoreActive(id) { const entry = contexts.get(id); if (entry?.tool.open) activate(entry); },
+    guardLayout(snapshot, callback) {
+      const entries = [...contexts.values()].filter(entry => entry.draft?.changed() && (!snapshot.tools[entry.id]?.open || (snapshot.tools[entry.id].mappingTarget && snapshot.tools[entry.id].mappingTarget !== entry.target)));
+      if (!entries.length) return callback();
+      return resolveChanges(entries, true).then(accepted => { if (accepted) callback(); });
+    },
+    assets: () => isOpen() ? active().assets() : mediaAssets(),
+    asset: id => current?.draft?.owner === project ? current.draft.media.find(asset => asset.id === id) : undefined,
+    contains: object => !!containing(object),
+    regions(object, list) { modify(object, () => { if (list === undefined) delete object.contentMap; else object.contentMap = copy(list); }); },
     route(groups) {
       const session = active();
+      if ([...groups.keys()].some(object => scope.alphaObjectSelection?.locked(object))) throw Error('Распределение содержит заблокированный объект.');
       session.record();
       for (const [object, list] of groups) session.object(object).contentMap = copy(list);
-      refresh();
+      refresh(current);
     },
-    mask(object, asset, alreadyExists) {
-      const session = active();
-      if (!session.contains(object)) throw Error('Черновик Mapping изменился.');
-      session.record();
-      if (!alreadyExists) session.addMedia([asset]);
-      object.opacityMask022 = { id: asset.id, mode: 'white' };
-      refresh();
-    },
-    removeMask(object) {
-      const session = active();
-      if (!session.contains(object)) throw Error('Черновик Mapping изменился.');
-      session.record();
-      delete object.opacityMask022;
-      refresh();
-    },
+    mask(object, asset, alreadyExists) { modify(object, session => { if (!alreadyExists) session.addMedia([asset]); object.opacityMask022 = { id: asset.id, mode: 'white' }; }); },
+    removeMask(object) { modify(object, () => { delete object.opacityMask022; }); },
     atlas(object, asset, mask, added) {
-      const session = active();
-      if (!session.contains(object)) throw Error('Черновик Mapping изменился.');
-      session.record();
-      session.addMedia(added);
-      object.mediaId = asset.id;
-      object.mediaFit = 'stretch';
-      delete object.contentMap;
-      if (mask) object.opacityMask022 = { id: mask.id, mode: 'white' };
-      refresh();
+      modify(object, session => { session.addMedia(added); object.mediaId = asset.id; object.mediaFit = 'stretch'; delete object.contentMap; if (mask) object.opacityMask022 = { id: mask.id, mode: 'white' }; });
     },
     outside(object, action) {
-      if (!draft?.contains(object)) return action(object);
+      const entry = containing(object);
+      if (!entry) return action(object);
       const original = project.objects.find(item => item.id === object.id);
-      return requestLeave(() => { finishClose(); originalSwitch('stage'); action(original); });
+      return requestLeave(entry, () => { finishClose(entry); originalSwitch('stage'); action(original); });
     },
-    pick(object) { importDraft = active(); importObject = object; picker.click(); },
+    pick(object) { importEntry = current; importDraft = active(); importObject = object; picker.click(); },
   };
-  renderMapping = function (...args) {
-    if (!isOpen() || rendering) return;
-    rendering = true;
-    try {
-      active();
-      if (draft.owner !== project) {
-        root.replaceChildren();
-        const warning = document.createElement('p');
-        warning.textContent = 'Проект изменился. Черновик сохранён в памяти. Отмени его, чтобы продолжить редактирование.';
-        const cancel = document.createElement('button');
-        cancel.textContent = 'Отменить изменения'; cancel.onclick = discard;
-        root.append(warning, cancel);
-        return;
-      }
-      currentTarget();
-      inMapping(() => originalRender.apply(this, args));
-      renderedRevision = revision; renderedProject = project;
-      const bar = root.querySelector('.feedtop');
-      if (!bar) return;
-      const close = root.querySelector('#mapGoStage');
-      if (close) { close.textContent = 'Закрыть'; close.onclick = () => manager.close('mapping'); }
-      const controls = document.createElement('div');
-      controls.className = 'row alpha-mapping-draft';
-      const label = document.createElement('strong');
-      label.textContent = draft.changed() ? 'Черновик · есть изменения' : 'Черновик · без изменений';
-      const apply = document.createElement('button');
-      apply.textContent = 'Подтвердить'; apply.className = 'primary'; apply.disabled = !draft.changed(); apply.onclick = confirmDraft;
-      const cancel = document.createElement('button');
-      cancel.textContent = 'Отменить изменения'; cancel.disabled = !draft.changed(); cancel.onclick = discard;
-      controls.append(label, apply, cancel);
-      const library = document.createElement('button');
-      library.textContent = 'Библиотека PNG'; library.onclick = () => mediaLibrary();
-      const layers = document.createElement('button');
-      layers.textContent = 'Слои'; layers.onclick = () => originalSwitch('layers');
-      controls.append(library, layers);
-      bar.after(controls);
-    } finally { rendering = false; }
-  };
-  const style = document.createElement('style');
-  style.textContent = `
-    body.hybrid .alpha-floating-tool[data-alpha-tool="mapping"] #mapping{display:flex!important;position:static!important;flex:1;min-height:0;overflow:auto;flex-direction:column;padding:8px;gap:6px;background:var(--bg)}
-    .alpha-floating-tool[data-alpha-tool="mapping"] #mapping > *{flex-shrink:0}
-    .alpha-floating-tool[data-alpha-tool="mapping"] .mapviews{grid-template-columns:repeat(2,minmax(0,1fr));height:clamp(210px,40vh,380px);min-height:210px;gap:6px}
-    .alpha-floating-tool[data-alpha-tool="mapping"] .mapviews section{display:flex;flex-direction:column;min-height:0;overflow:hidden;background:var(--panel);border-color:var(--line)}
-    .alpha-floating-tool[data-alpha-tool="mapping"] .mapscroll{flex:1;min-height:0;max-height:none;overflow:auto;background:var(--bg)}
-    .alpha-floating-tool[data-alpha-tool="mapping"] .mapscroll canvas{margin:auto}
-    .alpha-floating-tool[data-alpha-tool="mapping"] .mapbottom{display:grid!important;grid-template-columns:minmax(140px,1fr) minmax(240px,2fr);gap:6px}
-    .alpha-floating-tool[data-alpha-tool="mapping"] .mapbottom > :is(.maplist,.mapprops){grid-column:auto;grid-row:auto;min-width:0}
-    .alpha-floating-tool[data-alpha-tool="mapping"] .maplist,.alpha-floating-tool[data-alpha-tool="mapping"] .mapprops,.alpha-floating-tool[data-alpha-tool="mapping"] .transform023{background:var(--panel);border-color:var(--line)}
-    .alpha-floating-tool[data-alpha-tool="mapping"] .maptools,.alpha-floating-tool[data-alpha-tool="mapping"] .mapbar,.alpha-mapping-draft{flex-wrap:wrap}
+  function renderContext(entry, ...args) {
+    if (!isOpen(entry) || entry.rendering) return;
+    withContext(entry, () => {
+      entry.rendering = true;
+      try {
+        active(entry);
+        if (entry.draft.owner !== project) {
+          entry.root.replaceChildren();
+          const warning = document.createElement('p'); warning.textContent = 'Проект изменился. Черновик сохранён в памяти. Отмени его, чтобы продолжить редактирование.';
+          const cancel = document.createElement('button'); cancel.textContent = 'Отменить изменения'; cancel.onclick = () => discard(entry);
+          entry.root.append(warning, cancel); return;
+        }
+        currentTarget(entry); inMapping(entry, () => originalRender.apply(this, args));
+        entry.renderRevision = revision; entry.renderProject = project;
+        const bar = entry.root.querySelector('.feedtop'); if (!bar) return;
+        const heading = bar.querySelector('h2'); if (heading?.textContent.trim() === 'Mapping') heading.textContent = 'Раскладка';
+        for (const button of bar.querySelectorAll('button')) if (button.textContent.trim() === 'Feeds') button.textContent = 'Выходы';
+        const close = entry.root.querySelector('#mapGoStage');
+        if (close) { close.textContent = 'Закрыть'; close.onclick = () => manager.close(entry.id); }
+        const controls = document.createElement('div'); controls.className = 'row alpha-mapping-draft';
+        const label = document.createElement('strong'); label.textContent = entry.draft.changed() ? 'Черновик · есть изменения' : 'Черновик · без изменений';
+        const apply = document.createElement('button'); apply.textContent = 'Подтвердить'; apply.className = 'primary'; apply.disabled = !entry.draft.changed(); apply.onclick = () => confirmDraft(entry);
+        const cancel = document.createElement('button'); cancel.textContent = 'Отменить изменения'; cancel.disabled = !entry.draft.changed(); cancel.onclick = () => discard(entry);
+        const another = document.createElement('button'); another.textContent = 'Новый редактор'; another.onclick = () => newMapping(entry.target);
+        const library = document.createElement('button'); library.textContent = 'Библиотека PNG'; library.onclick = () => mediaLibrary();
+        const layers = document.createElement('button'); layers.textContent = 'Слои'; layers.onclick = () => originalSwitch('layers');
+        controls.append(label, apply, cancel, another, library, layers); bar.after(controls);
+      } finally { entry.rendering = false; }
+    });
+  }
+  renderMapping = function (...args) { if (current) return renderContext(current, ...args); };
+  const style = document.createElement('style'); style.textContent = `
+    body.hybrid .alpha-floating-tool .alpha-mapping-root{display:flex!important;position:static!important;flex:1;min-height:0;overflow:auto;flex-direction:column;padding:8px;gap:6px;background:var(--bg)}
+    .alpha-mapping-root > *{flex-shrink:0}
+    .alpha-mapping-root .mapviews{grid-template-columns:repeat(2,minmax(0,1fr));height:clamp(210px,40vh,380px);min-height:210px;gap:6px}
+    .alpha-mapping-root .mapviews section{display:flex;flex-direction:column;min-height:0;overflow:hidden;background:var(--panel);border-color:var(--line)}
+    .alpha-mapping-root .mapscroll{flex:1;min-height:0;max-height:none;overflow:auto;background:var(--bg)}
+    .alpha-mapping-root .mapscroll canvas{margin:auto}
+    .alpha-mapping-root .mapbottom{display:grid!important;grid-template-columns:minmax(140px,1fr) minmax(240px,2fr);gap:6px}
+    .alpha-mapping-root .mapbottom > :is(.maplist,.mapprops){grid-column:auto;grid-row:auto;min-width:0}
+    .alpha-mapping-root .maplist,.alpha-mapping-root .mapprops,.alpha-mapping-root .transform023{background:var(--panel);border-color:var(--line)}
+    .alpha-mapping-root .maptools,.alpha-mapping-root .mapbar,.alpha-mapping-draft{flex-wrap:wrap}
   `;
   document.head.append(style);
-  if (isOpen()) { active(); renderMapping(); }
+  if (isOpen(primary)) { active(primary); renderContext(primary); }
   document.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && focused() && !event.defaultPrevented && !mapDrag && !document.querySelector('#modal').open && !event.target.closest?.('input,textarea,select')) manager.close('mapping');
+    if (event.key === 'Escape' && focused() && !event.defaultPrevented && !mapDrag && !document.querySelector('#modal').open && !event.target.closest?.('input,textarea,select')) manager.close(current.id);
   });
-  scope.addEventListener('beforeunload', event => {
-    if (draft?.changed()) { event.preventDefault(); event.returnValue = ''; }
-  });
+  scope.addEventListener('beforeunload', event => { if (hasChanges()) { event.preventDefault(); event.returnValue = ''; } });
 })(typeof window !== 'undefined' ? window : globalThis);

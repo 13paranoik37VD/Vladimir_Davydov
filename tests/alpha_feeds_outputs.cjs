@@ -1,0 +1,13 @@
+const assert = require('node:assert/strict');
+const { outputCardWidth, swappedOutputs } = require('../updates/alpha/feeds_outputs.js');
+assert.ok(outputCardWidth(1600, 1, 3840, 2160, 100) > outputCardWidth(1600, 4, 3840, 2160, 100));
+assert.ok(outputCardWidth(800, 4, 1080, 1920, 100) < outputCardWidth(800, 4, 1920, 1080, 100));
+assert.ok(outputCardWidth(300, 1, 1920, 1080, 175) <= 300);
+assert.ok(outputCardWidth(1400, 4, 1920, 1080, 150) > outputCardWidth(1400, 4, 1920, 1080, 100));
+const tiles = [{ id: 'one', out: 0, x: 123, rotation: 1 }, { id: 'two', out: 2, x: 15 }, { id: 'free', out: null }, { id: 'other', out: 1 }];
+const result = swappedOutputs(tiles, 0, 2);
+assert.deepEqual(result.map(t => t.out), [2, 0, null, 1]);
+assert.equal(result[0].x, 123);
+assert.equal(result[0].rotation, 1);
+assert.equal(tiles[0].out, 0);
+console.log('Alpha Feeds & Outputs: adaptive raster card sizes and output swapping OK');

@@ -147,7 +147,25 @@ def build(base, output):
             if data.count(needle) != 1:
                 raise ValueError('Cannot identify native tool hook: ' + needle.decode())
             data = data.replace(needle, replacement, 1)
-        modules = ['numeric.js', 'floating.js', 'object_editors.js', 'stage_tools.js', 'views.js', 'timeline.js', 'mapping_draft.js', 'projection_tools.js', 'feeds_outputs.js', 'designer_sync.js', 'workspaces.js', 'object_selection.js', 'detached_tools.js']
+        specialist_hooks = {
+            b"if(!targets.length||!projectors.length){say('" + 'Добавь поверхность или OBJ и хотя бы один проектор.'.encode() + b"','warn');return}":
+                b"if(!targets.length||!projectors.length){say('" + 'Добавь поверхность или OBJ и хотя бы один проектор.'.encode() + b"','warn');return}\n const specialist=window.alphaSpecialist.create('specialist:universal','Universal QuickCal',owner);if(!specialist)return;\n const $=specialist.query,modal=specialist.modal,change=specialist.change;",
+            b"let liveCursor=null,cursorRequest=null,nextPixel=null,cursorHeartbeat=null;":
+                b"let liveCursor=null,cursorRequest=null,nextPixel=null,cursorHeartbeat=null;\n let savedDraftSignature=JSON.stringify(draft);\n specialist.configure({dirty:()=>JSON.stringify(draft)!==savedDraftSignature,save:()=>save(),blocking:()=>busy||!!liveCursor});",
+            b"function save(){change(()=>owner.universalCal090=structuredClone(draft))}":
+                b"function save(){change(()=>owner.universalCal090=structuredClone(draft));savedDraftSignature=JSON.stringify(draft)}",
+            b"function checkSession(){\n  if(!$('#modal').open||owner!==project||!status.isConnected)":
+                b"function checkSession(){\n  specialist.assertValid();\n  if(!$('#modal').open||owner!==project||!status.isConnected)",
+            b"if(busy)return;busy=true;const controls=[...box.querySelectorAll('input,button,select')];":
+                b"if(busy||!specialist.begin())return;busy=true;const controls=[...box.querySelectorAll('input,button,select')];",
+            b"finally{busy=false;for(const el of controls)el.disabled=false;$('#modalOK').disabled=false;if(status.isConnected)":
+                b"finally{busy=false;specialist.end();for(const el of controls)el.disabled=false;$('#modalOK').disabled=false;if(status.isConnected)",
+        }
+        for needle, replacement in specialist_hooks.items():
+            if data.count(needle) != 1:
+                raise ValueError('Cannot identify specialist calibration hook: ' + needle.decode())
+            data = data.replace(needle, replacement, 1)
+        modules = ['numeric.js', 'floating.js', 'object_editors.js', 'stage_tools.js', 'views.js', 'timeline.js', 'mapping_draft.js', 'projection_tools.js', 'feeds_outputs.js', 'designer_sync.js', 'specialist_tools.js', 'workspaces.js', 'object_selection.js', 'detached_tools.js']
         scripts = []
         for name in modules:
             source = (REPO / 'updates/alpha' / name).read_bytes()

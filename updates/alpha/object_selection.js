@@ -72,7 +72,10 @@
       return object.type === 'projector' ? previousGroup(object) : moveGroups && object.group ? groupMembers(object) : [object];
     },
     objects: sync, locked,
-    canMove(object) { return unlocked(this.members(object)); },
+    canMove(object) {
+      if (scope.alphaSpecialist?.blocksScene()) { say('Заверши операцию физической калибровки перед перемещением.', 'warn'); return false; }
+      return unlocked(this.members(object));
+    },
     selectOne(object) { select(object ? [object.id] : []); },
   };
   // Preserve Shift-drag panning. A Shift-click without motion toggles selection.

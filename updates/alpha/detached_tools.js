@@ -6,7 +6,7 @@
   if (!manager || !scope.webkit?.messageHandlers?.d3pbNative) return;
   const detached = new Map();
   const isMapping = id => id === 'mapping' || id.startsWith('mapping:');
-  const supported = id => id === 'objects' || id === 'projection' || id === 'calibration' || isMapping(id) || id.startsWith('object:');
+  const supported = id => id === 'objects' || id === 'projection' || id === 'calibration' || isMapping(id) || scope.alphaSpecialist?.supports(id) || id.startsWith('object:');
   function send(entry, kind, value = {}) {
     try { entry.popup.webkit.messageHandlers.d3pbNative.postMessage({ kind, ...value }); }
     catch (error) { say('Нативное окно: ' + error.message, 'warn'); }
@@ -51,7 +51,7 @@
   };
   manager.close = function (id) {
     if (detached.has(id)) {
-      if (isMapping(id)) return previousClose(id);
+      if (isMapping(id) || scope.alphaSpecialist?.supports(id)) return previousClose(id);
       dock(id);
     }
     return previousClose(id);

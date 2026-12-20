@@ -82,7 +82,7 @@
   }
   function relevantWindows(layout) {
     const prefix = 'object:' + encodeURIComponent(project.projectId300) + ':';
-    const entries = Object.entries(layout.windows?.tools || {}).filter(([id]) => id.startsWith('mapping:') ? scope.alphaMappingDraft?.validContext(id) : manager.tools.has(id) || id.startsWith(prefix));
+    const entries = Object.entries(layout.windows?.tools || {}).filter(([id]) => id.startsWith('mapping:') ? scope.alphaMappingDraft?.validContext(id) : manager.tools.has(id) || id.startsWith(prefix) || scope.alphaSpecialist?.supports(id));
     return { ...layout.windows, tools: Object.fromEntries(entries) };
   }
   function apply(layout, id = library.activeId) {
@@ -96,7 +96,7 @@
           if (key.startsWith(prefix) && !Object.hasOwn(windows.tools, key)) manager.settings[key].open = false;
         }
         scope.alphaDetached?.prepare(windows);
-        manager.restore(windows, () => { editors.restoreOpenEditors(); scope.alphaMappingDraft?.restoreTools(windows); });
+        manager.restore(windows, () => { editors.restoreOpenEditors(); scope.alphaMappingDraft?.restoreTools(windows); scope.alphaSpecialist?.restoreTools(windows); });
         scope.alphaMappingDraft?.restoreActive(windows.active);
         switchTab(layout.workspace === 'feed' ? 'feed' : 'stage');
         views.restore(layout.views);
@@ -109,8 +109,9 @@
         say('Рабочее пространство восстановлено' + (library.get() ? ' · ' + library.get().name : ''), 'good');
       } finally { restoring = false; }
     }
-    if (scope.alphaMappingDraft?.guardLayout) return scope.alphaMappingDraft.guardLayout(windows, applyNow);
-    applyNow();
+    const restore = () => scope.alphaSpecialist?.guardLayout ? scope.alphaSpecialist.guardLayout(windows, applyNow) : applyNow();
+    if (scope.alphaMappingDraft?.guardLayout) return scope.alphaMappingDraft.guardLayout(windows, restore);
+    restore();
   }
   function nameDialog(title, initial, action, confirmText) {
     modal(title, '<label for="alphaWorkspaceName">Название</label><input id="alphaWorkspaceName" type="text" maxlength="120" class="wide">', () => {

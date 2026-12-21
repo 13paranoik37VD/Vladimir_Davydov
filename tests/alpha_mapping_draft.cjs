@@ -94,3 +94,28 @@ conflictingA.prepare(project, dimensions, valid)();
 assert.throws(() => conflictingB.prepare(project, dimensions, valid), /Объект изменился/);
 assert.equal(screen.contentMap[0].dw, 900);
 console.log('Concurrent Mapping drafts: disjoint confirmations preserve both media libraries; conflicts are rejected OK');
+
+// An OBJ UV atlas must not be applied to geometry edited after opening Mapping.
+const model = { id: 'obj', name: 'OBJ', type: 'model', pxW: 128, pxH: 64,
+  vertices: [[0,0,0],[1,0,0],[0,1,0]], faces: [[[0,0],[1,1],[2,2]]],
+  uvs: [[0,0],[1,0],[0,1]], hasUV: true, mapped: true };
+const objProject = { objects: [model], media: [] };
+for (const mutate of [m => m.uvs[1][0] = .5, m => m.faces[0].reverse(), m => m.vertices[1][0] = 2, m => m.mapped = false]) {
+  const session = new MappingDraft(objProject);
+  session.object(model).mediaId = 'atlas';
+  session.addMedia([{ id: 'atlas', data: 'PNG' }]);
+  const saved = JSON.stringify(model);
+  mutate(model);
+  assert.throws(() => session.prepare(objProject, dimensions, valid), /Объект изменился/);
+  assert.equal(model.mediaId, undefined);
+  assert.equal(objProject.media.length, 0);
+  Object.assign(model, JSON.parse(saved));
+}
+const atlasSession = new MappingDraft(objProject);
+atlasSession.object(model).mediaId = 'atlas';
+atlasSession.addMedia([{ id: 'atlas', data: 'PNG' }]);
+model.pos = [1,2,3];
+atlasSession.prepare(objProject, dimensions, valid)();
+assert.equal(model.mediaId, 'atlas');
+assert.deepEqual(model.pos, [1,2,3]);
+console.log('OBJ UV draft: stale geometry rejected; unchanged geometry permits atlas confirmation OK');

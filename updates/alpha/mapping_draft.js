@@ -7,6 +7,8 @@
   function values(object) {
     return Object.fromEntries(fields.map(key => [key, copy(object[key])]));
   }
+  // UV atlases depend on polygon topology and UV coordinates, not only raster size.
+  const modelGeometry = object => object.type === 'model' ? JSON.stringify([object.vertices, object.faces, object.uvs, object.hasUV, object.mapped]) : null;
   class MappingDraft {
     constructor(owner) {
       this.owner = owner;
@@ -18,7 +20,7 @@
     object(original) {
       if (!original) return null;
       if (!this.entries.has(original.id)) {
-        this.entries.set(original.id, { original, before: values(original), draft: copy(original) });
+        this.entries.set(original.id, { original, before: values(original), geometry: modelGeometry(original), draft: copy(original) });
       }
       return this.entries.get(original.id).draft;
     }
@@ -65,10 +67,10 @@
     prepare(current, dimensions, valid) {
       if (current !== this.owner) throw Error('Проект изменился. Открой Mapping заново.');
       const updates = [];
-      for (const { original, before, draft } of this.entries.values()) {
+      for (const { original, before, geometry, draft } of this.entries.values()) {
         const after = values(draft);
         if (equal(before, after)) continue;
-        if (!current.objects.includes(original) || !equal(before, values(original)) || !equal(dimensions(original), dimensions(draft))) {
+        if (!current.objects.includes(original) || !equal(before, values(original)) || geometry !== modelGeometry(original) || !equal(dimensions(original), dimensions(draft))) {
           throw Error('Объект изменился: ' + original.name + '. Отмени черновик и открой Mapping заново.');
         }
         if (!valid(draft)) throw Error('Некорректный Mapping: ' + original.name);

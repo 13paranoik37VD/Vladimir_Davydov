@@ -70,7 +70,9 @@
       for (const { original, before, geometry, draft } of this.entries.values()) {
         const after = values(draft);
         if (equal(before, after)) continue;
-        if (!current.objects.includes(original) || !equal(before, values(original)) || geometry !== modelGeometry(original) || !equal(dimensions(original), dimensions(draft))) {
+        const previousSize = dimensions(original), nextSize = dimensions(draft);
+        const initializesModel = original.type === 'model' && previousSize.some(value => value <= 0) && nextSize.every(value => Number.isInteger(value) && value > 0);
+        if (!current.objects.includes(original) || !equal(before, values(original)) || geometry !== modelGeometry(original) || (!equal(previousSize, nextSize) && !initializesModel)) {
           throw Error('Объект изменился: ' + original.name + '. Отмени черновик и открой Mapping заново.');
         }
         if (!valid(draft)) throw Error('Некорректный Mapping: ' + original.name);
@@ -110,7 +112,11 @@
   const originalRenderAll = renderAll;
   const originalMediaChanged = mediaChanged;
   const isMapping = id => id === 'mapping' || id.startsWith('mapping:');
-  function eligible(object) { return mediaTarget(object) && resolution(object).every(value => value > 0); }
+  function eligible(object) { return mediaTarget(object) && (object.type === 'model' || resolution(object).every(value => value > 0)); }
+  function ready(object) { return object && resolution(object).every(value => value > 0); }
+  function initialize(object, asset) {
+    if (object.type === 'model' && !ready(object) && asset) { object.pxW = asset.w; object.pxH = asset.h; }
+  }
   function contextId() { return 'mapping:' + encodeURIComponent(project.projectId300) + ':' + uid(); }
   function validContext(id) { return id === 'mapping' || id.startsWith('mapping:' + encodeURIComponent(project.projectId300) + ':'); }
   function contextNodes(entry) { return [entry.root, ...entry.root.querySelectorAll('[id]')]; }
@@ -217,7 +223,7 @@
     return object ? active().object(object) : null;
   };
   mapPaint = function (...args) {
-    if (!visible() || current.draft?.owner !== project) return;
+    if (!visible() || current.draft?.owner !== project || !ready(mapObject())) return;
     return inMapping(current, () => originalPaint.apply(this, args));
   };
   function refresh(entry = current) {
@@ -380,7 +386,7 @@
         session.record(); session.addMedia(assets);
         if (object) {
           object.mediaId = assets[0].id; object.mediaFit = 'native';
-          if (object.type === 'model' && (!object.pxW || !object.pxH)) { object.pxW = assets[0].w; object.pxH = assets[0].h; }
+          initialize(object, assets[0]);
         }
         mapAssetId = assets[0].id; refresh(entry);
       });
@@ -414,11 +420,15 @@
     if (scope.alphaObjectSelection?.locked(object)) { say('Объект заблокирован.', 'warn'); return; }
     if (!eligible(object)) return originalMediaAssign.apply(this, arguments);
     return scope.alphaMappingDraft.editFor(object.id, draft => modify(draft, () => {
-      if (id) draft.mediaId = id; else delete draft.mediaId;
+      if (id) { draft.mediaId = id; initialize(draft, mediaAsset(id)); } else delete draft.mediaId;
       draft.mediaFit = fit || 'native';
     }));
   };
   scope.alphaMappingDraft = {
+    candidates() {
+      return project.objects.filter(object => eligible(object) && (object.type !== 'projector' || object.id === current.target))
+        .map(object => current.draft.entries.get(object.id)?.draft || object);
+    },
     hasChanges, isOpen: () => [...contexts.values()].some(entry => isOpen(entry)), focused, select: selectTarget,
     openFor(id) {
       if (primary.draft?.changed() && primary.target !== id) return newMapping(id);
@@ -436,7 +446,7 @@
     importFor(id) {
       const object = project.objects.find(item => item.id === id);
       if (scope.alphaObjectSelection?.locked(object)) { say('Объект заблокирован.', 'warn'); return; }
-      if (!eligible(object)) { if (mediaTarget(object)) pickMedia(id); return; }
+      if (!eligible(object)) { say('Укажи разрешение поверхности перед импортом PNG.', 'warn'); return; }
       return this.editFor(id, draft => this.pick(draft));
     },
     fitFor(id, fit) {
@@ -454,7 +464,7 @@
         return;
       }
       return this.editFor(object.id, draft => modify(draft, session => {
-        session.addMedia([asset]); draft.mediaId = asset.id; draft.mediaFit = 'stretch';
+        session.addMedia([asset]); draft.mediaId = asset.id; draft.mediaFit = 'stretch'; initialize(draft, asset);
       }));
     },
     formContext() { return current?.tool.open ? current.id : null; },
@@ -517,7 +527,21 @@
           const cancel = document.createElement('button'); cancel.textContent = 'Отменить изменения'; cancel.onclick = () => discard(entry);
           entry.root.append(warning, cancel); return;
         }
-        currentTarget(entry); inMapping(entry, () => originalRender.apply(this, args));
+        const target = currentTarget(entry);
+        const draft = target && entry.draft.object(target);
+        if (draft && !ready(draft)) {
+          entry.root.replaceChildren();
+          const bar = document.createElement('div'); bar.className = 'feedtop';
+          const heading = document.createElement('h2'); heading.textContent = 'Mapping'; bar.append(heading);
+          const select = document.createElement('select');
+          for (const candidate of scope.alphaMappingDraft.candidates()) {
+            const option = new Option(candidate.name, candidate.id, false, candidate.id === target.id); select.append(option);
+          }
+          select.onchange = () => { selectTarget(select.value, entry); mapAssetId = ''; mapRegionIndex = 0; refresh(entry); };
+          const importButton = document.createElement('button'); importButton.textContent = '+ PNG'; importButton.onclick = () => scope.alphaMappingDraft.pick(draft);
+          const note = document.createElement('p'); note.textContent = 'Выбери PNG, чтобы задать разрешение модели в черновике.';
+          bar.append(select, importButton); entry.root.append(bar, note);
+        } else inMapping(entry, () => originalRender.apply(this, args));
         entry.renderRevision = revision; entry.renderProject = project;
         const bar = entry.root.querySelector('.feedtop'); if (!bar) return;
         const heading = bar.querySelector('h2'); if (heading?.textContent.trim() === 'Mapping') heading.textContent = 'Раскладка';

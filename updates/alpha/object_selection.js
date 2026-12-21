@@ -7,8 +7,13 @@
     else next.add(id);
     return [...next];
   }
+  function protectedObjectChanged(before, after, allowUnlock = false) {
+    if (!after || (!allowUnlock && after.alphaLocked !== true)) return true;
+    const comparable = object => Object.fromEntries(Object.entries(object).filter(([key]) => key !== 'visible' && key !== 'alphaLocked'));
+    return JSON.stringify(comparable(before)) !== JSON.stringify(comparable(after));
+  }
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { toggleIds };
+    module.exports = { toggleIds, protectedObjectChanged };
     return;
   }
   const list = scope.alphaStageTools?.tools.tools.get('objects')?.element;
@@ -57,6 +62,42 @@
     say('Выделение содержит заблокированный объект. Разблокируй его перед изменением.', 'warn');
     return false;
   }
+  let unlocking = new Set(), protectedChange = null;
+  function restoreFields(target, baseline, except = null) {
+    for (const key of Object.keys(target)) if (key !== except && !Object.hasOwn(baseline, key)) delete target[key];
+    for (const [key, value] of Object.entries(baseline)) {
+      if (key !== except && JSON.stringify(target[key]) !== JSON.stringify(value)) target[key] = value;
+    }
+  }
+  function beginProtectedChange() {
+    if (protectedChange) return { nested: true };
+    if (!project.objects.some(object => object.alphaLocked === true)) return null;
+    const source = project, before = snapshot0214(source), originals = new Map(source.objects.map(object => [object.id, object]));
+    const selection = { selected, ids: [...ids], owner, primary, projection: new Set(projectionSelection) };
+    const journal = { history: history.slice(), future: future.slice(), revision, dirty, feedResult };
+    const protectedObjects = before.objects.filter(object => object.alphaLocked === true);
+    const transaction = {
+      before,
+      check() {
+        const changed = protectedObjects.find(object => protectedObjectChanged(object, project.objects.find(item => item.id === object.id), unlocking.has(object.id)));
+        if (changed) throw Error('Объект заблокирован: ' + changed.name + '. Разблокируй его перед изменением.');
+      },
+      restore() {
+        const restored = before.objects.map(object => {
+          const original = originals.get(object.id);
+          restoreFields(original, object);
+          return original;
+        });
+        restoreFields(source, before, 'objects'); source.objects = restored; project = source;
+        selected = selection.selected; ids = selection.ids; idSet = new Set(ids); owner = selection.owner; primary = selection.primary;
+        projectionSelection = selection.projection; projectionRef = projectionSelection;
+        ({ history, future, revision, dirty, feedResult } = journal);
+        updateUndo();
+      },
+      finish() { protectedChange = null; },
+    };
+    return protectedChange = transaction;
+  }
   const previousLoad = loadProject;
   loadProject = function (raw) {
     const result = previousLoad.apply(this, arguments);
@@ -71,7 +112,11 @@
       if (items.length > 1 && items.includes(object)) return items;
       return object.type === 'projector' ? previousGroup(object) : moveGroups && object.group ? groupMembers(object) : [object];
     },
-    objects: sync, locked,
+    objects: sync, locked, beginProtectedChange,
+    allow(items) { return unlocked(items); },
+    assertUnlocked(items) {
+      if (!unlocked(items)) throw Error('Операция содержит заблокированные объекты.');
+    },
     canMove(object) {
       if (scope.alphaSpecialist?.blocksScene()) { say('Заверши операцию физической калибровки перед перемещением.', 'warn'); return false; }
       return unlocked(this.members(object));
@@ -123,7 +168,13 @@
   const transform = document.createElement('button'); transform.type = 'button'; transform.textContent = 'Трансформация…';
   controls.append(grouping, create, remove, lock, unlock, transform, count); tree.before(controls);
   lock.onclick = () => { const items = sync().filter(item => !item.alphaLocked); if (items.length) change(() => { for (const item of items) item.alphaLocked = true; }); };
-  unlock.onclick = () => { const items = sync().filter(item => item.alphaLocked); if (items.length) change(() => { for (const item of items) delete item.alphaLocked; }); };
+  unlock.onclick = () => {
+    const items = sync().filter(item => item.alphaLocked);
+    if (!items.length) return;
+    unlocking = new Set(items.map(item => item.id));
+    try { change(() => { for (const item of items) delete item.alphaLocked; }); }
+    finally { unlocking.clear(); }
+  };
   transform.onclick = () => {
     const items = sync(); if (items.length < 2 || !unlocked(items)) return;
     const fields = ['X', 'Y', 'Z'].map((axis, index) => `<label>${axis} · °<input id="alphaTransform${index}" type="number" value="0" step="0.1"></label>`).join('');

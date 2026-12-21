@@ -266,6 +266,33 @@ def build(base, output):
         if data.count(layer_rows) != 1:
             raise ValueError('Cannot identify composition layer selector')
         data = data.replace(layer_rows, b"$$('#layers [data-layer]').forEach(b=>b.onclick=", 1)
+        lock_hooks = {
+            b'function checkpoint(){history.push(snapshot0214(project));': b'function checkpoint(before=snapshot0214(project)){history.push(before);',
+            b'function change(fn){checkpoint();fn();renderAll()}':
+                b"function change(fn){const guard=window.alphaObjectSelection?.beginProtectedChange();if(!guard){checkpoint();fn();renderAll();return}if(guard.nested){fn();return}try{checkpoint(guard.before);fn();guard.check()}catch(error){guard.restore();guard.finish();renderAll();say(error.message,'warn');throw error}finally{guard.finish()}renderAll()}",
+            b'change(()=>ps.forEach(o=>o.roll=wrapRoll(o.roll+delta)))':
+                b'if(window.alphaObjectSelection&&!window.alphaObjectSelection.allow(ps))return;change(()=>ps.forEach(o=>o.roll=wrapRoll(o.roll+delta)))',
+            b'change(()=>ps.forEach(o=>perpendicular(o)))':
+                b'if(window.alphaObjectSelection&&!window.alphaObjectSelection.allow(ps))return;change(()=>ps.forEach(o=>perpendicular(o)))',
+            b'change(()=>{for(let q of plan.result){let o=project.objects.find(x=>x.id===q.id);':
+                b'window.alphaObjectSelection?.assertUnlocked(plan.result.map(q=>project.objects.find(x=>x.id===q.id)));change(()=>{for(let q of plan.result){let o=project.objects.find(x=>x.id===q.id);',
+            b'change(()=>{project.target=target;for(let v of result.best){':
+                b'window.alphaObjectSelection?.assertUnlocked(result.best.map(q=>project.objects.find(x=>x.id===q.id)));change(()=>{project.target=target;for(let v of result.best){',
+            b'change(()=>{projectionSelection=ids;selected=list.find(o=>o.id===selected)?.id||list[0].id;':
+                b'window.alphaObjectSelection?.assertUnlocked(list);change(()=>{projectionSelection=ids;selected=list.find(o=>o.id===selected)?.id||list[0].id;',
+            b'change(()=>{project.autoBlend019={target:p.t.id,ids:ps.map(o=>o.id),overlap:v};':
+                b'window.alphaObjectSelection?.assertUnlocked(ps);change(()=>{project.autoBlend019={target:p.t.id,ids:ps.map(o=>o.id),overlap:v};',
+            b"$('#disableBlend019').onclick=()=>{change(()=>delete project.autoBlend019);":
+                b"$('#disableBlend019').onclick=()=>{if(window.alphaObjectSelection&&!window.alphaObjectSelection.allow(project.objects.filter(o=>project.autoBlend019?.ids?.includes(o.id))))return;change(()=>delete project.autoBlend019);",
+            b'if(!cancel&&end.some((v,i)=>Math.abs(v-p.pos[i])>1e-8))':
+                b'if(!cancel&&(!window.alphaObjectSelection||window.alphaObjectSelection.allow([o,...(p.members||[]).map(m=>m.o)]))&&end.some((v,i)=>Math.abs(v-p.pos[i])>1e-8))',
+            b'if(!cancel&&(Math.hypot(...sub(aim,p.old.aim))>1e-8||Math.abs(roll-p.old.roll)>1e-8))':
+                b'if(!cancel&&(!window.alphaObjectSelection||window.alphaObjectSelection.allow([p.o,...(p.members||[]).map(m=>m.o)]))&&(Math.hypot(...sub(aim,p.old.aim))>1e-8||Math.abs(roll-p.old.roll)>1e-8))',
+        }
+        for needle, replacement in lock_hooks.items():
+            if data.count(needle) != 1:
+                raise ValueError('Cannot identify object lock hook: ' + needle.decode())
+            data = data.replace(needle, replacement, 1)
         fit_objects = b"function fit(){let pts=[];for(let o of project.objects.filter(o=>o.visible))"
         if data.count(fit_objects) != 1:
             raise ValueError('Cannot identify Stage fit command')

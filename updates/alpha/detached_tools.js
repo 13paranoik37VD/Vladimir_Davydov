@@ -3,12 +3,16 @@
 (function (scope) {
   'use strict';
   const manager = scope.alphaStageTools?.tools;
-  if (!manager || !scope.webkit?.messageHandlers?.d3pbNative) return;
+  if (!manager || (!scope.webkit?.messageHandlers?.d3pbNative && !scope.chrome?.webview)) return;
   const detached = new Map();
   const isMapping = id => id === 'mapping' || id.startsWith('mapping:');
   const supported = id => id === 'objects' || id === 'layers' || id === 'check' || id === 'projection' || id === 'calibration' || isMapping(id) || scope.alphaSpecialist?.supports(id) || id.startsWith('object:');
   function send(entry, kind, value = {}) {
-    try { entry.popup.webkit.messageHandlers.d3pbNative.postMessage({ kind, ...value }); }
+    try {
+      const channel = entry.popup.webkit?.messageHandlers?.d3pbNative || entry.popup.chrome?.webview;
+      if (!channel) throw Error('Канал нативного окна недоступен.');
+      channel.postMessage({ kind, ...value });
+    }
     catch (error) { say('Нативное окно: ' + error.message, 'warn'); }
   }
   function query(selector) {
@@ -185,7 +189,7 @@
     },
   };
   const blockExternal = () => {
-    const blocking = !!document.querySelector('#modal[open],.home300[open]');
+    const blocking = !!document.querySelector('.home300[open]') || (!!document.querySelector('#modal[open]') && !scope.alphaLegacyDialog?.isFloating());
     for (const entry of detached.values()) {
       try {
         if (blocking && entry.popup.document.hasFocus()) send(entry, 'alphaToolMainFocus');

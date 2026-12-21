@@ -60,3 +60,21 @@ python3 -B tests/alpha_isolation.py \
 Последний архив включает неблокирующий контейнер локальных специализированных форм. Сборка выполнена; запуск и регрессии этой версии отложены по указанию владельца.
 
 Интегрированный архив включает транзакционную инициализацию разрешения OBJ и дополнительные UV-защиты. Перед запуском нового экземпляра завершить предыдущий Alpha. Сценарии приёмки: [ALPHA_ACCEPTANCE.md](ALPHA_ACCEPTANCE.md).
+
+## Windows (исходники экспериментальной оболочки)
+
+Windows-сборка использует тот же редактор и Python Bridge, отдельную папку `%LOCALAPPDATA%\D3 Project Builder 1.0.0 Alpha`, порт 8768 и WebView2 с отдельным профилем. Исходники WinForms находятся в `native/windows`. Внешние окна создаются через WebView2, а позиция, размер, сворачивание и возврат окна используют общие данные рабочего пространства Alpha.
+
+Для компиляции на Windows требуются .NET 8 SDK, Python 3 с командой `py -3`, Microsoft Edge WebView2 Runtime и доступ к NuGet для восстановления Microsoft.Web.WebView2. Из macOS-сборки экспортировать только общий runtime:
+
+```sh
+python3 native/windows/export_resources.py '/path/D3 Project Builder 1.0.0 Alpha.app' Alpha_runtime.zip
+```
+
+На Windows в PowerShell:
+
+```powershell
+.\native\windows\build_alpha.ps1 -RuntimeArchive .\Alpha_runtime.zip -Destination .\Alpha-Windows
+```
+
+Запускать `Alpha-Windows\D3 Project Builder 1.0.0 Alpha.exe`. Можно передать `-Runtime win-arm64` для Windows ARM64. Windows-исходники пока не скомпилированы; совместимость WebView2, загрузка/выгрузка файлов, мультиэкранность, мост Designer и автоматическое обнаружение сервера требуют приёмки на Windows. Для автоматического обнаружения в прежнем Bridge используется macOS DNS-SD; прямой адрес Designer остаётся штатным способом подключения на Windows.

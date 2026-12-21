@@ -335,3 +335,10 @@
 - `native/windows/D3PBAlpha.csproj`, `Program.cs`, `build_alpha.ps1`, `export_resources.py`: отдельная Windows-оболочка WinForms/WebView2, порт/профиль/каталог Alpha, запуск собственного Python Bridge, системные меню, внешние окна, сохранение геометрии, управление фокусом и безопасный выход с существующим JS-механизмом сохранения. Пакет исходников содержит общий runtime редактора и Bridge.
 - macOS-сборка выполнена, архив SHA-256 `cf9858a058fd7bfe3bbb8974285e9caf4ff23f7f953e8b8bbd3bba538fd3d040`. Windows-архив исходников SHA-256 `8cb456c31ff247db75d5377cd2b34fbb4d9a3e6de54120e41a620d208d6260b9`. Windows SDK отсутствует в текущей среде, Windows EXE не собран. По указанию владельца UI и регрессии не запускались.
 - Открыто: проверка исходников Windows на целевой ОС, автоматическое обнаружение Designer на Windows, независимые специализированные вложенные формы, реальная приёмка по матрице `docs/ALPHA_ACCEPTANCE.md`. Следующий шаг — компиляция на Windows и приёмка владельцем. Коммит: `Add isolated Windows Alpha desktop host`.
+
+## Подэтап 9.2 / 10.3 — перенос обнаружения Designer на Windows
+
+- Подэтап 10.2 опубликован в GitHub, коммит `6afa8d13c6eaf90c2c203a4cecc2bafe1a5bba80`.
+- `updates/show0310.py`: Windows обнаруживает только объявленные `_d3director._tcp.local.` через zeroconf, разрешает IPv4 и подтверждает сервер существующим read-only Designer API. Сохраняются ограничение числа записей, дедупликация и штатный путь macOS DNS-SD; перебор портов отсутствует. `native/windows/requirements.txt` и инструкция установки добавлены.
+- macOS-сборка выполнена. SHA-256 архива `e24ab8d1019e484b1ddf12084394c4e497fd225a9a4ea149f0a56c2e9e115826`. Windows-архив исходников с runtime и инструкцией: `c290c0f3642b2e149fde15aeb5f3d1fc88094a7199df2fbd8b887fa7b50e713a`. Проверки UI, регрессии и операции Designer не запускались по указанию владельца; Windows SDK недоступен.
+- Следующий шаг — самостоятельная приёмка владельцем по docs/ALPHA_ACCEPTANCE.md, компиляция Windows и проработка самостоятельных вложенных редакторов. Коммит: `Support advertised Designer discovery on Windows`.

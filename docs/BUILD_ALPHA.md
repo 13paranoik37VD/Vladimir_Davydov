@@ -77,4 +77,4 @@ python3 native/windows/export_resources.py '/path/D3 Project Builder 1.0.0 Alpha
 .\native\windows\build_alpha.ps1 -RuntimeArchive .\Alpha_runtime.zip -Destination .\Alpha-Windows
 ```
 
-Запускать `Alpha-Windows\D3 Project Builder 1.0.0 Alpha.exe`. Можно передать `-Runtime win-arm64` для Windows ARM64. Windows-исходники пока не скомпилированы; совместимость WebView2, загрузка/выгрузка файлов, мультиэкранность, мост Designer и автоматическое обнаружение сервера требуют приёмки на Windows. Для автоматического обнаружения в прежнем Bridge используется macOS DNS-SD; прямой адрес Designer остаётся штатным способом подключения на Windows.
+Запускать `Alpha-Windows\D3 Project Builder 1.0.0 Alpha.exe`. Можно передать `-Runtime win-arm64` для Windows ARM64. Windows-исходники пока не скомпилированы; совместимость WebView2, загрузка/выгрузка файлов, мультиэкранность, мост Designer и автоматическое обнаружение сервера требуют приёмки на Windows. Для автоматического обнаружения на Windows установите зависимость `py -3 -m pip install -r native/windows/requirements.txt`. Прямой адрес Designer также доступен. Windows-путь DNS-SD через zeroconf пока не проверен.

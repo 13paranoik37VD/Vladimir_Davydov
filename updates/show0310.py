@@ -1003,8 +1003,60 @@ def smart_dns_sd(args,seconds):
     finally:
         if proc.poll() is None: proc.kill();proc.wait()
 
+def smart_discover_windows():
+    try:
+        from zeroconf import Zeroconf, ServiceBrowser, IPVersion
+    except ImportError as exc:
+        raise ValueError('Automatic discovery requires zeroconf. Run py -3 -m pip install zeroconf or enter Designer address manually.') from exc
+    service = '_d3director._tcp.local.'
+    names = set()
+    lock = threading.Lock()
+
+    class Listener:
+        def add_service(self, zc, service_type, instance):
+            with lock:
+                names.add(instance)
+        update_service = add_service
+        def remove_service(self, zc, service_type, instance):
+            with lock:
+                names.discard(instance)
+
+    def resolve_service(zc, instance):
+        results = []
+        try:
+            info = zc.get_service_info(service, instance, timeout=3000)
+            if not info or not 1 <= info.port <= 65535 or not info.server.lower().rstrip('.').endswith('.local'):
+                return results
+            for address in info.parsed_addresses(IPVersion.V4Only)[:4]:
+                try:
+                    host = smart_ip(address)
+                    data = smart_http('http://' + host + ':' + str(info.port), '/api/session/status/project', timeout=2).get('result', {})
+                    if isinstance(data.get('projectPath'), str) and isinstance(data.get('version'), dict):
+                        results.append({'host': host, 'port': info.port, 'name': instance.removesuffix('.' + service), 'version': data['version'], 'projectPath': data['projectPath']})
+                except Exception:
+                    continue
+        except Exception:
+            pass
+        return results
+
+    with Zeroconf(ip_version=IPVersion.V4Only) as zc:
+        browser = ServiceBrowser(zc, service, Listener())
+        try:
+            time.sleep(4)
+            with lock:
+                advertised = sorted(names)
+        finally:
+            browser.cancel()
+        with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+            found = [entry for batch in pool.map(lambda instance: resolve_service(zc, instance), advertised[:8]) for entry in batch]
+    unique = {(entry['host'], entry['port']): entry for entry in found}
+    return {'show0310': True, 'status': 'OK', 'servers': list(unique.values()), 'advertised': len(advertised), 'limited': len(advertised) > 8}
+
+
 def smart_discover():
     # Browse only advertised Disguise director services; no port sweep.
+    if os.name == 'nt':
+        return smart_discover_windows()
     service='_d3director._tcp'
     listing=smart_dns_sd(['-B',service,'local.'],4)
     names=[]

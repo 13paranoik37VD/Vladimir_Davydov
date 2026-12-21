@@ -270,7 +270,7 @@ def build(base, output):
         if data.count(fit_objects) != 1:
             raise ValueError('Cannot identify Stage fit command')
         data = data.replace(fit_objects, b"function fit(objects){let pts=[];for(let o of (Array.isArray(objects)?objects:project.objects).filter(o=>o.visible))", 1)
-        modules = ['numeric.js', 'floating.js', 'object_editors.js', 'stage_tools.js', 'views.js', 'timeline.js', 'mapping_draft.js', 'projection_tools.js', 'feeds_outputs.js', 'designer_sync.js', 'specialist_tools.js', 'workspaces.js', 'object_selection.js', 'auxiliary_tools.js', 'detached_tools.js', 'command_menu.js']
+        modules = ['numeric.js', 'floating.js', 'object_editors.js', 'stage_tools.js', 'views.js', 'timeline.js', 'mapping_draft.js', 'projection_tools.js', 'feeds_outputs.js', 'designer_sync.js', 'specialist_tools.js', 'workspaces.js', 'object_selection.js', 'auxiliary_tools.js', 'design_system.js', 'detached_tools.js', 'command_menu.js']
         scripts = []
         for name in modules:
             source = (REPO / 'updates/alpha' / name).read_bytes()

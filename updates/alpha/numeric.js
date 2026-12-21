@@ -71,9 +71,13 @@
     return input?.tagName === 'INPUT' && input.matches(selector) && !input.disabled && !input.readOnly;
   }
 
+  // Historical number fields without step default to integer in HTML. These
+  // engineering values are continuous and their original handlers accept decimals.
+  const continuous = /^(?:gr[0-2]|optGoal|optOverlap|tlLength|clipAlpha|fillOverlap019|blendOverlap019|iceMargin0528|iceDX0528|iceDY0528|iceNewW0528|iceNewH0528)$/;
   function start(input) {
     if (!eligible(input) || editing?.input === input) return;
     if (editing) finish();
+    if (input.type === 'number' && !input.hasAttribute('step') && continuous.test(input.id)) input.step = 'any';
     editing = { input, original: input.value, type: input.type, limits: constraints(input) };
     if (input.type === 'number') input.type = 'text';
     input.classList.add('alphaNumeric');
@@ -170,7 +174,7 @@
       event.preventDefault();
       event.stopImmediatePropagation();
       const count = Math.trunc((event.clientX - drag.x) / 5);
-      drag.input.value = String(adjustment(drag.value, count, editing.limits, event.shiftKey ? 10 : 1));
+      drag.input.value = String(adjustment(drag.value, count, editing.limits, event.shiftKey ? 10 : event.ctrlKey || event.metaKey ? 0.1 : 1));
     }, true);
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
       target.addEventListener(type, event => {

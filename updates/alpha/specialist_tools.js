@@ -130,7 +130,7 @@
         finally { authorized = null; showState(session); }
       },
       modal(label, html, action, confirmText = 'OK') {
-        title.textContent = label; body.innerHTML = html; error.textContent = ''; ok.textContent = confirmText;
+        title.textContent = label; body.innerHTML = html; error.textContent = ''; ok.textContent = confirmText; ok.hidden = !action;
         cancel.textContent = 'Закрыть'; cancel.onclick = () => closeSession(session);
         ok.onclick = () => {
           try { error.textContent = ''; if (!action) { void closeSession(session); return; } session.assertValid(); if (action() !== false) finishClose(session); }

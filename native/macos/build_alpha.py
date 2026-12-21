@@ -108,6 +108,32 @@ def build(base, output):
                 b"if(window.alphaMappingDraft.contains(o))window.alphaMappingDraft.atlas(o,a,mask,list);else change(()=>{project.media=[...mediaAssets(),...list];o.mediaId=a.id;o.mediaFit='stretch';delete o.contentMap;if(mask)o.opacityMask022={id:mask.id,mode:'white'}});",
             "Выбери PNG…</option>'+mediaAssets().filter(a=>a.kind==='image')".encode():
                 "Выбери PNG…</option>'+(window.alphaMappingDraft.contains(o)?window.alphaMappingDraft.assets():mediaAssets()).filter(a=>a.kind==='image')".encode(),
+            b"$('#openUV0514').onclick=()=>uvStudio0514(o)":
+                b"$('#openUV0514').onclick=()=>window.alphaMappingDraft.editFor(o.id,uvStudio0514)",
+            b"b.onclick=()=>{mapAssetId='';mapRegionIndex=0;switchTab('mapping')};$('#objectFit')":
+                b"b.onclick=()=>window.alphaMappingDraft.openFor(o.id);$('#objectFit')",
+            b"$('#png022map').onclick=()=>{mapAssetId='';mapRegionIndex=0;switchTab('mapping')}":
+                b"$('#png022map').onclick=()=>window.alphaMappingDraft.openFor(o.id)",
+            b"$('#png022test').onclick=()=>pickMedia(o.id)":
+                b"$('#png022test').onclick=()=>window.alphaMappingDraft.importFor(o.id)",
+            b"$('#objectFit').onchange=e=>mediaAssign(o,o.mediaId,e.target.value)":
+                b"$('#objectFit').onchange=e=>window.alphaMappingDraft.fitFor(o.id,e.target.value)",
+            b"change(()=>{project.media=[...mediaAssets(),a];o.mediaId=a.id;o.mediaFit='stretch';if(o.type==='model'&&(!o.pxW||!o.pxH)){o.pxW=W;o.pxH=H}})":
+                b"window.alphaMappingDraft.assignAssetFor(o,a,W,H)",
+            b"$('#mediaImportObject').onclick=()=>pickMedia(o.id)":
+                b"$('#mediaImportObject').onclick=()=>window.alphaMappingDraft.importFor(o.id)",
+            b"add.onclick=()=>{if(Array.isArray(o.contentMap)){switchTab('mapping');$('#mapImport')?.click()}else pickMedia(o.id)}":
+                b"add.onclick=()=>window.alphaMappingDraft.importFor(o.id)",
+            b"$('#png022mask').onclick=()=>{maskTarget=o.id;maskInp.click()}":
+                b"$('#png022mask').onclick=()=>window.alphaMappingDraft.editFor(o.id,draft=>{maskTarget=draft;maskInp.click()})",
+            b"o=project.objects.find(o=>o.id===maskTarget),p=project;maskInp.value=''":
+                b"o=maskTarget,p=project;maskInp.value=''",
+            b"let a=await readMedia(f);if(project!==p)return;if([...mediaAssets(),a].reduce":
+                b"let a=await readMedia(f);if(project!==p||!window.alphaMappingDraft.contains(o))return;if([...mediaAssets(),a].reduce",
+            b"change(()=>{project.media=[...mediaAssets(),a];o.opacityMask022={id:a.id,mode:$('#mask022mode').value}})":
+                b"window.alphaMappingDraft.mask(o,a,false,$('#mask022mode').value)",
+            b"$('#png022remove').onclick=()=>change(()=>delete o.opacityMask022)":
+                b"$('#png022remove').onclick=()=>window.alphaMappingDraft.editFor(o.id,draft=>window.alphaMappingDraft.removeMask(draft))",
             b"dialog.close();projectorVolumeDialog0515(o,null,i)":
                 b"dialog.close();window.alphaMappingDraft.outside(o,live=>projectorVolumeDialog0515(live,null,i))",
             b"dialog.close();uvCopy0514(o,q.mode==='cross'?'atlas':'cross')":

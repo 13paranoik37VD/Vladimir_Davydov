@@ -407,11 +407,53 @@
     if (scope.alphaObjectSelection?.locked(original)) throw Error('Объект заблокирован: ' + original.name);
     return withContext(entry, () => { entry.draft.record(); callback(entry.draft); refresh(entry); });
   }
+  const originalMediaAssign = mediaAssign;
+  mediaAssign = function (object, id, fit) {
+    if (scope.alphaObjectSelection?.locked(object)) { say('Объект заблокирован.', 'warn'); return; }
+    if (!eligible(object)) return originalMediaAssign.apply(this, arguments);
+    return scope.alphaMappingDraft.editFor(object.id, draft => modify(draft, () => {
+      if (id) draft.mediaId = id; else delete draft.mediaId;
+      draft.mediaFit = fit || 'native';
+    }));
+  };
   scope.alphaMappingDraft = {
     hasChanges, isOpen: () => [...contexts.values()].some(entry => isOpen(entry)), focused, select: selectTarget,
     openFor(id) {
       if (primary.draft?.changed() && primary.target !== id) return newMapping(id);
       selectTarget(id, primary); active(primary); manager.open(primary.id); activate(primary); renderContext(primary); return primary;
+    },
+    editFor(id, action) {
+      const object = project.objects.find(item => item.id === id);
+      if (!eligible(object)) { say('Укажи разрешение поверхности перед редактированием Mapping.', 'warn'); return; }
+      if (scope.alphaObjectSelection?.locked(object)) { say('Объект заблокирован.', 'warn'); return; }
+      this.openFor(id);
+      const draft = mapObject();
+      if (draft?.id !== id) { say('Не удалось открыть выбранное полотно.', 'warn'); return; }
+      return action(draft);
+    },
+    importFor(id) {
+      const object = project.objects.find(item => item.id === id);
+      if (scope.alphaObjectSelection?.locked(object)) { say('Объект заблокирован.', 'warn'); return; }
+      if (!eligible(object)) { if (mediaTarget(object)) pickMedia(id); return; }
+      return this.editFor(id, draft => this.pick(draft));
+    },
+    fitFor(id, fit) {
+      const object = project.objects.find(item => item.id === id);
+      if (!object) return;
+      if (scope.alphaObjectSelection?.locked(object)) { say('Объект заблокирован.', 'warn'); return; }
+      if (!eligible(object)) return originalMediaAssign(object, object.mediaId, fit);
+      return this.editFor(id, draft => modify(draft, () => { draft.mediaFit = fit || 'native'; }));
+    },
+    assignAssetFor(object, asset, width, height) {
+      if (scope.alphaObjectSelection?.locked(object)) { say('Объект заблокирован.', 'warn'); return; }
+      if (!eligible(object)) {
+        change(() => { project.media = [...mediaAssets(), asset]; object.mediaId = asset.id; object.mediaFit = 'stretch';
+          if (object.type === 'model' && (!object.pxW || !object.pxH)) { object.pxW = width; object.pxH = height; } });
+        return;
+      }
+      return this.editFor(object.id, draft => modify(draft, session => {
+        session.addMedia([asset]); draft.mediaId = asset.id; draft.mediaFit = 'stretch';
+      }));
     },
     leave: callback => resolveChanges([...contexts.values()], true).then(accepted => { if (accepted) callback(); }),
     validContext,
@@ -443,7 +485,7 @@
       for (const [object, list] of groups) session.object(object).contentMap = copy(list);
       refresh(current);
     },
-    mask(object, asset, alreadyExists) { modify(object, session => { if (!alreadyExists) session.addMedia([asset]); object.opacityMask022 = { id: asset.id, mode: 'white' }; }); },
+    mask(object, asset, alreadyExists, mode = 'white') { modify(object, session => { if (!alreadyExists) session.addMedia([asset]); object.opacityMask022 = { id: asset.id, mode }; }); },
     removeMask(object) { modify(object, () => { delete object.opacityMask022; }); },
     atlas(object, asset, mask, added) {
       modify(object, session => { session.addMedia(added); object.mediaId = asset.id; object.mediaFit = 'stretch'; delete object.contentMap; if (mask) object.opacityMask022 = { id: mask.id, mode: 'white' }; });

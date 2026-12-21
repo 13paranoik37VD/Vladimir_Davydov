@@ -27,6 +27,7 @@
   layerRoot.addEventListener('pointerdown', event => {
     const row = event.target.closest('[data-layer]'), object = target();
     if (event.button !== 0 || !row || !object || scope.alphaObjectSelection?.locked(object)) return;
+    event.preventDefault();
     layerDrag = { pointer: event.pointerId, id: row.dataset.layer, object, revision, x: event.clientX, y: event.clientY, moved: false };
     row.setPointerCapture(event.pointerId);
   }, true);
@@ -41,7 +42,11 @@
     const drag = layerDrag;
     if (!drag || drag.pointer !== event.pointerId) return;
     const row = dragRow(event); clearLayerDrag();
-    if (!drag.moved) return;
+    if (!drag.moved) {
+      if (row?.dataset.layer === drag.id) row.click();
+      suppressClick = true; setTimeout(() => { suppressClick = false; }, 0);
+      return;
+    }
     event.preventDefault(); event.stopImmediatePropagation();
     suppressClick = true; setTimeout(() => { suppressClick = false; }, 0);
     if (!row || drag.object !== target() || drag.revision !== revision || scope.alphaObjectSelection?.locked(drag.object)) return;
@@ -126,6 +131,7 @@
     .alpha-auxiliary-body .showgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
     .alpha-auxiliary-body .showpanel{min-width:0;background:var(--panel);border-color:var(--line)}
     .alpha-auxiliary-body .previewcanvas{max-width:100%;height:auto}
+    .alpha-auxiliary-body [data-layer]{cursor:grab;user-select:none;touch-action:none}
   `; document.head.append(style);
   if (layers.open) renderLayers();
   if (check.open) renderChecks();

@@ -174,6 +174,7 @@
   function deleteShortcut(event) {
     const toolId = event.target?.closest?.('.alpha-floating-tool')?.dataset.alphaTool;
     if (toolId && toolId !== 'objects' && !toolId.startsWith('object:')) return;
+    if (scope.alphaKeyboard && !scope.alphaKeyboard.objectAction(event)) return;
     if (!['Delete', 'Backspace'].includes(event.key) || event.repeat || event.defaultPrevented || event.isComposing || event.target?.closest?.('input,textarea,select,[contenteditable=true]') || document.querySelector('#modal').open || document.querySelector('.home300[open]') || scope.alphaMappingDraft?.focused() || tab !== 'stage') return;
     event.preventDefault(); event.stopImmediatePropagation(); deleteButton.click();
   }

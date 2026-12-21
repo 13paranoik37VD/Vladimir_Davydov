@@ -55,6 +55,8 @@
     return items;
   }
 
+  window.alphaStageTools.objectMenu = () => stageMenu(obj());
+
   submenu.addEventListener('click', event => {
     const button = event.target.closest('button');
     if (!button || tab !== 'stage' || !button.textContent.trim().startsWith('Объекты')) return;

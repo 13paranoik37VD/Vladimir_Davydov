@@ -64,7 +64,7 @@ def build(base, output):
             b"if(e.key==='Escape'&&mapDrag){mapDrag=null;mapPaint();say":
                 b"if(e.key==='Escape'&&mapDrag){e.preventDefault();mapDrag=null;mapPaint();say",
             b"e.key.toLowerCase()==='d'&&!e.repeat&&!$('#modal').open":
-                b"e.key.toLowerCase()==='d'&&!e.repeat&&!window.alphaMappingDraft?.focused()&&!$('#modal').open",
+                b"e.key.toLowerCase()==='d'&&!e.repeat&&!window.alphaMappingDraft?.focused()&&tab==='stage'&&(!window.alphaKeyboard||window.alphaKeyboard.objectAction(e))&&!$('#modal').open",
             b"$('#mapTarget').onchange=e=>{selected=e.target.value;mapRegionIndex=0;mapAssetId='';renderMapping()}":
                 b"$('#mapTarget').onchange=e=>{window.alphaMappingDraft.select(e.target.value);mapRegionIndex=0;mapAssetId='';renderMapping()}",
             b"if(tab==='mapping'){let o=mapObject(),a=mapAssetFor(o),list=clone(mapRegions(o))":
@@ -138,7 +138,11 @@ def build(base, output):
         nudge = b"else if(tab==='stage'){let o=obj();if(o){let b=cameraBasis()"
         if data.count(nudge) != 1:
             raise ValueError('Cannot identify Stage nudge lock hook')
-        data = data.replace(nudge, b"else if(tab==='stage'){let o=obj();if(o&&(!window.alphaObjectSelection||window.alphaObjectSelection.canMove(o))){let b=cameraBasis()", 1)
+        data = data.replace(nudge, b"else if(tab==='stage'&&(!window.alphaKeyboard||window.alphaKeyboard.objectAction(e))){let o=obj();if(o&&(!window.alphaObjectSelection||window.alphaObjectSelection.canMove(o))){let b=cameraBasis()", 1)
+        timeline_nudge = b"else if(tab==='show'&&dx)"
+        if data.count(timeline_nudge) != 1:
+            raise ValueError('Cannot identify Timeline nudge command')
+        data = data.replace(timeline_nudge, b"else if((tab==='show'||tab==='stage'&&window.alphaKeyboard?.timelineFocused(e))&&dx)", 1)
         group_members = b"o.type==='projector'?groupPJ(o):moveGroups&&o.group?groupMembers(o):[o]"
         if data.count(group_members) != 2:
             raise ValueError('Cannot identify Stage move selection hooks')
@@ -236,7 +240,11 @@ def build(base, output):
         if data.count(layer_rows) != 1:
             raise ValueError('Cannot identify composition layer selector')
         data = data.replace(layer_rows, b"$$('#layers [data-layer]').forEach(b=>b.onclick=", 1)
-        modules = ['numeric.js', 'floating.js', 'object_editors.js', 'stage_tools.js', 'views.js', 'timeline.js', 'mapping_draft.js', 'projection_tools.js', 'feeds_outputs.js', 'designer_sync.js', 'specialist_tools.js', 'workspaces.js', 'object_selection.js', 'auxiliary_tools.js', 'detached_tools.js']
+        fit_objects = b"function fit(){let pts=[];for(let o of project.objects.filter(o=>o.visible))"
+        if data.count(fit_objects) != 1:
+            raise ValueError('Cannot identify Stage fit command')
+        data = data.replace(fit_objects, b"function fit(objects){let pts=[];for(let o of (Array.isArray(objects)?objects:project.objects).filter(o=>o.visible))", 1)
+        modules = ['numeric.js', 'floating.js', 'object_editors.js', 'stage_tools.js', 'views.js', 'timeline.js', 'mapping_draft.js', 'projection_tools.js', 'feeds_outputs.js', 'designer_sync.js', 'specialist_tools.js', 'workspaces.js', 'object_selection.js', 'auxiliary_tools.js', 'detached_tools.js', 'command_menu.js']
         scripts = []
         for name in modules:
             source = (REPO / 'updates/alpha' / name).read_bytes()

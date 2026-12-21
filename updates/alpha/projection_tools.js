@@ -135,6 +135,7 @@
     return result;
   };
   function openProjection() { tools.open('projection'); refreshProjection(true); }
+  context.openProjection = openProjection;
   document.querySelector('#hySub').addEventListener('click', event => {
     const pressed = event.target.closest('button');
     if (pressed?.textContent.trim() !== 'Проекция') return;

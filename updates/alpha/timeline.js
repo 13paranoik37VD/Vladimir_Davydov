@@ -29,6 +29,10 @@
   const dock = document.createElement('section');
   dock.id = 'alpha-timeline-dock';
   dock.setAttribute('aria-label','Таймлайн Stage');
+  dock.tabIndex = -1;
+  dock.addEventListener('pointerdown', event => {
+    if (!event.target.closest('input,textarea,select,button,[contenteditable]')) dock.focus({ preventScroll: true });
+  }, true);
   const grip = document.createElement('div');
   grip.className = 'alpha-timeline-grip';
   grip.setAttribute('role','separator');
@@ -104,6 +108,44 @@
     if(!collapsed && tab==='stage') renderShow();
     else updateHeader();
   }
+  let layerDrag = null;
+  function clearLayerDrag() {
+    show.querySelectorAll('.alpha-timeline-drop').forEach(row => row.classList.remove('alpha-timeline-drop'));
+    layerDrag = null;
+  }
+  function rowAt(event) {
+    const row = show.ownerDocument.elementFromPoint(event.clientX, event.clientY)?.closest('.tlrow');
+    return row && show.contains(row) ? row : null;
+  }
+  show.addEventListener('pointerdown', event => {
+    const label = event.target.closest('.tlrow > span');
+    const id = label?.parentElement.querySelector('[data-clip]')?.dataset.clip;
+    const timeline = showData().timelines.find(item => item.id === activeTL);
+    if (event.button !== 0 || !id || !timeline) return;
+    layerDrag = { pointer: event.pointerId, id, timeline, revision, x: event.clientX, y: event.clientY, moved: false };
+    label.setPointerCapture(event.pointerId);
+  }, true);
+  show.addEventListener('pointermove', event => {
+    if (layerDrag?.pointer !== event.pointerId) return;
+    if (!layerDrag.moved && Math.hypot(event.clientX - layerDrag.x, event.clientY - layerDrag.y) < 5) return;
+    layerDrag.moved = true; event.preventDefault();
+    show.querySelectorAll('.alpha-timeline-drop').forEach(row => row.classList.remove('alpha-timeline-drop'));
+    rowAt(event)?.classList.add('alpha-timeline-drop');
+  }, true);
+  show.addEventListener('pointerup', event => {
+    const drag = layerDrag;
+    if (!drag || drag.pointer !== event.pointerId) return;
+    const target = rowAt(event)?.querySelector('[data-clip]')?.dataset.clip;
+    clearLayerDrag();
+    if (!drag.moved || drag.revision !== revision || drag.timeline.id !== activeTL || !showData().timelines.includes(drag.timeline)) return;
+    const clips = drag.timeline.clips, from = clips.findIndex(item => item.id === drag.id), to = clips.findIndex(item => item.id === target);
+    if (from < 0 || to < 0 || from === to) return;
+    event.preventDefault(); event.stopImmediatePropagation();
+    activeClip = drag.id;
+    change(() => { const [clip] = clips.splice(from, 1); clips.splice(to, 0, clip); });
+    renderShow();
+  }, true);
+  for (const type of ['pointercancel', 'lostpointercapture']) show.addEventListener(type, clearLayerDrag, true);
   renderShow=function(){
     if(rendering)return;
     const previous=tab;
@@ -114,6 +156,7 @@
     if(tab==='stage')tab='show';
     try{originalRender.apply(this,arguments);}
     finally{tab=previous;rendering=false;}
+    for (const label of show.querySelectorAll('.tlrow > span[draggable]')) label.draggable = false;
     lastRevision=revision;lastProject=project;
     updateHeader();
   };
@@ -164,6 +207,7 @@
     },
   };
   const style=document.createElement('style');style.textContent=`
+    #alpha-timeline-dock .alpha-timeline-drop{outline:1px solid var(--accent);outline-offset:-1px}
     #alpha-timeline-dock {flex:none;min-height:31px;display:flex;flex-direction:column;background:var(--panel);border-top:1px solid var(--line);overflow:hidden}
     .alpha-timeline-grip {height:5px;flex-shrink:0;cursor:ns-resize;background:var(--line)}
     .alpha-timeline-grip:hover {background:var(--accent)}

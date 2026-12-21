@@ -27,6 +27,8 @@
   const viewbar = stage?.querySelector('.viewbar');
   if (!stage || !viewbar || !canvas) return;
   const primary = canvas;
+  primary.tabIndex = -1;
+  primary.addEventListener('pointerdown', () => primary.focus({ preventScroll: true }), true);
   const baseDraw = draw;
   const baseBasis = cameraBasis;
   const baseEngineStatus = engineStatus026;
@@ -221,6 +223,7 @@
   viewCount.addEventListener('change',()=>setCount(Number(viewCount.value)));
   viewbar.prepend(viewCount);
   scope.alphaViews = {
+    setCount(next) { viewCount.value = String(next); setCount(next); },
     capture() {
       views[active].camera = copyCamera(camera);
       return { count, active, expanded, cameras: views.map(view => copyCamera(view.camera)) };

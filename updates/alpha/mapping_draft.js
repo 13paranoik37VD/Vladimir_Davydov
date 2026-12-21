@@ -457,6 +457,11 @@
         session.addMedia([asset]); draft.mediaId = asset.id; draft.mediaFit = 'stretch';
       }));
     },
+    formContext() { return current?.tool.open ? current.id : null; },
+    activateForForm(id) {
+      const entry = contexts.get(id);
+      if (entry?.tool.open && current !== entry) activate(entry);
+    },
     leave: callback => resolveChanges([...contexts.values()], true).then(accepted => { if (accepted) callback(); }),
     validContext,
     restoreTools(snapshot) {

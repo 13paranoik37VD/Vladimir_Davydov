@@ -68,7 +68,7 @@
   refresh();
   document.addEventListener('keydown', event => {
     if ((event.code !== 'KeyF' && event.key?.toLowerCase() !== 'f') || event.repeat || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || tab !== 'stage' || event.defaultPrevented ||
-      event.target?.closest?.('input,textarea,select,[contenteditable],.alpha-floating-tool,#alpha-timeline-dock') || document.querySelector('dialog[open]')) return;
+      event.target?.closest?.('input,textarea,select,[contenteditable],.alpha-floating-tool,#alpha-timeline-dock') || (document.querySelector('dialog[open]') && (!scope.alphaLegacyDialog || scope.alphaLegacyDialog.blocksScene(event)))) return;
     event.preventDefault(); event.stopImmediatePropagation(); fitSelected();
   }, true);
   const style = document.createElement('style'); style.textContent = `

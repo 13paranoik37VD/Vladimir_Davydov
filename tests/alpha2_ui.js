@@ -8,6 +8,19 @@ await p.evaluate(()=>{ document.querySelectorAll('dialog').forEach(d=>d.close())
 await checkLayout(p);
 await p.setViewportSize({width:1366,height:800});
 await checkActions(p);
+await p.evaluate(()=>{
+ const picker=document.querySelector('option[value=en]').parentElement;
+ picker.value='en';picker.dispatchEvent(new Event('change'));
+});
+await p.reload();
+await p.waitForFunction(()=>window.alphaLocale && document.documentElement.lang==='en');
+await p.evaluate(()=>{
+ document.querySelectorAll('dialog').forEach(d=>d.close());
+ document.querySelector('#hySyncButton').click();
+});
+await p.waitForFunction(()=>document.querySelector('.hyRows b')?.textContent==='Entire project');
+assert.equal(await p.locator('.hyRows b').count(),6);
+assert.equal(await p.locator('.hyRows b').evaluateAll(nodes=>nodes.some(e=>/[а-яё]/i.test(e.textContent))),false);
 }finally{await b.close()}})()
 
 async function checkLayout(p){

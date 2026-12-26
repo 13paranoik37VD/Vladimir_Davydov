@@ -414,3 +414,11 @@ Timeline получил фиксированную колонку слоёв, т
 Далее — локализация.
 
 Предыдущий локальный коммит 89a68dc. Изменены native/macos/build_alpha.py, updates/alpha/local_editors.js, updates/alpha/detached_tools.js, updates/alpha/mapping_draft.js, updates/alpha/projection_tools.js, updates/alpha/command_menu.js, tests/alpha2_ui.js. Пройдены 26 наборов CJS и синтаксис изменённых JS. Стенд Designer и физическое оборудование не задействованы.
+
+## Alpha 2 · Localize dynamic tools and sync review in both languages
+
+Расширен общий словарь по фактическим строкам Stage, Timeline, Mapping, Feeds, параметров, обоих видов калибровки и панели Designer. Перевод динамических счётчиков, подсказок и подтверждений. В изолированном Chrome проверено сохранение English после перезагрузки и шесть направлений выбора состава передачи. Реальные ответы Designer и ОС требуют проверки на стенде.
+
+Далее — финальные сценарии, сборка и отчёт.
+
+Предыдущий локальный коммит 902abf6. Изменены updates/alpha/locale.js, tests/alpha2_ui.js. Пройдены 26 наборов CJS и синтаксис изменённых JS. Стенд Designer и физическое оборудование не задействованы.

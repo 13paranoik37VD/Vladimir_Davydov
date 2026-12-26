@@ -422,3 +422,11 @@ Timeline получил фиксированную колонку слоёв, т
 Далее — финальные сценарии, сборка и отчёт.
 
 Предыдущий локальный коммит 902abf6. Изменены updates/alpha/locale.js, tests/alpha2_ui.js. Пройдены 26 наборов CJS и синтаксис изменённых JS. Стенд Designer и физическое оборудование не задействованы.
+
+## Alpha 2 · Preserve manual references during recalculation and package Alpha 2 update
+
+Исключены совпадающие ручные метки. Автоматический перерасчёт сохраняет ручные и защищённые точки. Проверка 12 PJ в Chrome — с 42 P до 28 P при снижении цели, 10 C сохранены. Выделено окно настроек Timeline. Проверены три размера, изоляция, ZIP и имитации Bridge. Предыдущие опубликованные SHA 9c9a5d4, 415d984, 99a52b3. Итоговый отчёт docs/ALPHA_2.md.
+
+Далее — пользовательская приёмка на оборудовании и в Designer.
+
+Предыдущий локальный коммит 237bdd2. Изменены native/macos/build_alpha.py, updates/show0310.js, updates/universal_calibration_090.js, tests/alpha2_ui.js, docs/ALPHA_2.md, PROJECT_STATUS.md, ROADMAP.md. Пройдены 26 наборов CJS и синтаксис изменённых JS. Стенд Designer и физическое оборудование не задействованы.

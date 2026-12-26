@@ -102,6 +102,11 @@ async function checkActions(p){
  document.querySelector('#modal').close();alphaStageTools.tools.close('mapping');workspaceUI080.openUniversalCal();
  const q=s=>document.querySelector('[id$="'+s+'"]'),sel=q('calProjectors090');if(!sel)return [...document.querySelectorAll('select[multiple]')].map(e=>e.id);
  for(const o of sel.options)o.selected=true;sel.dispatchEvent(new Event('change'));q('calAuto090').click();
+ const initial=[...q('calPoint090').options].map(option=>option.value);
+ q('calAuto090').click();
+ if(initial.join()!==[...q('calPoint090').options].map(option=>option.value).join())throw Error('Repeated generation changed marker IDs');
+ q('calCount090').value='4';q('calAuto090').click();
+ if(q('calPoint090').options.length>=initial.length)throw Error('QuickCal count did not decrease');
  return [q('calStatus090').textContent,q('calPoint090').options.length]
  });
  console.log(cal);assert(cal[1]>0);assert.deepEqual(errors,[]);

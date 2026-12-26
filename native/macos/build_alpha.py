@@ -149,6 +149,7 @@ def build(base, output):
             data = data.replace(needle, replacement, 1)
         # Give each nested editor local DOM selectors and its own lifecycle.
         for signature, kind, mapping in [
+            ("$('#tlEdit').onclick=()=>{if(!tl)return;", 'timeline', False),
             ('function editClip(tl,c){', 'clip', False),
             ('function editLayerRegion(o,l){', 'layer', False),
             ('function uvStudio0514(o){', 'uv', True),
@@ -200,7 +201,7 @@ def build(base, output):
             b"let liveCursor=null,cursorRequest=null,nextPixel=null,cursorHeartbeat=null;":
                 b"let liveCursor=null,cursorRequest=null,nextPixel=null,cursorHeartbeat=null;\n let savedDraftSignature=JSON.stringify(draft);\n specialist.configure({dirty:()=>JSON.stringify(draft)!==savedDraftSignature,save:()=>save(),blocking:()=>busy||!!liveCursor});",
             b"function save(){change(()=>owner.universalCal090=structuredClone(draft))}":
-                b"function save(){change(()=>owner.universalCal090=structuredClone(draft));savedDraftSignature=JSON.stringify(draft)}",
+                b"function save(){change(()=>owner.universalCal090=structuredClone(draft));savedDraftSignature=JSON.stringify(draft);generated.clear()}",
             b"function checkSession(){\n  if(!$('#modal').open||owner!==project||!status.isConnected)":
                 b"function checkSession(){\n  specialist.assertValid();\n  if(!$('#modal').open||owner!==project||!status.isConnected)",
             b"if(busy)return;busy=true;const controls=[...box.querySelectorAll('input,button,select')];":

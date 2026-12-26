@@ -252,6 +252,10 @@ function openCal090(){
  let triangles=calTriangles090(target()),hit=[];
  let screenPoints=[];
  const picked=()=>draft.points.find(p=>p.id===pointId);
+ // Only replace unsaved proposals. Never recycle a transferred or manually edited reference.
+ const generated=new Set();
+ const coincides=(xyz,except)=>draft.points.some(p=>p.id!==except&&Math.hypot(...sub(p.xyz,xyz))<1e-5);
+ function duplicateWarning(){status.textContent=document.documentElement.lang==='en'?'A marker already exists here.':'В этой позиции уже есть метка.'}
  const selectedPj=()=>projectors.find(o=>o.id===lineupPj.value);
  const isLocked=()=>draft.locks.includes(selectedPj()?.id),geometryLocked=()=>draft.locks.length>0;
  const selectedProjectors=()=>projectors.filter(p=>draft.projectors.includes(p.id));
@@ -436,12 +440,15 @@ function openCal090(){
    if(!nearest||depth>nearest.depth)nearest={depth,xyz:blendPoint090(f.t,w)}
   }
   if(!nearest||!safePointEdit())return;
+  if(coincides(nearest.xyz))return duplicateWarning();
   pointId='d3pbq_'+crypto.randomUUID().replaceAll('-','').slice(0,24);
   draft.progress=[];draft.points.push({id:pointId,xyz:nearest.xyz,kind:$('#calKind090').value});ready=null;refresh()
  };
  $('#calEdit090').onclick=()=>{
   const inputs=[0,1,2].map(i=>$('#calCoord090_'+i)),xyz=inputs.map(e=>e.valueAsNumber),point=picked();
   if(!safePointEdit()||!point||!isPoint090(xyz)||!pointOnMesh090(xyz,triangles)){status.textContent='Укажи XYZ точки на поверхности выбранной модели.';return}
+  if(coincides(xyz,pointId))return duplicateWarning();
+  generated.delete(pointId);
   draft.progress=[];point.xyz=xyz;delete draft.measurements[pointId];ready=null;draft.results=draft.results.filter(r=>r.point!==pointId);refresh()
  };
  $('#calRemove090').onclick=()=>{
@@ -455,10 +462,17 @@ function openCal090(){
   try{
    const count=$('#calCount090').valueAsNumber;
    if(!Number.isInteger(count)||count<4||count>16)throw Error('Укажи от 4 до 16 точек.');
-   const proposed=calAutoPoints090(target(),selectedProjectors(),triangles,count,draft.points);
-   const novel=proposed.filter(p=>!draft.points.some(q=>Math.hypot(...sub(p.xyz,q.xyz))<1e-5)).slice(0,128-draft.points.length);
-   if(novel.length)draft.progress=[];
-   for(const p of novel)draft.points.push({id:'d3pbq_'+crypto.randomUUID().replaceAll('-','').slice(0,24),xyz:p.xyz,kind:p.kind});
+   const keep=draft.points.filter(p=>!generated.has(p.id)||draft.measurements[p.id]||draft.results.some(r=>r.point===p.id));
+   const proposed=calAutoPoints090(target(),selectedProjectors(),triangles,count,keep);
+   const next=proposed.map(p=>{
+    const same=draft.points.find(q=>generated.has(q.id)&&p.kind===q.kind&&Math.hypot(...sub(p.xyz,q.xyz))<1e-5);
+    return same||{id:'d3pbq_'+crypto.randomUUID().replaceAll('-','').slice(0,24),xyz:p.xyz,kind:p.kind}
+   });
+   const points=[...keep,...next];
+   if(JSON.stringify(points)!==JSON.stringify(draft.points))draft.progress=[];
+   draft.points=points;
+   generated.clear();
+   for(const p of next)generated.add(p.id);
    ready=null;pointId=draft.points[0]?.id;refresh();
    const short=selectedProjectors().filter(pj=>draft.points.filter(p=>p.kind!=='C'&&visibility.get(p.id)?.includes(pj.id)).length<count);
    const report='P: '+draft.points.filter(p=>p.kind!=='C').length+' · C: '+draft.points.filter(p=>p.kind==='C').length;
@@ -472,6 +486,7 @@ function openCal090(){
   (draft.measurements[pt.id]??={})[pj.id]=xyz;save();renderProgress()
  };
  async function plan(){
+  generated.clear();
   if(project.ice0528?.locked)throw Error('Сцена защищена Calibration Lock.');
   if(!draft.points.some(p=>p.kind!=='C')||!draft.projectors.length)throw Error('Расставь точки и выбери проекторы.');
   if(!draft.points.every(p=>pointOnMesh090(p.xyz,triangles)))throw Error('Координаты точки вышли за поверхность.');

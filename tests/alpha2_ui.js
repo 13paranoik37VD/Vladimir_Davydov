@@ -73,6 +73,18 @@ async function checkActions(p){
  uv.click();const c=document.querySelector('#uvCanvas0514'),toggle=document.querySelector('#uvFace0514 + label input');const before=c.toDataURL();toggle.click();return [before!==c.toDataURL(),c.width]
  });
  assert.deepEqual(uvResult,[true,512]);
+ const editors=await p.evaluate(()=>{
+  const model=project.objects.find(o=>o.name==='Folded');
+  const button=[...document.querySelectorAll('#mapping button')].find(b=>b.textContent.includes('UV'));
+  button.click();
+  const windows=[...document.querySelectorAll('[data-alpha-tool^="form:uv:"]')];
+  const first=windows[0].querySelector('#uvFace0514 + label input');
+  const second=windows[1].querySelector('#uvFace0514 + label input');
+  const result=[windows.length,first.checked,second.checked,model.faces.length];
+  alphaStageTools.tools.close('mapping');
+  return [...result,windows.some(node=>node.isConnected)];
+ });
+ assert.deepEqual(editors,[2,false,true,2,false]);
  const cal=await p.evaluate(()=>{
  document.querySelector('#modal').close();alphaStageTools.tools.close('mapping');workspaceUI080.openUniversalCal();
  const q=s=>document.querySelector('[id$="'+s+'"]'),sel=q('calProjectors090');if(!sel)return [...document.querySelectorAll('select[multiple]')].map(e=>e.id);

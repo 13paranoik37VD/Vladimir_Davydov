@@ -6,7 +6,7 @@
   if (!manager || (!scope.webkit?.messageHandlers?.d3pbNative && !scope.chrome?.webview)) return;
   const detached = new Map();
   const isMapping = id => id === 'mapping' || id.startsWith('mapping:');
-  const supported = id => id === 'objects' || id === 'layers' || id === 'check' || id === 'projection' || id === 'calibration' || isMapping(id) || scope.alphaSpecialist?.supports(id) || id.startsWith('object:');
+  const supported = id => id.startsWith('form:') || id === 'objects' || id === 'layers' || id === 'check' || id === 'projection' || id === 'calibration' || isMapping(id) || scope.alphaSpecialist?.supports(id) || id.startsWith('object:');
   function send(entry, kind, value = {}) {
     try {
       const channel = entry.popup.webkit?.messageHandlers?.d3pbNative || entry.popup.chrome?.webview;

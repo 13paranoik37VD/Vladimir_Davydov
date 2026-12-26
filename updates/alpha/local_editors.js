@@ -25,6 +25,79 @@
   const originalRestore = manager.restore.bind(manager);
   let context = null;
 
+  // Legacy callbacks keep their own selectors, including after detachment.
+  const forms = new Map();
+  scope.alphaForm = function (kind, mapping = false) {
+    const owner = project;
+    const parent = mapping ? scope.alphaMappingDraft.formContext() : null;
+    const key = 'form:' + kind + ':' + uid();
+    const frame = document.createElement('section');
+    frame.className = 'alpha-local-editor';
+    const title = document.createElement('div');
+    title.className = 'heading';
+    const name = document.createElement('span');
+    title.append(name);
+    const panel = document.createElement('section');
+    panel.className = 'alpha-specialist-shell';
+    const content = document.createElement('div');
+    content.className = 'alpha-specialist-body';
+    const error = document.createElement('p');
+    error.className = 'alpha-specialist-error';
+    error.setAttribute('role','alert');
+    const actions = document.createElement('div');
+    actions.className = 'row alpha-specialist-footer';
+    const cancel = document.createElement('button'), apply = document.createElement('button');
+    actions.append(cancel,apply);
+    panel.append(content,error,actions);
+    frame.append(title,panel);
+    const aliases = new Map([['#modal',panel],['#modalTitle',name],['#modalBody',content],['#modalOK',apply],['#modalCancel',cancel],['#modalError010',error]]);
+    const query = selector => aliases.get(selector) || panel.querySelector(selector) || scope.alphaDetached?.query(selector) || document.querySelector(selector);
+    const all = selector => [...panel.querySelectorAll(selector.replace(/^#modalBody /,''))];
+    function close() {
+      if (!panel.open) return;
+      panel.open = false;
+      forms.delete(key);
+      panel.dispatchEvent(new Event('close'));
+      scope.alphaDetached?.dock(key);
+      manager.unregister(key);
+    }
+    function activate(event) {
+      if (owner !== project || (parent && !scope.alphaMappingDraft.hasSession(parent, session))) {
+        event.stopImmediatePropagation();
+        error.textContent = 'Проект или черновик изменился. Открой редактор заново.';
+        return;
+      }
+      if (parent) scope.alphaMappingDraft.activateForForm(parent);
+    }
+    const session = parent && scope.alphaMappingDraft.session(parent);
+    for (const type of ['pointerdown','click','input','change','focusin']) content.addEventListener(type,activate,true);
+    panel.close = close;
+    cancel.textContent = 'Отмена';
+    cancel.onclick = close;
+    frame.addEventListener('keydown',event => {
+      if (event.key === 'Escape' && !event.defaultPrevented) { event.stopPropagation(); close(); }
+    });
+    function open(label, html, action, confirm = 'OK') {
+      name.textContent = label;
+      content.innerHTML = html;
+      actions.hidden = !action;
+      actions.style.display = action ? '' : 'none';
+      apply.className = 'primary';
+      apply.textContent = confirm;
+      apply.onclick = event => {
+        activate(event);
+        if (event.cancelBubble) return;
+        try { if (action() !== false) close(); }
+        catch (exception) { error.textContent = exception.message; }
+      };
+      panel.open = true;
+      forms.set(key,{parent,close});
+      const index = forms.size % 8;
+      manager.register(key,frame,{x:60+index*26,y:85+index*28,width:Math.min(innerWidth-60,880),height:Math.min(innerHeight-110,680)});
+      manager.open(key);
+    }
+    return {modal:open,$:query,$$:all};
+  };
   function release() {
     if (!context) return;
     context = null;
@@ -38,18 +111,23 @@
     release();
   }
   manager.close = function (key) {
+    if (forms.has(key)) return forms.get(key).close();
+    for (const form of forms.values()) if (form.parent === key) form.close();
     if (key === id) { closeForm(); return; }
     if (context?.mapping === key) closeForm();
     return originalClose(key);
   };
   manager.capture = function () {
     const snapshot = originalCapture();
+    for (const key of forms.keys()) delete snapshot.tools[key];
+    if (forms.has(snapshot.active)) snapshot.active = forms.get(snapshot.active).parent;
     delete snapshot.tools[id];
     if (snapshot.active === id) snapshot.active = context?.mapping || null;
     return snapshot;
   };
   manager.restore = function (...args) {
     closeForm();
+    for (const form of forms.values()) form.close();
     return originalRestore(...args);
   };
   dialog.addEventListener('close', () => { if (!dialog.open) release(); });

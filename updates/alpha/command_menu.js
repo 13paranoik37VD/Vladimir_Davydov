@@ -54,7 +54,6 @@
   ]);
   trigger('Проекция', () => [
     command('Проектирование проекции', stage.openProjection),
-    command('Авторасстановка', () => (scope.alphaDetached?.query('#fillPJ019') || document.getElementById('fillPJ019')).click()),
     ...(obj()?.type === 'projector' ? [command('Параметры проектора', () => stage.editors.open(obj()))] : []),
   ]);
   trigger('Мэппинг', () => [

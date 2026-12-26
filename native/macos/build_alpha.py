@@ -147,6 +147,19 @@ def build(base, output):
             if data.count(needle) != 1:
                 raise ValueError('Cannot identify Mapping hook: ' + needle.decode())
             data = data.replace(needle, replacement, 1)
+        # Give each nested editor local DOM selectors and its own lifecycle.
+        for signature, kind, mapping in [
+            ('function editClip(tl,c){', 'clip', False),
+            ('function editLayerRegion(o,l){', 'layer', False),
+            ('function uvStudio0514(o){', 'uv', True),
+            ('function meshDialog0216(){', 'mesh', True),
+            ('function openRouter(){', 'router', True),
+        ]:
+            start = signature.encode()
+            if data.count(start) != 1:
+                raise ValueError('Missing nested editor: ' + signature)
+            local = "const {modal,$,$$}=window.alphaForm('%s',%s);" % (kind, str(mapping).lower())
+            data = data.replace(start, start + local.encode(), 1)
         designer_hooks = {
             b"function openTechnicalSnapshot070(){":
                 b"workspaceUI080.openTechnicalImport=openTechnicalSnapshot070;\n function openTechnicalSnapshot070(){",

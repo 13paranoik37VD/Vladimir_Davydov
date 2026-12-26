@@ -406,3 +406,11 @@ Timeline получил фиксированную колонку слоёв, т
 Далее — редакторы и меню.
 
 Предыдущий локальный коммит 5f6c543. Изменены updates/show0310.js, updates/universal_calibration_090.js, tests/universal_geometry_090.cjs. Пройдены 26 наборов CJS и синтаксис изменённых JS. Стенд Designer и физическое оборудование не задействованы.
+
+## Alpha 2 · Isolate nested Mapping and timeline editors and simplify projection commands
+
+Собственные окна и локальный поиск элементов для UV Studio, Mesh Warp, Multi-screen, параметров клипов и регионов слоёв. Auto Blend доступен из Calibration, групповая настройка свёрнута. В Chrome проверены две UV Studio с разными состояниями сетки, закрытие с родительским Mapping и три разрешения. Финальный вариант меню повторно проверяется при сборке.
+
+Далее — локализация.
+
+Предыдущий локальный коммит 89a68dc. Изменены native/macos/build_alpha.py, updates/alpha/local_editors.js, updates/alpha/detached_tools.js, updates/alpha/mapping_draft.js, updates/alpha/projection_tools.js, updates/alpha/command_menu.js, tests/alpha2_ui.js. Пройдены 26 наборов CJS и синтаксис изменённых JS. Стенд Designer и физическое оборудование не задействованы.

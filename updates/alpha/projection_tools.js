@@ -48,7 +48,21 @@
       if (!commands.contains(control)) commands.append(control);
     }
   }
-  projection.append(commands, metrics);
+  // The calibration menu owns Auto Blend. Keep its original click handler.
+  const blend = commands.querySelector('#blendPJ019');
+  if (blend) blend.classList.add('alpha-legacy-command');
+  const advanced = document.createElement('details');
+  const summary = document.createElement('summary');
+  summary.textContent = 'Групповые операции';
+  advanced.append(summary);
+  const batch = document.createElement('div');
+  batch.className = 'row alpha-projection-commands';
+  for (const id of ['batchPJ','allPJ019','normalPJ019','rollPJ019']) {
+    const control = commands.querySelector('#'+id);
+    if (control) batch.append(control);
+  }
+  advanced.append(batch);
+  projection.append(commands, advanced, metrics);
   const picker = document.createElement('select');
   picker.setAttribute('aria-label', 'Проектор для параметров');
   const projectorRow = document.createElement('div');

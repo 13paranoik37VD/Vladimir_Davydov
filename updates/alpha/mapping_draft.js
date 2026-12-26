@@ -467,6 +467,8 @@
         session.addMedia([asset]); draft.mediaId = asset.id; draft.mediaFit = 'stretch'; initialize(draft, asset);
       }));
     },
+    session(id) { return contexts.get(id)?.draft; },
+    hasSession(id, session) { return session && contexts.get(id)?.draft === session && session.owner === project; },
     formContext() { return current?.tool.open ? current.id : null; },
     activateForForm(id) {
       const entry = contexts.get(id);

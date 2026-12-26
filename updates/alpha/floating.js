@@ -149,6 +149,15 @@
     open(id) {
       const tool = this.tools.get(id);
       if (!tool) return;
+      // Offset coincident title bars on first open, preserving saved layouts.
+      if (!tool.open && !tool.detached && !this.restoring) {
+        const others = [...this.tools.values()].filter(item => item.open && !item.detached);
+        for (let i = 0; i < others.length; i++) {
+          const {x, y} = tool.bounds;
+          if (!others.some(item => Math.abs(item.bounds.x - x) < 20 && Math.abs(item.bounds.y - y) < 20)) break;
+          tool.bounds = {...tool.bounds, x: x + 24, y: y + 28};
+        }
+      }
       tool.open = true;
       tool.minimized = false;
       tool.element.hidden = false;

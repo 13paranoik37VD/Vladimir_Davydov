@@ -8,7 +8,7 @@ import subprocess
 import tempfile
 
 VERSION = '1.0.0'
-TITLE = 'D3 Project Builder 1.0.0 Alpha'
+TITLE = 'D3 Project Builder 1.0.0 Alpha 2'
 IDENTIFIER = 'local.d3pb.projectbuilder.alpha100'
 PORT = '8768'
 REPO = Path(__file__).resolve().parents[2]
@@ -33,7 +33,7 @@ def build(base, output):
         contents = app / 'Contents'
         res = contents / 'Resources'
         plist = {**original, 'CFBundleName': TITLE, 'CFBundleDisplayName': TITLE,
-                 'CFBundleIdentifier': IDENTIFIER, 'CFBundleVersion': VERSION, 'CFBundleShortVersionString': VERSION}
+                 'CFBundleIdentifier': IDENTIFIER, 'CFBundleVersion': '1.0.0a2', 'CFBundleShortVersionString': VERSION}
         (contents / 'Info.plist').write_bytes(plistlib.dumps(plist))
         bundle = (REPO / 'updates/show0310.js').read_bytes()
         python = (REPO / 'updates/show0310.py').read_bytes()
@@ -336,11 +336,12 @@ def build(base, output):
         if text.count(dispatch) != 1:
             raise ValueError('Cannot identify bridge dispatch')
         text = text.replace(dispatch, dispatch + "                if path.startswith('/bridge/update/'):\n                    raise ValueError('Updates are disabled in Alpha')\n", 1)
-        text = text.replace("'Application Support'/'D3 Project Builder'", "'Application Support'/'" + TITLE + "'")
+        text = text.replace("'Application Support'/'D3 Project Builder'", "'Application Support'/'" + TITLE.removesuffix(" 2") + "'")
         compile(text, str(bridge), 'exec')
         bridge.write_text(text)
         swift = (REPO / 'native/macos/D3PBDesktop.swift').read_text()
         swift = swift.replace('8766', PORT).replace('D3 Project Builder', TITLE)
+        swift = swift.replace('Application Support/' + TITLE, 'Application Support/D3 Project Builder 1.0.0 Alpha')
         needle = '        env["PYTHONUNBUFFERED"] = "1"'
         if swift.count(needle) != 1:
             raise ValueError('Cannot identify native environment')

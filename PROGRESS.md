@@ -342,3 +342,11 @@
 - `updates/show0310.py`: Windows обнаруживает только объявленные `_d3director._tcp.local.` через zeroconf, разрешает IPv4 и подтверждает сервер существующим read-only Designer API. Сохраняются ограничение числа записей, дедупликация и штатный путь macOS DNS-SD; перебор портов отсутствует. `native/windows/requirements.txt` и инструкция установки добавлены.
 - macOS-сборка выполнена. SHA-256 архива `e24ab8d1019e484b1ddf12084394c4e497fd225a9a4ea149f0a56c2e9e115826`. Windows-архив исходников с runtime и инструкцией: `c290c0f3642b2e149fde15aeb5f3d1fc88094a7199df2fbd8b887fa7b50e713a`. Проверки UI, регрессии и операции Designer не запускались по указанию владельца; Windows SDK недоступен.
 - Следующий шаг — самостоятельная приёмка владельцем по docs/ALPHA_ACCEPTANCE.md, компиляция Windows и проработка самостоятельных вложенных редакторов. Коммит: `Support advertised Designer discovery on Windows`.
+
+## Alpha 2 · Streamline Stage commands and window access
+
+Резервная ветка backup/alpha-before-alpha2 от bd4aec3. Аудит Stage выявил отдельные команды движка и ориентации, перенесены в Виды. Добавлен переход к открытым окнам, уменьшено наложение заголовков. Feeds без изменений. Alpha 2 заменяет предыдущую Alpha по ID и использует её данные.
+
+Далее — QuickCal.
+
+Предыдущий локальный коммит bd4aec3. Изменены native/macos/build_alpha.py, updates/alpha/stage_tools.js, updates/alpha/command_menu.js, updates/alpha/floating.js. Пройдены 26 наборов CJS и синтаксис изменённых JS. Стенд Designer и физическое оборудование не задействованы.

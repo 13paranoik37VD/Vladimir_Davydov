@@ -36,7 +36,7 @@
       { label: 'Проектор', action: () => command('addPJ') },
     ];
   }
-  function stageMenu(object) {
+  function stageMenu(object, context = false) {
     const items = [];
     if (object) {
       items.push(
@@ -49,7 +49,7 @@
     items.push(
       { label: 'Создать объект', children: creationActions },
       { label: 'Список объектов', action: () => tools.open('objects') },
-      { label: 'Показать всю сцену', action: () => command('fit') },
+      ...(context ? [{ label: 'Показать всю сцену', action: () => command('fit') }] : []),
       { label: 'Закрыть все инструменты', action: () => tools.closeAll() },
     );
     return items;
@@ -89,7 +89,7 @@
     if (moved) return;
     const object = pickObject(event);
     if (object) selectObject(object);
-    menu.open(stageMenu(object), event.clientX, event.clientY);
+    menu.open(stageMenu(object, true), event.clientX, event.clientY);
   }, true);
   canvas.addEventListener('dblclick', event => {
     if (tab === 'stage') inspectorFor(pickObject(event));

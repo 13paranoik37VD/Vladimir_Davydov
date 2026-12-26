@@ -32,6 +32,15 @@
     const objects = scope.alphaObjectSelection?.objects().filter(object => object.visible) || [];
     if (objects.length) fit(objects); else fit();
   }
+  // Keep the original handlers and dynamic engine/camera state.
+  const secondary = ['engine026', 'view055'].map(id => document.getElementById(id)).filter(Boolean);
+  for (const control of secondary) control.classList.add('alpha-legacy-command');
+  function openTools() {
+    return [...stage.tools.tools.values()].filter(tool => tool.open).map(tool => {
+      const title = tool.heading.querySelector('span')?.textContent || tool.heading.firstChild.textContent;
+      return command(title.trim() || tool.id, () => stage.tools.open(tool.id));
+    });
+  }
   trigger('Объекты', stage.objectMenu);
   trigger('Виды', () => [
     command('Один вид', () => onStage(() => views.setCount(1))),
@@ -39,9 +48,15 @@
     command('Четыре вида', () => onStage(() => views.setCount(4))),
     null, command('Приблизить выделенное · F', () => onStage(fitSelected)),
     command('Вписать сцену', () => onStage(() => fit())),
+    ...secondary.map(control => command(control.textContent, () => control.click())),
+    ...(openTools().length ? [null, { label: 'Открытые окна', children: openTools }] : []),
     command('Проверить сцену', () => switchTab('check')),
   ]);
-  trigger('Проекция', () => [command('Проектирование проекции', stage.openProjection)]);
+  trigger('Проекция', () => [
+    command('Проектирование проекции', stage.openProjection),
+    command('Авторасстановка', () => document.getElementById('fillPJ019').click()),
+    ...(obj()?.type === 'projector' ? [command('Параметры проектора', () => stage.editors.open(obj()))] : []),
+  ]);
   trigger('Мэппинг', () => [
     command('Редактор мэппинга', () => switchTab('mapping')),
     command('Слои / композиция', () => switchTab('layers')),

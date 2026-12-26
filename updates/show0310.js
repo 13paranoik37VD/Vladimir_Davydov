@@ -1790,7 +1790,15 @@ updateButton.type='button';updateButton.textContent='GitHub Updates';updateButto
   };
   window.d3pbNativeReady051=()=>{nav.classList.add('d3pbHidden050');nav.style.setProperty('display','none','important');return true};
   // Quit hooks are registered independently before optional native menus.
-  try{channel.postMessage({kind:'menus',groups:hybridMenus(groups)})}catch(e){console.warn('Native menu fallback',e)}
+  window.alphaRefreshMenus=()=>{
+   const localized=hybridMenus(groups);
+   if(window.alphaLocale)for(const group of localized){
+    group.title=window.alphaLocale.translate(group.title);
+    for(const item of group.items)item.title=window.alphaLocale.translate(item.title)
+   }
+   channel.postMessage({kind:'menus',groups:localized})
+  };
+  try{window.alphaRefreshMenus()}catch(e){console.warn('Native menu fallback',e)}
  }
 
 // D3PB058: explicit per-projector screen bindings; legacy project targets are not guessed.
@@ -4039,6 +4047,7 @@ function hybridLabels(){
  '1 · Arena / projectors':'1 · Арена и проекторы','+ Ice surface':'+ Ледовая площадка','Assign visible PJ':'Назначить видимые проекторы','Allocate PJ feeds':'Распределить выходы','Corner radius (m)':'Радиус углов (м)','Raster safety margin (%)':'Запас растра (%)','Target lineup points / projector':'Опорных точек на проектор','Candidate step (m)':'Шаг поиска (м)','Calculate points + mesh':'Рассчитать точки и сетку','Commit as Screen2 OBJ':'Сохранить в сцене как Screen2 OBJ','2 · Marker map':'2 · Карта маркеров','Map rotation':'Поворот карты','Projector filter':'Фильтр проекторов','All PJ':'Все проекторы','Reset view':'Сбросить вид','Монтажная карта / Print':'Монтажная карта для печати','Debug print':'Техническая карта','Plan JSON':'План JSON','Test PNGs':'Тестовые PNG','3 · Measured points / tape calculator':'3 · Измерения рулетками','Distance A (m)':'От A (м)','Distance B (m)':'От B (м)','Compute XY':'Вычислить XY','Add measured + recalc':'Добавить и пересчитать','Exclude + recalc':'Исключить и пересчитать','Read calibration':'Прочитать калибровку','Transfer P (preview)':'Предпросмотр передачи P','Export tablet controller':'Экспорт пульта планшета','Unlock planning':'Снять блокировку','Lock calibration':'Заблокировать калибровку','5 · Seam verification / Dynamic Blend':'5 · Контроль швов и Dynamic Blend','Control marker':'Контрольная точка',Projector:'Проектор','Save measurement':'Сохранить измерение','Export seam report':'Отчёт по швам','Blend preview only':'Предпросмотр смешивания','Preview & apply Dynamic Blend':'Просмотр и применение Dynamic Blend','+ Projectors · Auto Layout':'+ Авторасстановка проекторов'
  }
 }
+window.alphaLabels=hybridLabels();
 function hybridMenus(groups){
  const labels=hybridLabels(),translate=x=>Object.hasOwn(labels,x)?labels[x]:x;
  return groups.map(g=>({title:translate(g.title),items:g.items.map(i=>({...i,title:translate(i.title)}))}))

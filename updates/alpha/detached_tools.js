@@ -121,6 +121,7 @@
     if (entry.tool.element.ownerDocument !== doc) doc.body.append(doc.adoptNode(entry.tool.element));
     else if (!doc.body.contains(entry.tool.element)) doc.body.append(entry.tool.element);
     scope.alphaNumeric?.attach(popup);
+    scope.alphaLocale?.attach(doc);
     if (!entry.listening) {
       entry.listening = true;
       popup.addEventListener('focus', () => manager.focus(entry.tool.id));

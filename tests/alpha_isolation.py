@@ -52,7 +52,8 @@ def exercise(stable, alpha):
         subprocess.run(['/usr/bin/codesign', '--verify', '--deep', '--strict', app], check=True)
     stable_info, alpha_info = [plistlib.loads((app / 'Contents/Info.plist').read_bytes()) for app in (stable, alpha)]
     assert stable_info['CFBundleIdentifier'] != alpha_info['CFBundleIdentifier']
-    assert alpha_info['CFBundleShortVersionString'] == '1.0.0'
+    assert alpha_info['CFBundleShortVersionString'] == alpha_info['CFBundleVersion'] == '1.0.0'
+    assert alpha_info['CFBundleDisplayName'] == alpha_info['CFBundleName'] == 'D3 Project Builder 1.0.0'
     assert '8768' in (alpha / 'Contents/Resources/D3PBDesktop.swift').read_text()
     assert '8767' in (stable / 'Contents/Resources/D3PBDesktop.swift').read_text()
     with tempfile.TemporaryDirectory() as temp:
@@ -61,7 +62,7 @@ def exercise(stable, alpha):
         assert ports[0] != ports[1]
         processes = []
         try:
-            for app, support, port in zip((stable, alpha), ('D3 Project Builder 0.9.0', 'D3 Project Builder 1.0.0 Alpha'), ports):
+            for app, support, port in zip((stable, alpha), ('D3 Project Builder 0.9.0', 'D3 Project Builder 1.0.0'), ports):
                 processes.append(start(app, home, support, port))
             info = [wait_info(proc, port) for proc, port in zip(processes, ports)]
             assert [i['version'] for i in info] == ['0.9.0', '1.0.0']
@@ -70,6 +71,7 @@ def exercise(stable, alpha):
                 return request(ports[index], '/bridge/show/0310', {'op': op, **kwargs}, info[index]['token'])
             assert [call(i, 'version')['bridgeVersion'] for i in (0, 1)] == ['0.9.0', '1.0.0']
             roots = [Path(call(i, 'workspaceInfo')['root']) for i in (0, 1)]
+            assert roots[1].name == 'D3 Project Builder 1.0.0'
             assert roots[0] != roots[1] and all(root.is_relative_to(home) for root in roots)
             project = {'format': 1, 'projectId300': 'isolation-test', 'name': 'Stable test', 'objects': []}
             stable_path = Path(call(0, 'projectSave', project=project, verify=True)['path'])
@@ -97,7 +99,7 @@ def exercise(stable, alpha):
             assert stable_path.read_bytes() == original
             for i, value in enumerate((project, copy)):
                 request(ports[i], '/bridge/recovery', {'project': value}, info[i]['token'])
-            paths = [home / 'Library/Application Support' / name / 'recovery.d3pb' for name in ('D3 Project Builder 0.9.0', 'D3 Project Builder 1.0.0 Alpha')]
+            paths = [home / 'Library/Application Support' / name / 'recovery.d3pb' for name in ('D3 Project Builder 0.9.0', 'D3 Project Builder 1.0.0')]
             assert [json.loads(p.read_bytes()) for p in paths] == [project, copy]
             assert request(ports[1], '/bridge/recovery', token=info[1]['token'])['project'] == copy
             assert call(1, 'updateCheck')['available'] is False

@@ -31,7 +31,7 @@ final class AlphaToolWindows: NSObject, NSWindowDelegate, WKNavigationDelegate, 
         let h = min(visible.height, max(180, CGFloat(features.height?.doubleValue ?? 540)))
         let frame = NSRect(x: visible.midX - w / 2, y: visible.midY - h / 2, width: w, height: h)
         let panel = NSWindow(contentRect: frame, styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
-        panel.title = "D3 Project Builder Alpha"
+        panel.title = "D3 Project Builder 1.0.0"
         panel.isReleasedWhenClosed = false
         panel.minSize = NSSize(width: 280, height: 160)
         panel.contentView = child

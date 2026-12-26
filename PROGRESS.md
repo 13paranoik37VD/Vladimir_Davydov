@@ -438,3 +438,7 @@ Timeline получил фиксированную колонку слоёв, т
 Далее — проверка в нативном окне владельцем.
 
 Предыдущий локальный коммит ade9b89. Изменены updates/alpha/timeline.js, tests/alpha2_ui.js. Пройдены 26 наборов CJS и синтаксис изменённых JS. Стенд Designer и физическое оборудование не задействованы.
+
+## D3 Project Builder 1.0.0
+
+База 0de813a. Обновлены native/macos/build_alpha.py, AlphaToolWindows.swift, updates/alpha/detached_tools.js, updates/show0310.js и .py, tests/alpha_isolation.py, README.md и downloads. Обе копии извлечены из ZIP, сверены с оригиналами и прошли codesign. Пройдены 26 CJS, alpha2_ui.js и alpha_isolation.py. Запуск 1.0.0 и порт 8768 подтверждены. Физические выходы и Designer повторно не проверялись. Далее — публикация и проверка состава выпусков.

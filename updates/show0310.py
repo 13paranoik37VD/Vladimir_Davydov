@@ -1,7 +1,7 @@
 import json, math, re, base64, ntpath, threading, os
 SHOW_VERSION='1.0.0'
 SHOW_UPDATE_LOCK=threading.Lock()
-APP_FOLDER='D3 Project Builder 1.0.0 Alpha'
+APP_FOLDER='D3 Project Builder 1.0.0'
 SUPPORT_FOLDER=APP_FOLDER
 from d3pb_show037 import REMOTE as OLD, valid_text, integer, number, name, show037
 # Fixed, typed remote operations only. No user-supplied code.

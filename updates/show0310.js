@@ -216,7 +216,7 @@ const appVersion=VERSION;
      const item=document.createElement('button');item.type='button';item.className='projectCard300';item.textContent=row.name+' · локальная библиотека';
      item.onclick=()=>homeAction300(async()=>{if(row.id===projectID300(project)){home300.close();return}await activate300(await readArchive300(row.id))});appendDelete080(list,item,row,false)
     }
-    status.textContent='Projects: '+rows.length+(failed.length?' · не скопировано: '+failed.length:'')+' · Документы / D3 Project Builder 1.0.0 Alpha';
+    status.textContent='Projects: '+rows.length+(failed.length?' · не скопировано: '+failed.length:'')+' · Документы / D3 Project Builder 1.0.0';
    }catch(e){
     if(home300?.open&&generation===homeGeneration){list.replaceChildren(...originalCards);status.textContent='Папка Projects недоступна: '+e.message+' · используется прежняя библиотека'}
    }

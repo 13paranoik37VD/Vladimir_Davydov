@@ -136,7 +136,7 @@
     const popup = scope.open('', 'd3pb-alpha-' + encodeURIComponent(id), 'popup=yes,width=' + width + ',height=' + height);
     if (!popup) { say('Не удалось открыть отдельное окно.', 'warn'); return; }
     const label = [...tool.heading.childNodes].filter(node => node.nodeType === Node.TEXT_NODE || node.tagName === 'SPAN').map(node => node.textContent).join(' ').trim();
-    const entry = { popup, tool, title: label || 'D3 Project Builder Alpha', listening: false };
+    const entry = { popup, tool, title: label || 'D3 Project Builder 1.0.0', listening: false };
     detached.set(id, entry); tool.detached = true; tool.native = frame || tool.native || null;
     tool.detachButton.textContent = '↙'; tool.detachButton.title = 'Вернуть инструмент в главное окно'; tool.detachButton.setAttribute('aria-label', tool.detachButton.title);
     manager.save(tool);

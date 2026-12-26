@@ -1,4 +1,4 @@
-"""Build an isolated D3 Project Builder 1.0.0 from a signed 0.9.0 bundle."""
+"""Build an isolated D3 Project Builder 1.0.1 from a signed 0.9.0 bundle."""
 import argparse
 import hashlib
 from pathlib import Path
@@ -7,10 +7,10 @@ import re
 import subprocess
 import tempfile
 
-VERSION = '1.0.0'
-TITLE = 'D3 Project Builder 1.0.0'
-IDENTIFIER = 'local.d3pb.projectbuilder.alpha100'
-PORT = '8768'
+VERSION = '1.0.1'
+TITLE = 'D3 Project Builder 1.0.1'
+IDENTIFIER = 'local.d3pb.projectbuilder.preview101'
+PORT = '8769'
 REPO = Path(__file__).resolve().parents[2]
 
 
@@ -39,7 +39,7 @@ def build(base, output):
         python = (REPO / 'updates/show0310.py').read_bytes()
         if len(bundle) > 600000 or len(python) > 524288 or b'</script' in bundle.lower():
             raise ValueError('Candidate exceeds integration limits')
-        if b"SHOW_VERSION='1.0.0'" not in python:
+        if b"SHOW_VERSION='1.0.1'" not in python:
             raise ValueError('Candidate bridge version mismatch')
         compile(python, 'd3pb_show0310.py', 'exec')
         (res / 'd3pb_show0310.py').write_bytes(python)
@@ -51,9 +51,26 @@ def build(base, output):
         prefix, suffix = data.split(begin, 1)
         _, suffix = suffix.split(end, 1)
         data = prefix + begin + bundle.rstrip() + b'\n' + end + suffix
-        data = data.replace(b"const VERSION='0.9.0'", b"const VERSION='1.0.0'", 1)
-        if b"const VERSION='1.0.0'" not in data:
+        data = data.replace(b"const VERSION='0.9.0'", b"const VERSION='1.0.1'", 1)
+        if b"const VERSION='1.0.1'" not in data:
             raise ValueError('Cannot identify editor version')
+        # Extend the signed seed editor in memory. Keep the radius in local metres.
+        surface_fields = [
+            ("type==='surface'?{width:60,height:30,", "type==='surface'?{width:60,height:30,cornerRadius:0,"),
+            ("fnum('Ширина · м','width',o,.001,10000,.1)+fnum('Высота · м','height',o,.001,10000,.1)",
+             "fnum('Ширина · м','width',o,.001,10000,o.type==='surface'?'any':.1)+fnum('Высота · м','height',o,.001,10000,o.type==='surface'?'any':.1)"),
+            ("fnum('Полотно W · px','pxW',o,1,1000000,1,true)",
+             "fnum('Радиус углов · м','cornerRadius',o,0,Math.min(o.width,o.height)/2,'any')+fnum('Полотно W · px','pxW',o,1,1000000,1,true)"),
+            ("target[parts[0]]=v});", "target[parts[0]]=v;if(o.type==='surface'&&['width','height','cornerRadius'].includes(k))o.cornerRadius=surfaceRadius101(o)});"),
+            ("if(o.type==='ring'||o.type==='curve')o.cols=Math.max(o.cols,",
+             "if(o.type==='surface')o.cornerRadius=surfaceRadius101(o,x.cornerRadius);if(o.type==='ring'||o.type==='curve')o.cols=Math.max(o.cols,"),
+            ("function mesh(o,contour=true){",
+             "function surfaceRadius101(o,r=o.cornerRadius){return Number.isFinite(r)?clamp(r,0,Math.min(o.width,o.height)/2):0}\nfunction mesh(o,contour=true){"),
+        ]
+        for before, after in surface_fields:
+            if data.count(before.encode()) != 1:
+                raise ValueError('Cannot identify surface field ' + before)
+            data = data.replace(before.encode(), after.encode(), 1)
         legacy_calculator = b'(function calculator0218(){'
         if data.count(legacy_calculator) != 1:
             raise ValueError('Cannot identify legacy calculator')
@@ -251,7 +268,7 @@ def build(base, output):
             "document.getElementById('iceSurface0528').hyPlan=draft": "$('#iceSurface0528').hyPlan=draft",
             "status(o.name+' уже сохранён как Screen2 OBJ.');return": "markSaved();status(o.name+' уже сохранён как Screen2 OBJ.');return",
             "sig=project.ice0528.signature;status(o.name+' сохранён": "sig=project.ice0528.signature;markSaved();status(o.name+' сохранён",
-            "sid=$('#iceSurface0528').value;readMap();draft=null;sig=null;manual=[];excluded=[];render()": "if(specialist.dirty()&&!confirm('Отменить черновик текущей поверхности?')){$('#iceSurface0528').value=sid;return}sid=$('#iceSurface0528').value;readMap();draft=null;sig=null;manual=[];excluded=[];markSaved();render()",
+            "sid=$('#iceSurface0528').value;surfaceDefaults();readMap();draft=null;sig=null;manual=[];excluded=[];render()": "if(specialist.dirty()&&!confirm('Отменить черновик текущей поверхности?')){$('#iceSurface0528').value=sid;return}sid=$('#iceSurface0528').value;surfaceDefaults();readMap();draft=null;sig=null;manual=[];excluded=[];markSaved();render()",
             "$('#modal').close();openIce0528();return false": "sid=p.id;readMap();draft=null;sig=null;manual=[];excluded=[];markSaved();render();return false",
             "const p=make('surface',n,{width:w,height:h,pxW,pxH,rot:[-90,0,0]});change(":
                 "if(specialist.dirty()&&!confirm('Отменить предыдущий черновик калибровки и создать новую поверхность?'))return false;const p=make('surface',n,{width:w,height:h,pxW,pxH,rot:[-90,0,0]});change(",
@@ -338,7 +355,7 @@ def build(base, output):
         seed.write_bytes(data)
         bridge = res / 'bridge.py'
         text = bridge.read_text()
-        text, changes = re.subn(r"(?m)^VERSION\s*=\s*['\"]"+re.escape(base_version)+r"['\"]", "VERSION = '1.0.0'", text, count=1)
+        text, changes = re.subn(r"(?m)^VERSION\s*=\s*['\"]"+re.escape(base_version)+r"['\"]", "VERSION = '1.0.1'", text, count=1)
         if changes != 1:
             raise ValueError('Cannot identify native bridge version')
         needle = "                        from d3pb_mapping_update import update"
@@ -351,7 +368,7 @@ def build(base, output):
         dispatch = '            with LOCK:\n'
         if text.count(dispatch) != 1:
             raise ValueError('Cannot identify bridge dispatch')
-        text = text.replace(dispatch, dispatch + "                if path.startswith('/bridge/update/'):\n                    raise ValueError('Updates are disabled in 1.0.0')\n", 1)
+        text = text.replace(dispatch, dispatch + "                if path.startswith('/bridge/update/'):\n                    raise ValueError('Updates are disabled in 1.0.1')\n", 1)
         text = text.replace("'Application Support'/'D3 Project Builder'", "'Application Support'/'" + TITLE + "'")
         compile(text, str(bridge), 'exec')
         bridge.write_text(text)
@@ -360,7 +377,7 @@ def build(base, output):
         needle = '        env["PYTHONUNBUFFERED"] = "1"'
         if swift.count(needle) != 1:
             raise ValueError('Cannot identify native environment')
-        swift = swift.replace(needle, needle+'\n        env["D3PB_PREVIEW"] = "alpha100"\n        env["D3PB_HOME"] = support.path',1)
+        swift = swift.replace(needle, needle+'\n        env["D3PB_PREVIEW"] = "preview101"\n        env["D3PB_HOME"] = support.path',1)
         needle = '        try fm.createDirectory(at: support, withIntermediateDirectories: true)'
         if swift.count(needle) != 1:
             raise ValueError('Cannot identify preview editor directory')

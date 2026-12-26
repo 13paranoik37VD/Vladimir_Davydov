@@ -323,6 +323,7 @@ Position · m|Позиция · м
 Rotation · °|Поворот · °
 Width · m|Ширина · м
 Height · m|Высота · м
+Corner radius · m|Радиус углов · м
 Canvas W · px|Полотно W · px
 Canvas H · px|Полотно H · px
 ✓ Projection target|✓ Цель проекции

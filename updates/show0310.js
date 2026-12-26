@@ -216,7 +216,7 @@ const appVersion=VERSION;
      const item=document.createElement('button');item.type='button';item.className='projectCard300';item.textContent=row.name+' · локальная библиотека';
      item.onclick=()=>homeAction300(async()=>{if(row.id===projectID300(project)){home300.close();return}await activate300(await readArchive300(row.id))});appendDelete080(list,item,row,false)
     }
-    status.textContent='Projects: '+rows.length+(failed.length?' · не скопировано: '+failed.length:'')+' · Документы / D3 Project Builder 1.0.0';
+    status.textContent='Projects: '+rows.length+(failed.length?' · не скопировано: '+failed.length:'')+' · Документы / D3 Project Builder 1.0.1';
    }catch(e){
     if(home300?.open&&generation===homeGeneration){list.replaceChildren(...originalCards);status.textContent='Папка Projects недоступна: '+e.message+' · используется прежняя библиотека'}
    }
@@ -744,6 +744,13 @@ function open0310(prefill={}){
   for(const o of raw){const n=key(o.name);if(!n||names.has(n))throw Error('Повторяющееся имя Stage: '+o.name);names.add(n);const k=kind(o);
    if(!k){unsupported.push({name:o.name,type:o.type});continue}
    const expected=resolution(o).slice();
+   const shape=rounded101(o);
+   if(shape){
+    const [x,y,z]=o.rot,rot=Math.abs(Math.abs(x)-90)<=1e-6&&Math.abs(y)<=1e-6&&Math.abs(z)<=1e-6?[-x,0,0]:o.rot.slice();
+    meshes.push({name:o.name,kind:k,expected,body:{id:o.id,name:o.name,type:'model',meshRole0517:k,
+     pos:o.pos.slice(),rot,scale:o.scale,pxW:expected[0],pxH:expected[1],...clone(shape.model)}});
+    continue;
+   }
    if(complex(o)){meshes.push({name:o.name,kind:k,expected,body:{...Object.fromEntries(fields.filter(x=>o[x]!==undefined).map(x=>[x,clone(o[x])])),...(cubeUVMode0520(o)?{uvExport0515:cubeUVMode0520(o)}:{}),...(iceDesign0531(o)?{rot:iceRotation0531(o)}:{}),meshRole0517:k}});continue}
    const q={id:o.id,name:o.name,kind:k,pos:o.pos.slice(),rot:o.rot.slice(),resolution:expected};
    if(k==='projector'){q.aim=o.aim.slice();q.throw=o.throw;q.shift=[o.shiftX||0,o.shiftY||0];q.roll=o.roll||0;const t=pjTargets058(o)[0],k=t&&kind(t);if(t?.visible&&['led','surface'].includes(k)){q.target=t.id;q.targetKind=k;q.targetName=t.name}}
@@ -2139,8 +2146,8 @@ function installProjectionView0510(){
    return clean(out)
   }
   function intersection(p,q){if(p.length<3||q.length<3)return [];let r=p;for(let i=0;i<q.length&&r.length;i++)r=clip(r,a=>orient(q[i],q[(i+1)%q.length],a));return r}
-  function boundary(w,h,r){
-   if(![w,h,r].every(Number.isFinite)||w<.1||h<.1||w>500||h>500||r<0||r>=Math.min(w,h)/2)throw Error('Ice dimensions / corner radius out of range');
+  function boundary(w,h,r,surface=false){
+   if(![w,h,r].every(Number.isFinite)||r<0||(surface?(w<.001||h<.001||w>10000||h>10000||r>Math.min(w,h)/2):(w<.1||h<.1||w>500||h>500||r>=Math.min(w,h)/2)))throw Error('Ice dimensions / corner radius out of range');
    if(r<eps)return [[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]];
    const p=[],n=Math.max(8,Math.min(64,Math.ceil(Math.PI*r/2/.25)));
    for(const [x,y,start] of [[w/2-r,-h/2+r,-90],[w/2-r,h/2-r,0],[-w/2+r,h/2-r,90],[-w/2+r,-h/2+r,180]])for(let i=0;i<=n;i++){const t=(start+90*i/n)*Math.PI/180;p.push([round(x+r*Math.cos(t)),round(y+r*Math.sin(t))])}
@@ -2452,6 +2459,26 @@ function installProjectionView0510(){
  }
 
 
+ // One planar outline for Stage, picking and calibration. Triangulate for OBJ / Designer.
+ const surfaceCache101=new WeakMap(),baseMesh101=mesh;
+ function rounded101(o){
+  if(o.type!=='surface'||!o.cornerRadius)return null;
+  const r=surfaceRadius101(o),w=o.width,h=o.height;
+  if(r<1e-7)return null;
+  const cached=surfaceCache101.get(o);
+  if(cached&&cached.w===w&&cached.h===h&&cached.r===r)return cached;
+  const outline=iceM0528.boundary(w,h,r,true),model=iceM0528.triangulate(outline,[],w,h);
+  const display=[{v:model.vertices.slice(0,outline.length),uv:model.uvs.slice(0,outline.length)}];
+  const triangles=model.faces.map(f=>({v:f.map(([i])=>model.vertices[i]),uv:f.map(([,j])=>model.uvs[j])}));
+  const entry={w,h,r,model,display,triangles};
+  surfaceCache101.set(o,entry);
+  return entry;
+ }
+ mesh=function(o,contour=true){
+  const shape=rounded101(o);
+  return shape?(contour?shape.triangles:shape.display):baseMesh101.apply(this,arguments);
+ };
+
  // Ice Calibration Studio integration. Planning has no side effects until Commit.
  const iceM0528=iceMath0528();
  function iceName0528(n){return String(n).replace(/[^A-Za-z0-9_-]/g,'_').replace(/^[^A-Za-z0-9]+/,'').slice(0,60)||'ICE'}
@@ -2667,6 +2694,8 @@ function installProjectionView0510(){
   let ep={host:'',port:80,root:''};try{Object.assign(ep,JSON.parse(localStorage.getItem('d3pb-endpoint')||'{}'));ep.root=localStorage.getItem('d3pb-mesh-root:'+ep.host)||''}catch{}
   const own=()=>{if(project!==owner||!$('#modal').open)throw Error('Проект или окно изменилось');};
   const source=()=>project.objects.find(o=>o.id===sid);
+  const surfaceDefaults=()=>{const o=source();if(o?.type==='surface')cfg.radius=(o.cornerRadius||0)*o.scale};
+  if(!existing)surfaceDefaults();
   const status=s=>{log=s;if($('#iceStatus0528'))$('#iceStatus0528').textContent=s};
   const locked=()=>!!project.ice0528?.locked;
   const val=id=>Number($('#'+id).value);
@@ -2816,7 +2845,7 @@ function installProjectionView0510(){
    status('Dynamic Blend применён по readback. Проверь белое / серое поле и контрольные C.');render()
   }
   function render(){
-   const choices=project.objects.filter(iceEligible0528);if(!choices.some(o=>o.id===sid)){sid=choices[0]?.id||'';readMap();draft=null;sig=null;manual=[];excluded=[]}
+   const choices=project.objects.filter(iceEligible0528);if(!choices.some(o=>o.id===sid)){sid=choices[0]?.id||'';surfaceDefaults();readMap();draft=null;sig=null;manual=[];excluded=[]}
    const o=source(),saved=project.ice0528,lock=locked(),isSaved=!!saved&&saved.surfaceId===sid;
    const options=choices.map(o=>'<option value="'+safe(o.id)+'" '+(o.id===sid?'selected':'')+'>'+safe(o.name)+'</option>').join('');
    const pjs=o?icePJs0528(o):[],table=draft?'<div style="max-height:200px;overflow:auto"><table style="width:100%;font-size:12px"><tr><th>Projector</th><th>P</th><th>Edge</th><th>Shared</th><th>Span</th><th>Control</th><th>Check</th></tr>'+draft.stats.map(s=>'<tr><td>'+safe(s.name)+'</td><td>'+s.count+'</td><td>'+s.edge+'</td><td>'+s.shared+'</td><td>'+Math.round(s.span*100)+'%</td><td>'+s.control+'</td><td>'+safe(s.warning||'OK')+'</td></tr>').join('')+'</table></div>':'';
@@ -2833,7 +2862,7 @@ function installProjectionView0510(){
    '<details class="section"><summary>5 · Seam verification / Dynamic Blend</summary><p class="note">Для каждой C измерь отклонение реального перекрестия от физической точки по двум локальным осям в миллиметрах, отдельно для каждого PJ. Это независимый тест, не RMS QuickCal.</p><div class="formgrid"><div><label>Control marker</label><select id="iceCheckID0528">'+control.map(t=>'<option value="'+safe(t.id)+'">'+safe(t.id)+'</option>').join('')+'</select></div><div><label>Projector</label><select id="iceCheckPJ0528"></select></div><div><label>ΔX (mm)</label><input id="iceDX0528" type="number" value="0"></div><div><label>ΔY (mm)</label><input id="iceDY0528" type="number" value="0"></div></div><div class="row"><button id="iceCheckSave0528">Save measurement</button><button id="iceCheckReport0528">Export seam report</button><label>Допуск (мм)<input id="iceTol080" type="number" min="1" max="100" step="1" value="'+(err?.toleranceMm??20)+'"></label><button id="iceTolSave080">Сохранить допуск</button></div><p>'+ (err?err.measured+'/'+err.seams.length+' fully measured · '+err.partial+' partial · '+err.passed+' pass · '+err.failed+' exceed '+err.toleranceMm+' mm':'No saved plan')+'</p>'+(err?'<div style="max-height:180px;overflow:auto"><table style="width:100%;font-size:12px"><tr><th>Seam</th><th>Checks</th><th>Max mm</th><th>Result</th></tr>'+err.seams.map(s=>'<tr><td>'+safe(s.a+' / '+s.b)+'</td><td>'+s.errors.length+'/'+s.checks.length+'</td><td>'+(s.max===null?'—':s.max.toFixed(1))+'</td><td>'+(s.pass===true?'PASS':s.pass===false?'FAIL':'Pending')+'</td></tr>').join('')+'</table></div>':'')+
    '<label>Blend neighbours — review actual overlap, symmetric list, ≤11 neighbours each</label><textarea id="iceAdj0528" rows="5" style="width:100%">'+safe((draft?.neighbours||[]).map(r=>r.name+'='+r.include.join(',')).join('\n'))+'</textarea><label>Reference projector manually set to Exclude in Designer</label><select id="iceModeSource0528">'+(draft?.stats||[]).map(t=>'<option>'+safe(t.name)+'</option>').join('')+'</select><div class="row"><button id="iceBlendPreview0532">Blend preview only</button><button id="iceBlend0528">Preview &amp; apply Dynamic Blend</button></div></details><pre id="iceStatus0528" style="white-space:pre-wrap;max-height:130px;overflow:auto">'+safe(log)+'</pre>',null,'Close');
    const on=(id,fn)=>{const b=$('#'+id);if(b)b.onclick=action(fn)};
-   document.getElementById('iceSurface0528').hyPlan=draft;$('#iceSurface0528').onchange=()=>{if(lock){$('#iceSurface0528').value=sid;status('План защищён; используй копию.');return}sid=$('#iceSurface0528').value;readMap();draft=null;sig=null;manual=[];excluded=[];render()};
+   document.getElementById('iceSurface0528').hyPlan=draft;$('#iceSurface0528').onchange=()=>{if(lock){$('#iceSurface0528').value=sid;status('План защищён; используй копию.');return}sid=$('#iceSurface0528').value;surfaceDefaults();readMap();draft=null;sig=null;manual=[];excluded=[];render()};
    for(const id of ['iceR0528','iceMargin0528','iceN0528','iceSpacing0528']){$('#'+id).disabled=lock;$('#'+id).onchange=()=>{cfg={...cfg,radius:val('iceR0528'),margin:val('iceMargin0528')/100,count:Math.round(val('iceN0528')),spacing:val('iceSpacing0528')};if(!lock){draft=null;sig=null;status('Настройки изменились. При сохранении сетка будет пересчитана.')}};}
    on('iceNew0528',()=>{if(lock)throw Error('Сначала копия / unlock');modal('New ice surface','<div class="formgrid"><label>Name<input id="iceNewName0528" value="'+safe(uniqueSurface054('ICE'))+'"></label><label>Length (m)<input id="iceNewW0528" type="number" value="60"></label><label>Width (m)<input id="iceNewH0528" type="number" value="30"></label><label>Raster W<input id="iceNewPX0528" type="number" value="3840"></label><label>Raster H<input id="iceNewPY0528" type="number" value="1920"></label></div>',()=>{const n=validSurfaceName054($('#iceNewName0528').value),w=val('iceNewW0528'),h=val('iceNewH0528'),pxW=val('iceNewPX0528'),pxH=val('iceNewPY0528');if(project.objects.some(o=>o.name.toLowerCase()===n.toLowerCase())||![w,h].every(n=>n>=.1&&n<=500)||![pxW,pxH].every(n=>Number.isInteger(n)&&n>0&&n<=32768))throw Error('Invalid dimensions / duplicate name');const p=make('surface',n,{width:w,height:h,pxW,pxH,rot:[-90,0,0]});change(()=>{project.objects.push(p);project.target=p.id;selected=p.id});$('#modal').close();openIce0528();return false},'Create')});
    on('iceAssign0528',()=>{if(lock||!o)throw Error('Выбери незаблокированный лёд');if(confirm('Назначить все видимые проекторы только на '+o.name+'? Другие цели этих проекторов будут заменены локально.')){change(()=>project.objects.filter(p=>p.visible&&p.type==='projector').forEach(p=>p.targetIds058=[o.id]));draft=null;sig=null;render()}});

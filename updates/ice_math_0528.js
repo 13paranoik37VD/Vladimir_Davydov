@@ -13,8 +13,8 @@
    return clean(out)
   }
   function intersection(p,q){if(p.length<3||q.length<3)return [];let r=p;for(let i=0;i<q.length&&r.length;i++)r=clip(r,a=>orient(q[i],q[(i+1)%q.length],a));return r}
-  function boundary(w,h,r){
-   if(![w,h,r].every(Number.isFinite)||w<.1||h<.1||w>500||h>500||r<0||r>=Math.min(w,h)/2)throw Error('Ice dimensions / corner radius out of range');
+  function boundary(w,h,r,surface=false){
+   if(![w,h,r].every(Number.isFinite)||r<0||(surface?(w<.001||h<.001||w>10000||h>10000||r>Math.min(w,h)/2):(w<.1||h<.1||w>500||h>500||r>=Math.min(w,h)/2)))throw Error('Ice dimensions / corner radius out of range');
    if(r<eps)return [[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]];
    const p=[],n=Math.max(8,Math.min(64,Math.ceil(Math.PI*r/2/.25)));
    for(const [x,y,start] of [[w/2-r,-h/2+r,-90],[w/2-r,h/2-r,0],[-w/2+r,h/2-r,90],[-w/2+r,-h/2+r,180]])for(let i=0;i<=n;i++){const t=(start+90*i/n)*Math.PI/180;p.push([round(x+r*Math.cos(t)),round(y+r*Math.sin(t))])}

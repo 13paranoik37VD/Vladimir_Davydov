@@ -430,3 +430,11 @@ Timeline получил фиксированную колонку слоёв, т
 Далее — пользовательская приёмка на оборудовании и в Designer.
 
 Предыдущий локальный коммит 237bdd2. Изменены native/macos/build_alpha.py, updates/show0310.js, updates/universal_calibration_090.js, tests/alpha2_ui.js, docs/ALPHA_2.md, PROJECT_STATUS.md, ROADMAP.md. Пройдены 26 наборов CJS и синтаксис изменённых JS. Стенд Designer и физическое оборудование не задействованы.
+
+## Alpha 2 · Move Stage timeline controls into the existing project header
+
+Панель Timeline переехала в свободный промежуток шапки Stage. Команды, которые не помещаются, открываются через ⋯. Внизу остались шкала, слои, клипы, изменение высоты и сворачивание. В Chrome проверены 65 ширин RU и EN без роста шапки. Собранный HTML прошёл alpha2_ui.js с воспроизведением, паузой, остановкой, масштабом и сворачиванием. Подпись macOS и ZIP проверены. Архив D3_Project_Builder_Alpha_2_Timeline_macos.zip, SHA-256 3e62dcd8df3606b2d8b02bcf61cdb299eced1ab7e153806d67502602230290dd.
+
+Далее — проверка в нативном окне владельцем.
+
+Предыдущий локальный коммит ade9b89. Изменены updates/alpha/timeline.js, tests/alpha2_ui.js. Пройдены 26 наборов CJS и синтаксис изменённых JS. Стенд Designer и физическое оборудование не задействованы.

@@ -5,6 +5,7 @@ let p=await b.newPage({viewport:{width:1366,height:800}});p.on('pageerror',e=>co
 await p.route('**/*',r=>r.request().resourceType()==='document'?r.fulfill({contentType:'text/html',body:fs.readFileSync(process.argv[2])}):r.abort());
 await p.goto('http://127.0.0.1:18767/');await p.waitForFunction(()=>window.alphaLocale && window.alphaStageTools);
 await p.evaluate(()=>{ document.querySelectorAll('dialog').forEach(d=>d.close()); switchTab('stage'); renderShow(); });
+await checkTimelineHeader(p);
 await checkLayout(p);
 await p.setViewportSize({width:1366,height:800});
 await checkActions(p);
@@ -112,3 +113,53 @@ async function checkActions(p){
  console.log(cal);assert(cal[1]>0);assert.deepEqual(errors,[]);
 }
 
+
+async function checkTimelineHeader(p){
+ const errors=[];p.on('pageerror',e=>errors.push(e.message));
+ await p.evaluate(()=>{setProject(demo());switchTab('stage');renderShow()});
+ const more=p.locator('header .alpha-timeline-bar [aria-controls]');
+ await more.click();
+ await p.locator('#tlAdd').click();
+ await p.locator('#transportAdd').click();
+ await p.keyboard.press('Escape');
+ const bar=p.locator('header .alpha-timeline-bar');
+ await bar.locator('button').filter({hasText:'▶'}).click({timeout:2000});
+ await p.waitForFunction(()=>document.querySelector('.alpha-timeline-timecode').textContent!=='00:00:00:00',null,{timeout:2500});
+ await bar.locator('button').filter({hasText:'Ⅱ'}).click({timeout:2000});
+ await bar.locator('button').filter({hasText:'■'}).click({timeout:2000});
+ assert.equal(await bar.locator('output').innerText(),'00:00:00:00');
+ await p.locator('.alpha-timeline-toggle').click();
+ assert(!await p.locator('.tlgrid').isVisible());
+ await more.click();
+ await p.locator('.alpha-timeline-overflow button').filter({hasText:/^\+$/}).click({timeout:2000});
+ await p.keyboard.press('Escape');
+ await p.locator('.alpha-timeline-toggle').click();
+ assert.equal(await p.locator('.tlgrid').evaluate(e=>e.style.minWidth),'200%');
+ await more.click();await p.locator('.alpha-timeline-overflow button').last().click();
+ await p.keyboard.press('Escape');
+ for(const width of [720,800,1024,1280,1366,1440,1560,1600,1720,1920,2560]){
+  await p.setViewportSize({width,height:800});
+  await p.waitForTimeout(70);
+  const metrics=await bar.evaluate(b=>{
+   const slot=b.parentElement,h=slot.parentElement;
+   const height=h.offsetHeight;
+   const old=slot.style.minWidth,style=h.className;
+   slot.style.minWidth='0px';h.classList.remove('alpha-tight-transport');
+   const baseline=h.offsetHeight;
+   slot.style.minWidth=old;h.className=style;
+   return {height,baseline,space:slot.clientWidth,used:b.scrollWidth};
+  });
+  assert(metrics.height<=metrics.baseline && metrics.used<=metrics.space+1,JSON.stringify({width,...metrics}));
+  await more.click();
+  assert(await p.locator('.alpha-timeline-timecode').isVisible());
+  assert(await p.locator('#clipAdd').isVisible());
+  assert(await p.locator('#tlAdd').isVisible());
+  await p.keyboard.press('Escape');
+  assert(!await p.locator('#tlAdd').isVisible());
+ }
+ await p.setViewportSize({width:1366,height:800});
+ await p.evaluate(()=>{switchTab('feed')});
+ assert(!await bar.isVisible());
+ await p.evaluate(()=>{switchTab('stage')});
+ assert.deepEqual(errors,[]);
+}

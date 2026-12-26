@@ -442,3 +442,6 @@ Timeline получил фиксированную колонку слоёв, т
 ## D3 Project Builder 1.0.0
 
 База 0de813a. Обновлены native/macos/build_alpha.py, AlphaToolWindows.swift, updates/alpha/detached_tools.js, updates/show0310.js и .py, tests/alpha_isolation.py, README.md и downloads. Обе копии извлечены из ZIP, сверены с оригиналами и прошли codesign. Пройдены 26 CJS, alpha2_ui.js и alpha_isolation.py. Запуск 1.0.0 и порт 8768 подтверждены. Физические выходы и Designer повторно не проверялись. Далее — публикация и проверка состава выпусков.
+
+## Очистка версий
+Опубликован bcd1517 с двумя ZIP. Исправлено имя Readme.md в документации. Сохранена локальная резервная копия Git, убран отдельный архив 0.6.1. Обе установки проверены по подписи и содержимому. Alpha-версии перемещены в Корзину после переноса документов. Далее — выпуск двух версий в GitHub Releases.

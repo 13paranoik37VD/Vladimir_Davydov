@@ -34,3 +34,15 @@ assert.equal(api.calSeams090(plan,visibility)[0].pass,true);
 plan.measurements.c.b=[0,.03,0];assert.equal(api.calSeams090(plan,visibility)[0].pass,false);
 delete plan.measurements.c.b;assert.equal(api.calSeams090(plan,visibility)[0].pass,false);
 console.log('Universal cube, plane, ring geometry, self-occlusion, shared points and independent seam measurements OK');
+const folded={...cube,vertices:[[-2,-1,0],[0,-1,.6],[2,-1,0],[-2,1,0],[0,1,.6],[2,1,0]],faces:[[0,1,4,3],[1,2,5,4]].map(f=>f.map(i=>[i,-1]))};
+for(const model of [folded,cube,shapes[1]]){
+ const mesh=api.calTriangles090(model), cams=[pj('a',[0,0,9],model),pj('b',[1,0,9],model)];
+ const points=api.calAutoPoints090(model,cams,mesh,6);
+ assert.equal(points.filter(p=>p.kind==='P').length,6);
+ assert.equal(points.filter(p=>p.kind==='C').length,1);
+ assert.deepEqual(api.calAutoPoints090(model,cams,mesh,6,points),[]);
+ for(const p of points){
+  assert(api.pointOnMesh090(p.xyz,mesh));
+  for(const q of points)if(q!==p)assert(Math.hypot(...p.xyz.map((x,i)=>x-q.xyz[i]))>.08);
+ }
+}

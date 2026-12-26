@@ -78,7 +78,7 @@
    for(let i=0;i<nx;i++)for(let j=0;j<ny;j++)push([-w/2+(i+.5)*w/nx,-h/2+(j+.5)*h/ny]);
    for(const p of manual){if(!inside(poly,p))throw Error('Measured point outside ice');push(p,'manual');const q=cand.find(q=>dist(q.p,p)<1e-5);if(q)q.manual=true}
    const minSep=Math.max(.02,Math.min(w,h)*.006);
-   const valid=(c,rows)=>!selected.includes(c)&&rows.every(q=>dist(c.p,q.p)>minSep);
+   const valid=(c,rows)=>!selected.includes(c)&&selected.every(q=>dist(c.p,q.p)>minSep)&&rows.every(q=>dist(c.p,q.p)>minSep);
    const select=c=>{if(c&&!selected.includes(c))selected.push(c)};
    for(const c of cand.filter(c=>c.manual))select(c);
    const forPJ=i=>selected.filter(c=>c.ids.includes(i));
@@ -93,11 +93,11 @@
    }
    // Independent control points are not sent as lineup points.
    const controls=[];
-   for(const {i,j,q} of pairs){if(controls.some(c=>c.ids.includes(i)&&c.ids.includes(j)))continue;const r=selected.filter(c=>c.ids.includes(i)||c.ids.includes(j)),opts=cand.filter(c=>c.ids.includes(i)&&c.ids.includes(j)&&valid(c,r)&&!controls.includes(c));opts.sort((a,b)=>Math.min(...r.map(x=>dist(b.p,x.p)),Math.max(w,h))-Math.min(...r.map(x=>dist(a.p,x.p)),Math.max(w,h)));if(opts[0])controls.push(opts[0])}
-   for(let i=0;i<ps.length;i++){if(controls.some(c=>c.ids.includes(i)))continue;const r=forPJ(i),opts=cand.filter(c=>c.ids.includes(i)&&valid(c,r)&&!controls.includes(c));opts.sort((a,b)=>{const score=c=>Math.min(...r.map(q=>dist(q.p,c.p)),Math.max(w,h))*(1+.1*c.ids.length);return score(b)-score(a)});if(opts[0])controls.push(opts[0])}
+   for(const {i,j,q} of pairs){if(controls.some(c=>c.ids.includes(i)&&c.ids.includes(j)))continue;const r=selected.filter(c=>c.ids.includes(i)||c.ids.includes(j)),opts=cand.filter(c=>c.ids.includes(i)&&c.ids.includes(j)&&valid(c,r)&&controls.every(q=>dist(c.p,q.p)>minSep));opts.sort((a,b)=>Math.min(...r.map(x=>dist(b.p,x.p)),Math.max(w,h))-Math.min(...r.map(x=>dist(a.p,x.p)),Math.max(w,h)));if(opts[0])controls.push(opts[0])}
+   for(let i=0;i<ps.length;i++){if(controls.some(c=>c.ids.includes(i)))continue;const r=forPJ(i),opts=cand.filter(c=>c.ids.includes(i)&&valid(c,r)&&controls.every(q=>dist(c.p,q.p)>minSep));opts.sort((a,b)=>{const score=c=>Math.min(...r.map(q=>dist(q.p,c.p)),Math.max(w,h))*(1+.1*c.ids.length);return score(b)-score(a)});if(opts[0])controls.push(opts[0])}
    const ids=(c,i,role)=>({id:(role==='control'?'C':'P')+String(i+1).padStart(3,'0'),local:c.p,world:world(f,c.p).map(round),projectors:c.ids.map(k=>names[k]),kind:role==='control'?'control':c.edge?'edge':c.ids.length>1?'shared':c.manual?'measured':'internal',manual:c.manual});
    const points=selected.map((c,i)=>ids(c,i,'lineup')),checks=controls.map((c,i)=>ids(c,i,'control'));
-   const stats=ps.map((j,i)=>{const r=forPJ(i),a=area(safe[i]),span=a?Math.min(1,area(hull(r.map(c=>c.p)))/a):0,edgeCount=r.filter(c=>c.edge).length;return {name:j.name,id:j.id,count:r.length,edge:edgeCount,shared:r.filter(c=>c.ids.length>1).length,span,area:area(foot[i]),control:controls.filter(c=>c.ids.includes(i)).length,warning:r.length<count||span<.35?'Insufficient points / spread':!edgeCount&&foot[i].some(edge)?'No reachable edge point':''}});
+   const stats=ps.map((j,i)=>{const r=forPJ(i),a=area(safe[i]),span=a?Math.min(1,area(hull(r.map(c=>c.p)))/a):0,edgeCount=r.filter(c=>c.edge).length;return {name:j.name,id:j.id,count:r.length,edge:edgeCount,shared:r.filter(c=>c.ids.length>1).length,span,area:area(foot[i]),control:controls.filter(c=>c.ids.includes(i)).length,warning:r.length<count||span<.35?'Insufficient points / spread':!edgeCount&&foot[i].some(edge)?(safe[i].some(edge)?'Нет доступной краевой точки с учётом исключений и интервала':'Край вне безопасной зоны растра'):''}});
    const neighbours=ps.map((j,i)=>({name:j.name,id:j.id,include:ps.filter((k,l)=>l!==i&&area(intersection(foot[i],foot[l]))>1e-5).map(k=>k.name)}));
    const seams=pairs.map(({i,j,area:a})=>({a:names[i],b:names[j],area:a,points:points.filter(p=>p.projectors.includes(names[i])&&p.projectors.includes(names[j])).map(p=>p.id),checks:checks.filter(p=>p.projectors.includes(names[i])&&p.projectors.includes(names[j])).map(p=>p.id)}));
    let covered=0,total=0;for(let x=0;x<100;x++)for(let y=0;y<50;y++){const p=[(x+.5)*w/100-w/2,(y+.5)*h/50-h/2];if(inside(poly,p)){total++;if(foot.some(q=>inside(q,p)))covered++}}

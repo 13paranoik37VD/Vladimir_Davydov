@@ -30,35 +30,67 @@ function calVisibility090(o,local,projectors,tris){
 function calRayMesh090(o,triangles=calTriangles090(o)){
  return triangles.map(t=>t.map(p=>world(o,p))).map(([a,b,c])=>({a,e1:sub(b,a),e2:sub(c,a)}))
 }
-function calAutoPoints090(o,ps,triangles,count=10){
+function calAutoPoints090(o,ps,triangles,count=6,existing=[]){
  const rays=calRayMesh090(o,triangles),unique=new Map();
- // Preserve vertices and add interior samples to spread reference points across large faces.
- const stride=Math.max(1,Math.ceil(triangles.length/160));
+ const divisions=Math.max(1,Math.min(24,Math.floor(Math.sqrt(1800/triangles.length))));
+ const stride=Math.max(1,Math.ceil(triangles.length/500));
  for(let i=0;i<triangles.length;i+=stride){
-  const t=triangles[i];
-  for(const p of [...t,blendPoint090(t,[1/3,1/3,1/3])]){
-   const k=p.map(n=>Math.round(n*1e6)).join(',');
-   if(!unique.has(k))unique.set(k,p)
+  for(let u=0;u<=divisions;u++)for(let v=0;v<=divisions-u;v++){
+   const xyz=blendPoint090(triangles[i],[u/divisions,v/divisions,(divisions-u-v)/divisions]);
+   unique.set(xyz.map(n=>Math.round(n*1e6)).join(','),xyz)
   }
  }
  if(rays.length*unique.size*Math.max(ps.length,1)>16000000)throw Error('Слишком сложная модель для автоматического поиска. Используй ручные точки.');
- const items=[...unique.values()].map(xyz=>({xyz,projectors:calVisibility090(o,xyz,ps,rays)})).filter(p=>p.projectors.length);
- const chosen=[];
- for(const pj of ps){
-  const pool=items.filter(p=>p.projectors.includes(pj.id));
-  const selected=()=>chosen.filter(p=>p.projectors.includes(pj.id));
-  while(pool.length&&selected().length<count&&chosen.length<104){
-   const same=selected();
-   const score=p=>same.length?Math.min(...same.map(q=>Math.hypot(...sub(p.xyz,q.xyz)))):p.projectors.length;
-   let best=null,high=-Infinity;
-   for(const p of pool){const s=score(p);if(!chosen.includes(p)&&s>high){high=s;best=p}}
-   if(!best||high<1e-7)break;
-   chosen.push(best)
+ const visible=xyz=>calVisibility090(o,xyz,ps,rays);
+ const items=[...unique.values()].map(xyz=>({xyz,projectors:visible(xyz)})).filter(p=>p.projectors.length);
+ const chosen=existing.map(p=>({...p,projectors:visible(p.xyz)}));
+ const distance=(a,b)=>Math.hypot(...sub(a.xyz,b.xyz));
+ const pools=ps.map(({id})=>{
+  const pool=items.filter(p=>p.projectors.includes(id));
+  const span=Math.hypot(...[0,1,2].map(i=>{
+   const coords=pool.map(p=>p.xyz[i]);
+   return pool.length?Math.max(...coords)-Math.min(...coords):0
+  }));
+  return {id,pool,span}
+ }).sort((a,b)=>a.pool.length-b.pool.length);
+ const rows=id=>chosen.filter(p=>p.kind!=='C'&&p.projectors.includes(id));
+ // Alternate projectors. Score separation relative to each visible footprint.
+ for(let pass=0;pass<count;pass++){
+  for(const {id,pool,span} of pools){
+   const current=rows(id);
+   if(current.length>=count||chosen.length>=104||!span)continue;
+   const needed=new Set(pools.filter(q=>rows(q.id).length<count).map(q=>q.id));
+   let best,high=0;
+   for(const p of pool){
+    const gap=Math.min(span,...chosen.map(q=>distance(p,q)));
+    if(gap<Math.max(.00001,span*.065))continue;
+    const spread=Math.min(span,...current.map(q=>distance(p,q)));
+    const shared=p.projectors.filter(key=>needed.has(key)).length;
+    const score=(spread+.25*gap)*(1+.45*(shared-1));
+    if(score>high){high=score;best=p}
+   }
+   if(best)chosen.push({...best,kind:'P'})
   }
  }
- // Independent C points only where projectors overlap; never mark as QuickCal P.
- const controls=items.filter(p=>p.projectors.length>1&&!chosen.includes(p));
- return [...chosen.map(p=>({...p,kind:'P'})),...controls.slice(0,Math.min(24,128-chosen.length)).map(p=>({...p,kind:'C'}))]
+ // One independent check per sampled seam, reusing multi-way intersections.
+ const pairs=new Map();
+ for(const p of items)for(let i=0;i<p.projectors.length;i++)for(const b of p.projectors.slice(i+1)){
+  const a=p.projectors[i],key=JSON.stringify([a,b]);
+  if(!pairs.has(key))pairs.set(key,{a,b,pool:[]});
+  pairs.get(key).pool.push(p)
+ }
+ for(const {a,b,pool} of pairs.values()){
+  if(chosen.length>=128)break;
+  if(chosen.some(p=>p.kind==='C'&&p.projectors.includes(a)&&p.projectors.includes(b)))continue;
+  const minGap=.05*Math.min(...pools.filter(q=>q.id===a||q.id===b).map(q=>q.span));
+  let best,high=Math.max(1e-5,minGap);
+  for(const p of pool){
+   const gap=Math.min(...chosen.map(q=>distance(p,q)));
+   if(gap>high){high=gap;best=p}
+  }
+  if(best)chosen.push({...best,kind:'C'})
+ }
+ return chosen.slice(existing.length)
 }
 function calSeams090(plan,visibility){
  const out=[];
@@ -102,7 +134,7 @@ function openCal090(){
  let ep={host:'',port:80};try{Object.assign(ep,JSON.parse(localStorage.getItem('d3pb-endpoint')||'{}'))}catch{}
  modal('Универсальная калибровка','<div class="formgrid"><label>Объект<select id="calTarget090"></select></label><label>Проекторы<select multiple size="4" id="calProjectors090"></select></label></div>'+
   '<div class="row"><label>Поворот <input type="range" min="-180" max="180" value="30" id="calYaw090"></label><label>Наклон <input type="range" min="-90" max="90" value="-20" id="calPitch090"></label></div>'+
-  '<div class="row"><button id="calAuto090">Автоматические точки</button><label>Тип новой точки <select id="calKind090"><option value="P">P · опорная</option><option value="C">C · контрольная</option></select></label></div>'+
+  '<div class="row"><label>P / PJ <input type="number" id="calCount090" min="4" max="16" step="1" value="6"></label><button id="calAuto090">Автоматические точки</button><label>Тип новой точки <select id="calKind090"><option value="P">P · опорная</option><option value="C">C · контрольная</option></select></label></div>'+
   '<p id="calVisibility090"></p><p id="calWorld090"></p>'+
   '<p>Щёлкни по поверхности, чтобы добавить точку. XYZ ниже в локальных метрах объекта.</p><canvas id="calMesh090" width="720" height="330" style="width:100%;height:auto;background:#111922;border:1px solid #536470"></canvas>'+
   '<div class="row"><label>Точка <select id="calPoint090"></select></label>'+['X','Y','Z'].map((a,i)=>'<label>'+a+' (м) <input style="width:8em" type="number" step=".001" id="calCoord090_'+i+'"></label>').join('')+
@@ -255,8 +287,21 @@ function openCal090(){
    g.fillStyle='#283c47';g.strokeStyle='#6b909e';g.fill();g.stroke()
   }
   screenPoints=draft.points.map(p=>screen(view(p.xyz)));
+  const boxes=screenPoints.map(([x,y])=>[x-5,y-5,x+5,y+5]);
+  function label(text,x,y){
+   const w=g.measureText(text).width+4;
+   for(let r=9;r<360;r+=16)for(let a=0;a<16;a++){
+    const left=Math.round(x+Math.cos(a*Math.PI/8)*r)-(a>4&&a<12?w:0);
+    const top=Math.round(y+Math.sin(a*Math.PI/8)*r)-8;
+    if(left<0||top<0||left+w>cv.width||top+16>cv.height)continue;
+    if(boxes.some(([l,t,h,b])=>left<h&&left+w>l&&top<b&&top+16>t))continue;
+    boxes.push([left,top,left+w,top+16]);
+    if(r>10){g.strokeStyle='#929292';g.beginPath();g.moveTo(x,y);g.lineTo(left+w/2,top+8);g.stroke()}
+    g.save();g.fillStyle='#191919';g.fillRect(left,top,w,16);g.restore();g.fillText(text,left+2,top+13);return
+   }
+  }
   draft.points.forEach((p,i)=>{
-   const [x,y]=screenPoints[i];g.beginPath();g.arc(x,y,5,0,Math.PI*2);g.fillStyle=p.id===pointId?'#ffc374':p.kind==='C'?'#ff8b89':'#78e0e6';g.fill();g.font='13px sans-serif';g.fillText((p.kind||'P')+(i+1),x+8,y-5)
+   const [x,y]=screenPoints[i];g.beginPath();g.arc(x,y,5,0,Math.PI*2);g.fillStyle=p.id===pointId?'#ffc374':p.kind==='C'?'#ff8b89':'#78e0e6';g.fill();g.font='13px sans-serif';label((p.kind||'P')+(i+1),x,y)
   })
  }
  function showPoint(){
@@ -319,7 +364,9 @@ function openCal090(){
  $('#calAuto090').onclick=()=>{
   if(!safePointEdit()||!draft.projectors.length){if(!draft.projectors.length)status.textContent='Сначала выбери проекторы.';return}
   try{
-   const proposed=calAutoPoints090(target(),selectedProjectors(),triangles);
+   const count=$('#calCount090').valueAsNumber;
+   if(!Number.isInteger(count)||count<4||count>16)throw Error('Укажи от 4 до 16 точек.');
+   const proposed=calAutoPoints090(target(),selectedProjectors(),triangles,count,draft.points);
    const novel=proposed.filter(p=>!draft.points.some(q=>Math.hypot(...sub(p.xyz,q.xyz))<1e-5)).slice(0,128-draft.points.length);
    if(novel.length)draft.progress=[];
    for(const p of novel)draft.points.push({id:'d3pbq_'+crypto.randomUUID().replaceAll('-','').slice(0,24),xyz:p.xyz,kind:p.kind});

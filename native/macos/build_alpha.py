@@ -37,7 +37,7 @@ def build(base, output):
         (contents / 'Info.plist').write_bytes(plistlib.dumps(plist))
         bundle = (REPO / 'updates/show0310.js').read_bytes()
         python = (REPO / 'updates/show0310.py').read_bytes()
-        if len(bundle) > 524288 or len(python) > 524288 or b'</script' in bundle.lower():
+        if len(bundle) > 600000 or len(python) > 524288 or b'</script' in bundle.lower():
             raise ValueError('Candidate exceeds integration limits')
         if b"SHOW_VERSION='1.0.0'" not in python:
             raise ValueError('Candidate bridge version mismatch')

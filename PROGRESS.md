@@ -398,3 +398,11 @@ Timeline получил фиксированную колонку слоёв, т
 Далее — приёмка на оборудовании, полная языковая сверка.
 
 Предыдущий локальный коммит 7c3397a. Изменены updates/alpha/command_menu.js, updates/alpha/projection_tools.js, updates/alpha/locale.js, updates/show0310.js, updates/universal_calibration_090.js, native/macos/build_alpha.py, tests/alpha2_ui.js, docs/ALPHA_2.md, PROJECT_STATUS.md, ROADMAP.md. Пройдены 26 наборов CJS и синтаксис изменённых JS. Стенд Designer и физическое оборудование не задействованы.
+
+## Alpha 2 · Clip QuickCal candidates to actual projector overlaps
+
+Резервная ветка backup/alpha2-5f6c543. Пересечение всех треугольников с фрустумами и их парами до перспективного деления. Иерархия ограничивающих параллелепипедов ускоряет проверку самозатенения. Регрессии 20 мм на стене 30 м и видимая грань 500 из 501 прошли. Итоговый выбор кандидатов дискретный.
+
+Далее — редакторы и меню.
+
+Предыдущий локальный коммит 5f6c543. Изменены updates/show0310.js, updates/universal_calibration_090.js, tests/universal_geometry_090.cjs. Пройдены 26 наборов CJS и синтаксис изменённых JS. Стенд Designer и физическое оборудование не задействованы.

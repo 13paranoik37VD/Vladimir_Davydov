@@ -24,23 +24,99 @@ function calVisibility090(o,local,projectors,tris){
  const pos=world(o,local);
  return projectors.filter(p=>{
   const delta=sub(pos,p.pos),distance=Math.hypot(...delta);
-  return distance>1e-5&&coverageContains(p,pos)&&!rayHit0515(p.pos,mul(delta,1/distance),tris,distance-1e-5)
+  return distance>1e-5&&coverageContains(p,pos)&&!calBlocked090(p.pos,mul(delta,1/distance),tris,distance-1e-5)
  }).map(p=>p.id)
 }
 function calRayMesh090(o,triangles=calTriangles090(o)){
- return triangles.map(t=>t.map(p=>world(o,p))).map(([a,b,c])=>({a,e1:sub(b,a),e2:sub(c,a)}))
+ const faces=triangles.map(t=>t.map(p=>world(o,p))).map(([a,b,c])=>({a,e1:sub(b,a),e2:sub(c,a)}));
+ function build(list){
+  const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
+  for(const {a,e1,e2} of list)for(let k=0;k<3;k++){
+   lo[k]=Math.min(lo[k],a[k],a[k]+e1[k],a[k]+e2[k]);
+   hi[k]=Math.max(hi[k],a[k],a[k]+e1[k],a[k]+e2[k])
+  }
+  if(list.length<=12)return {lo,hi,list};
+  const ext=sub(hi,lo),axis=ext.indexOf(Math.max(...ext));
+  const centre=t=>t.a[axis]+(t.e1[axis]+t.e2[axis])/3;
+  list.sort((a,b)=>centre(a)-centre(b));
+  const mid=list.length>>1;
+  return {lo,hi,left:build(list.slice(0,mid)),right:build(list.slice(mid))}
+ }
+ if(faces.length>32)faces.tree=build([...faces]);
+ return faces
+}
+function calBlocked090(origin,dir,faces,limit){
+ function hit(node){
+  let near=0,far=limit;
+  for(let i=0;i<3;i++){
+   const a=node.lo[i]-origin[i]-1e-7,b=node.hi[i]-origin[i]+1e-7;
+   if(Math.abs(dir[i])<1e-14){if(a>0||b<0)return false;continue}
+   near=Math.max(near,Math.min(a/dir[i],b/dir[i]));
+   far=Math.min(far,Math.max(a/dir[i],b/dir[i]));
+   if(near>far)return false
+  }
+  return node.list?rayHit0515(origin,dir,node.list,limit):hit(node.left)||hit(node.right)
+ }
+ return faces.tree?hit(faces.tree):rayHit0515(origin,dir,faces,limit)
+}
+// Clip in homogeneous projector coordinates. Interpolate local XYZ before dividing by depth.
+function calSamples090(o,ps,triangles){
+ const cameras=ps.map(p=>{
+  const basis=projectorBasis(p);
+  if(!basis)return null;
+  const {f,r,u}=basis;
+  function project(xyz){
+   const d=sub(world(o,xyz),p.pos),z=dot(d,f);
+   return [dot(d,r)*2*p.throw-z*p.shiftX/50,dot(d,u)*2*p.throw*p.pxW/p.pxH-z*p.shiftY/50,z]
+  }
+  function clip(poly){
+   let points=poly.map(xyz=>({xyz,v:project(xyz)}));
+   for(const plane of [v=>v[2]-1e-5,v=>v[2]+v[0],v=>v[2]-v[0],v=>v[2]+v[1],v=>v[2]-v[1]]){
+    const next=[];
+    let a=points.at(-1),da=plane(a.v);
+    for(const b of points){
+     const db=plane(b.v);
+     if((da<0)!==(db<0)){
+      const xyz=add(a.xyz,mul(sub(b.xyz,a.xyz),da/(da-db)));
+      next.push({xyz,v:project(xyz)})
+     }
+     if(db>=0)next.push(b);
+     a=b;da=db
+    }
+    if(next.length<3)return [];
+    points=next
+   }
+   return points.map(p=>p.xyz)
+  }
+  return {project,clip}
+ }).filter(Boolean);
+ const cells=new Map();
+ function sample(poly,camera,key,steps){
+  if(poly.length<3)return;
+  const centre=mul(poly.reduce((a,b)=>add(a,b),[0,0,0]),1/poly.length);
+  for(let i=0;i<poly.length;i++)for(let j=0;j<=steps;j++){
+   const edge=add(poly[i],mul(sub(poly[(i+1)%poly.length],poly[i]),j/steps));
+   const xyz=add(centre,mul(sub(edge,centre),j===steps?0:.96));
+   const [x,y,z]=camera.project(xyz);
+   const cell=key+':'+Math.round(x/z*10)+':'+Math.round(y/z*10);
+   if(!cells.has(cell)||cells.get(cell).z>z)cells.set(cell,{xyz,z})
+  }
+ }
+ for(const triangle of triangles){
+  const pieces=cameras.map(c=>c.clip(triangle));
+  for(let i=0;i<pieces.length;i++){
+   if(!pieces[i].length)continue;
+   sample(pieces[i],cameras[i],String(i),triangles.length<200?6:1);
+   for(let j=i+1;j<pieces.length;j++)if(pieces[j].length){
+    sample(cameras[j].clip(pieces[i]),cameras[i],i+'/'+j,3)
+   }
+  }
+ }
+ return [...cells.values()].map(point=>point.xyz)
 }
 function calAutoPoints090(o,ps,triangles,count=6,existing=[]){
  const rays=calRayMesh090(o,triangles),unique=new Map();
- const divisions=Math.max(1,Math.min(24,Math.floor(Math.sqrt(1800/triangles.length))));
- const stride=Math.max(1,Math.ceil(triangles.length/500));
- for(let i=0;i<triangles.length;i+=stride){
-  for(let u=0;u<=divisions;u++)for(let v=0;v<=divisions-u;v++){
-   const xyz=blendPoint090(triangles[i],[u/divisions,v/divisions,(divisions-u-v)/divisions]);
-   unique.set(xyz.map(n=>Math.round(n*1e6)).join(','),xyz)
-  }
- }
- if(rays.length*unique.size*Math.max(ps.length,1)>16000000)throw Error('Слишком сложная модель для автоматического поиска. Используй ручные точки.');
+ for(const xyz of calSamples090(o,ps,triangles))unique.set(xyz.map(n=>Math.round(n*1e6)).join(','),xyz);
  const visible=xyz=>calVisibility090(o,xyz,ps,rays);
  const items=[...unique.values()].map(xyz=>({xyz,projectors:visible(xyz)})).filter(p=>p.projectors.length);
  const chosen=existing.map(p=>({...p,projectors:visible(p.xyz)}));
@@ -182,7 +258,6 @@ function openCal090(){
  function updateVisibility(){
   const rays=calRayMesh090(target(),triangles);
   const ps=selectedProjectors();
-  if(rays.length*draft.points.length*ps.length>16000000){visibility=new Map();return}
   visibility=new Map(draft.points.map(p=>[p.id,calVisibility090(target(),p.xyz,ps,rays)]))
  }
  function safePointEdit(){if(geometryLocked()){status.textContent='Калибровка защищена. Для изменения опорных точек сначала снимите блокировку.';return false}return true}

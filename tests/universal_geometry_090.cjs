@@ -46,3 +46,14 @@ for(const model of [folded,cube,shapes[1]]){
   for(const q of points)if(q!==p)assert(Math.hypot(...p.xyz.map((x,i)=>x-q.xyz[i]))>.08);
  }
 }
+// A 20 mm overlap in a 30 m wall falls between samples of a regular mesh grid.
+const wall={type:'surface',width:30,height:8,pos:[0,0,0],rot:[0,0,0]};
+const pair=[-4.99,4.99].map((x,i)=>({...pj(String(i),[x,0,10],wall),aim:[x,0,0],throw:1}));
+const seam=api.calAutoPoints090(wall,pair,api.calTriangles090(wall));
+assert(seam.some(p=>p.kind==='P'&&p.projectors.length===2));
+assert(seam.some(p=>p.kind==='C'&&p.projectors.length===2));
+for(const p of seam.filter(p=>p.projectors.length===2))assert(Math.abs(p.xyz[0])<=.010001);
+const dense=Array.from({length:501},()=>[[40,0,0],[41,0,0],[40,1,0]]);
+dense[499]=[[-4,-2,0],[4,-2,0],[0,2,0]];
+assert(api.calAutoPoints090(wall,[pj('front',[0,0,10],wall)],dense).length>=4);
+assert.deepEqual(api.calVisibility090(wall,[0,0,-1],[pj('front',[0,0,10],wall)],api.calRayMesh090(wall,dense)),[]);

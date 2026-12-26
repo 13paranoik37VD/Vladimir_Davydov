@@ -358,3 +358,11 @@
 Далее — Timeline.
 
 Предыдущий локальный коммит b570fb3. Изменены updates/universal_calibration_090.js, updates/show0310.js, updates/ice_math_0528.js, native/macos/build_alpha.py, tests/universal_geometry_090.cjs. Пройдены 26 наборов CJS и синтаксис изменённых JS. Стенд Designer и физическое оборудование не задействованы.
+
+## Alpha 2 · Compact transport and add frame-snapped clip trimming
+
+Timeline получил фиксированную колонку слоёв, транспорт и масштаб в одной строке, меню дополнительных команд и изменение длительности за правую границу с шагом в кадр. Перестановка слоёв и прежняя модель Show Control сохранены.
+
+Далее — Mapping и UV.
+
+Предыдущий локальный коммит 1b74f71. Изменены updates/alpha/timeline.js. Пройдены 26 наборов CJS и синтаксис изменённых JS. Стенд Designer и физическое оборудование не задействованы.

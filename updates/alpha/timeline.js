@@ -146,6 +146,50 @@
     renderShow();
   }, true);
   for (const type of ['pointercancel', 'lostpointercapture']) show.addEventListener(type, clearLayerDrag, true);
+  const more = control('Команды Timeline', '⋯', () => {
+    dock.classList.toggle('alpha-timeline-expanded');
+    more.setAttribute('aria-expanded', String(dock.classList.contains('alpha-timeline-expanded')));
+  });
+  const zoom = document.createElement('div');
+  zoom.className = 'row';
+  bar.insertBefore(zoom, spacer);
+  bar.append(more);
+  function organizeTimeline() {
+    const grid = show.querySelector('.tlgrid');
+    if (!grid) return;
+    const panel = grid.closest('.showpanel');
+    panel.classList.add('alpha-track-panel');
+    const controls = panel.querySelectorAll(':scope > .row')[1];
+    zoom.replaceChildren();
+    if (controls) zoom.append(...controls.children);
+    const add = show.querySelector('#clipAdd');
+    if (add) zoom.prepend(add);
+    for (const clip of grid.querySelectorAll('[data-clip]')) {
+      const handle = document.createElement('span');
+      handle.className = 'alpha-duration';
+      handle.title = 'Изменить длительность';
+      clip.append(handle);
+      handle.onpointerdown = event => {
+        if (event.button !== 0) return;
+        event.preventDefault(); event.stopPropagation();
+        const data = showData(), tl = data.timelines.find(t => t.id === activeTL);
+        const item = tl?.clips.find(c => c.id === clip.dataset.clip);
+        if (!item) return;
+        const initial = revision, length = timelineLength(tl), width = clip.parentElement.clientWidth;
+        const duration = e => clamp(Math.round((item.duration + (e.clientX-event.clientX)*length/width)*data.fps)/data.fps, 1/data.fps, 86400-item.start);
+        handle.setPointerCapture(event.pointerId);
+        handle.onpointermove = e => { clip.style.width = duration(e)/length*100+'%'; };
+        handle.onpointercancel = () => renderShow();
+        handle.onpointerup = e => {
+          handle.onpointermove = handle.onpointerup = null;
+          if (initial !== revision) return renderShow();
+          const next = duration(e);
+          if (next !== item.duration) change(() => { item.duration = next; activeClip = item.id; });
+          renderShow();
+        };
+      };
+    }
+  }
   renderShow=function(){
     if(rendering)return;
     const previous=tab;
@@ -157,6 +201,7 @@
     try{originalRender.apply(this,arguments);}
     finally{tab=previous;rendering=false;}
     for (const label of show.querySelectorAll('.tlrow > span[draggable]')) label.draggable = false;
+    organizeTimeline();
     lastRevision=revision;lastProject=project;
     updateHeader();
   };
@@ -213,6 +258,13 @@
     .alpha-timeline-grip:hover {background:var(--accent)}
     .alpha-timeline-bar {display:flex;align-items:center;gap:6px;min-height:26px;padding:2px 6px;background:var(--panel2);border-bottom:1px solid var(--line);flex-shrink:0}
     .alpha-timeline-bar button {min-width:28px;padding:2px 5px}
+    #alpha-timeline-dock:not(.alpha-timeline-expanded) #show > :not(.alpha-track-panel),
+    #alpha-timeline-dock:not(.alpha-timeline-expanded) .alpha-track-panel > :not(.tlZoom064,.tlgrid){display:none!important}
+    #alpha-timeline-dock .tlrow > span{position:sticky;left:0;z-index:3;background:var(--panel);border-right:1px solid var(--line);align-self:stretch;display:flex;align-items:center;cursor:grab}
+    #alpha-timeline-dock .tlruler{position:sticky;top:0;background:var(--panel);z-index:4}
+    #alpha-timeline-dock .alpha-duration{position:absolute;right:0;top:0;height:100%;width:7px;border-right:2px solid #ddd;cursor:ew-resize;touch-action:none}
+    #alpha-timeline-dock .alpha-timeline-bar{overflow-x:auto;white-space:nowrap}
+    .alpha-timeline-bar > .row{flex-wrap:nowrap}
     .alpha-timeline-bar select {max-width:180px}
     .alpha-timeline-timecode {font:13px var(--font-number);min-width:100px;text-align:right;font-variant-numeric:tabular-nums;color:var(--text);padding:0 6px}
     #alpha-timeline-dock #show {flex:1;min-height:0;overflow:auto;padding:5px;background:var(--bg)}

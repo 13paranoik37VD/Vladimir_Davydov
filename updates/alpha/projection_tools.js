@@ -95,11 +95,12 @@
     }
   }
   for (const id of ['coverage', 'beams', 'heatMap']) document.getElementById(id).addEventListener('change', refreshOverlayButtons);
-  const physical = document.createElement('div');
-  physical.className = 'row alpha-calibration-actions';
-  physical.append(button('Универсальная / QuickCal', () => workspaceUI080.openUniversalCal()),
-    button('Ледовая площадка', () => document.querySelector('#iceStudio0528').click()));
-  calibrationBody.append(physical, calibration);
+  let mode = 'raster';
+  calibrationBody.append(calibration);
+  context.calibrationMode = next => {
+    mode = next;
+    openCalibration();
+  };
   calibration.classList.remove('hidden');
   let calRevision = -1, calProject = null;
   const originalCalibration = renderCalibration;
@@ -109,7 +110,35 @@
     calibration.querySelector('#calStage')?.remove();
     calibration.querySelector('#calFeed')?.remove();
     const title = calibration.querySelector('.feedtop h2');
-    if (title) title.textContent = 'Коррекция растра';
+    const manual = mode === 'manual';
+    if (title) title.textContent = manual ? 'Ручной блендинг' : 'Коррекция растра';
+    const grid = calibration.querySelector('.formgrid');
+    if (grid) {
+      const details = document.createElement('details');
+      const summary = document.createElement('summary');
+      summary.textContent = manual ? 'Края и гамма' : 'Координаты углов';
+      grid.before(details);
+      details.append(summary, grid);
+      const caption = details.previousElementSibling;
+      if (caption?.tagName === 'B') caption.remove();
+      for (const cell of grid.children) {
+        const input = cell.querySelector('input');
+        if (input) cell.hidden = /^cal[xy]/.test(input.id) === manual;
+      }
+      const projector = project.objects.find(item => item.id === calPJ);
+      const reset = calibration.querySelector('#calReset');
+      if (reset && projector) reset.onclick = () => {
+        const current = calFor(projector), defaults = defaultCal();
+        const patch = manual ? {edges: defaults.edges, gamma: defaults.gamma} : {corners: defaults.corners};
+        change(() => { projector.calibration = {...current, ...patch}; });
+      };
+      if (manual) {
+        const output = calibration.querySelector('#calOutput');
+        if (output) { output.style.pointerEvents = 'none'; output.previousElementSibling?.querySelector('span')?.remove(); }
+      }
+    }
+    const auto = calibration.querySelector('#autoCal019');
+    if (auto) auto.hidden = true;
     calRevision = revision; calProject = project;
     return result;
   };
@@ -127,6 +156,7 @@
   }
   switchTab = function (target) {
     if (target === 'calibration') {
+      mode = 'raster';
       if (tab === 'mapping') return scope.alphaMappingDraft.leave(() => { originalSwitch('stage'); openCalibration(); });
       return openCalibration();
     }

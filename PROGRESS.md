@@ -374,3 +374,11 @@ Timeline получил фиксированную колонку слоёв, т
 Далее — Calibration.
 
 Предыдущий локальный коммит 7bf5969. Изменены updates/alpha/mapping_draft.js, updates/alpha/timeline.js, updates/alpha/local_editors.js, updates/show0310.js. Пройдены 26 наборов CJS и синтаксис изменённых JS. Стенд Designer и физическое оборудование не задействованы.
+
+## Alpha 2 · Separate calibration modes and isolate reset actions
+
+Пять входов в меню калибровки. Раздельные поля и сброс углов и границ. Ручной блендинг использует прежнюю симуляцию. Физические действия не запускались.
+
+Далее — локализация.
+
+Предыдущий локальный коммит 2cf4a8b. Изменены updates/alpha/projection_tools.js, updates/alpha/command_menu.js. Пройдены 26 наборов CJS и синтаксис изменённых JS. Стенд Designer и физическое оборудование не задействованы.

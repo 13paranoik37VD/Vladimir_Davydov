@@ -54,7 +54,7 @@
   ]);
   trigger('Проекция', () => [
     command('Проектирование проекции', stage.openProjection),
-    command('Авторасстановка', () => document.getElementById('fillPJ019').click()),
+    command('Авторасстановка', () => (scope.alphaDetached?.query('#fillPJ019') || document.getElementById('fillPJ019')).click()),
     ...(obj()?.type === 'projector' ? [command('Параметры проектора', () => stage.editors.open(obj()))] : []),
   ]);
   trigger('Мэппинг', () => [
@@ -63,7 +63,9 @@
     command('Библиотека PNG', () => document.querySelector('#mediaLibrary').click()),
   ]);
   trigger('Калибровка', () => [
-    command('Коррекция растра', () => switchTab('calibration')),
+    command('Auto Blend', () => (scope.alphaDetached?.query('#blendPJ019') || document.querySelector('#blendPJ019')).click()),
+    command('Ручной блендинг', () => stage.calibrationMode('manual')),
+    command('Коррекция растра', () => stage.calibrationMode('raster')),
     command('Универсальная / QuickCal', () => workspaceUI080.openUniversalCal()),
     command('Ледовая площадка', () => document.querySelector('#iceStudio0528').click()),
   ]);

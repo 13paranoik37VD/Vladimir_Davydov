@@ -33,7 +33,7 @@
     if (objects.length) fit(objects); else fit();
   }
   // Keep the original handlers and dynamic engine/camera state.
-  const secondary = ['engine026', 'view055'].map(id => document.getElementById(id)).filter(Boolean);
+  const secondary = ['engine026', 'view055'].map(id => document.getElementById(id) || document.querySelector('.'+id)).filter(control => control?.tagName === 'BUTTON');
   for (const control of secondary) control.classList.add('alpha-legacy-command');
   function openTools() {
     return [...stage.tools.tools.values()].filter(tool => tool.open).map(tool => {

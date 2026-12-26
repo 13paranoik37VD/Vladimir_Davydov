@@ -111,6 +111,7 @@
     calibration.querySelector('#calFeed')?.remove();
     const title = calibration.querySelector('.feedtop h2');
     const manual = mode === 'manual';
+    calibration.dataset.mode = mode;
     if (title) title.textContent = manual ? 'Ручной блендинг' : 'Коррекция растра';
     const grid = calibration.querySelector('.formgrid');
     if (grid) {

@@ -61,6 +61,8 @@ def build(base, output):
         # Route only Mapping mutations through the Alpha draft. Exact-match
         # checks reject an incompatible seed rather than silently editing live data.
         mapping_hooks = {
+            b"change(()=>o.calibration={enabled:$('#calEnable').checked,corners,edges:Array.from({length:4},(_,i)=>clamp(num($('#cale'+i).value)/100,0,.5)),gamma:clamp(num($('#calGamma').value,1),.1,4)})":
+                b"const patch=$('#calibration').dataset.mode==='manual'?{edges:Array.from({length:4},(_,i)=>clamp(num($('#cale'+i).value)/100,0,.5)),gamma:clamp(num($('#calGamma').value,1),.1,4)}:{corners};change(()=>o.calibration={...calFor(o),enabled:$('#calEnable').checked,...patch})",
             b"project.objects.filter(o=>mediaTarget(o)&&resolution(o).every(v=>v>0)&&(o.type!=='projector'||o.id===selected))":
                 b"window.alphaMappingDraft.candidates()",
             b"if(e.key==='Escape'&&mapDrag){mapDrag=null;mapPaint();say":

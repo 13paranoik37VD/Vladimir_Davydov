@@ -390,3 +390,11 @@ Timeline получил фиксированную колонку слоёв, т
 Далее — сборка и комплексная проверка.
 
 Предыдущий локальный коммит 419e015. Изменены updates/alpha/locale.js, updates/alpha/detached_tools.js, updates/show0310.js, native/macos/build_alpha.py. Пройдены 26 наборов CJS и синтаксис изменённых JS. Стенд Designer и физическое оборудование не задействованы.
+
+## Alpha 2 · Package Alpha 2 and verify editor interactions
+
+Финальные исправления: распределение третьей точки в проекции, предупреждение о недостатке P, применение только активного режима, расширение перевода. Подпись и изоляция, ZIP, Chrome на трёх размерах, 5 mock QuickCal и 7 mock Feeds пройдены. Отчёт и опубликованные SHA в docs/ALPHA_2.md.
+
+Далее — приёмка на оборудовании, полная языковая сверка.
+
+Предыдущий локальный коммит 7c3397a. Изменены updates/alpha/command_menu.js, updates/alpha/projection_tools.js, updates/alpha/locale.js, updates/show0310.js, updates/universal_calibration_090.js, native/macos/build_alpha.py, tests/alpha2_ui.js, docs/ALPHA_2.md, PROJECT_STATUS.md, ROADMAP.md. Пройдены 26 наборов CJS и синтаксис изменённых JS. Стенд Designer и физическое оборудование не задействованы.

@@ -4,6 +4,45 @@
   const key = 'alpha.ui.language';
   const labels = new Map(Object.entries(scope.alphaLabels || {}));
   const pairs = `Settings|Настройки
+Create workspace…|Создать рабочее пространство…
+Rename…|Переименовать…
+Delete…|Удалить…
+Name|Название
+Object|Объект
+New point type|Тип новой точки
+P · reference|P · опорная
+C · check|C · контрольная
+Rotation|Поворот
+Tilt|Наклон
+Port|Порт
+Save calibration|Сохранить калибровку
+Designer and QuickCal|Designer и QuickCal
+Open QuickCal in Designer|Открыть QuickCal в Designer
+Check and transfer points|Проверить и перенести точки
+Verify all projectors|Сверить все проекторы
+Calibration status and protection|Состояние и защита калибровки
+Seam checks and Dynamic Blend|Контроль стыков и Dynamic Blend
+Select projectors first.|Сначала выбери проекторы.
+Click the surface to add a point. XYZ below are in local metres.|Щёлкни по поверхности, чтобы добавить точку. XYZ ниже в локальных метрах объекта.
+Open a saved project or create a new scene|Открой сохранённый проект или создай новую сцену
+Move|Сдвиг
+Frame|Рамка
++ Region|+ Регион
+Properties|Свойства
+UV test pattern|Тестовая UV-карта
++ Clip|+ Клип
+Clip|Клип
++ Transport|+ Транспорт
+Timeline settings|Настройки Timeline
+Rename transport|Имя транспорта
+All|Все
++ Projectors|+ Проекторы
+Projector simulation in Stage|Симуляция проекторов в Stage
+Blend exponent|Гамма блендинга
+Left blend %|Слева %
+Right blend %|Справа %
+Top blend %|Сверху %
+Bottom blend %|Снизу %
 Objects|Объекты
 Views|Виды
 Projection|Проекция
@@ -117,10 +156,15 @@ Designer · error|Designer · ошибка`;
   function translate(value) {
     const source = value.trim(), suffix = source.endsWith(' ▾') ? ' ▾' : '';
     const text = suffix ? source.slice(0,-2) : source;
+    const prefixes = [['Properties · ','Параметры · '],['Time scale: ','Масштаб времени: '],['Model visibility · ','Видимость по модели · ']];
+    for (const pair of prefixes) {
+      const index = language === 'en' ? 1 : 0;
+      if (text.startsWith(pair[index])) return value.replace(pair[index],pair[1-index]);
+    }
     const target = (language === 'en' ? reverse : labels).get(text);
     return target ? value.replace(source, target + suffix) : value;
   }
-  const selector = 'button,summary,h1,h2,h3,label,.heading span,.maphead b,.alpha-mapping-draft strong,.note,[role=status],.alpha-context-menu *,#moveAxis option,#gizmoMode option,.viewbar option';
+  const selector = 'button,summary,h1,h2,h3,label,.heading span,.maphead b,.alpha-mapping-draft strong,.note,[role=status],.alpha-context-menu *,#moveAxis option,#gizmoMode option,.viewbar option,[id$=calKind090] option,.home300 .muted';
   function update(element) {
     if (!element.matches || element.closest('[data-clip],.pngDrop080 button,.tree-row,[data-object-id],.homeProject300,code,pre,textarea')) return;
     if (element.matches(selector)) for (const child of element.childNodes) {

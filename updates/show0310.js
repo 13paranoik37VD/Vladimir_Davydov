@@ -2930,12 +2930,18 @@ function calAutoPoints090(o,ps,triangles,count=6,existing=[]){
    const coords=pool.map(p=>p.xyz[i]);
    return pool.length?Math.max(...coords)-Math.min(...coords):0
   }));
-  return {id,pool,span}
+  const pj=ps.find(p=>p.id===id),basis=projectorBasis(pj);
+  const projected=new Map();
+  if(basis)for(const point of [...pool,...chosen.filter(p=>p.projectors.includes(id))]){
+   const delta=sub(world(o,point.xyz),pj.pos),z=dot(delta,basis.f);
+   projected.set(point.xyz,[dot(delta,basis.r)/z,dot(delta,basis.u)/z])
+  }
+  return {id,pool,span,projected}
  }).sort((a,b)=>a.pool.length-b.pool.length);
  const rows=id=>chosen.filter(p=>p.kind!=='C'&&p.projectors.includes(id));
  // Alternate projectors. Score separation relative to each visible footprint.
  for(let pass=0;pass<count;pass++){
-  for(const {id,pool,span} of pools){
+  for(const {id,pool,span,projected} of pools){
    const current=rows(id);
    if(current.length>=count||chosen.length>=104||!span)continue;
    const needed=new Set(pools.filter(q=>rows(q.id).length<count).map(q=>q.id));
@@ -2945,7 +2951,15 @@ function calAutoPoints090(o,ps,triangles,count=6,existing=[]){
     if(gap<Math.max(.00001,span*.065))continue;
     const spread=Math.min(span,...current.map(q=>distance(p,q)));
     const shared=p.projectors.filter(key=>needed.has(key)).length;
-    const score=(spread+.25*gap)*(1+.45*(shared-1));
+    // Favor non-collinear anchors in the projector image as well as on the mesh.
+    let shape=1;
+    if(current.length>=2){
+     const [a,b]=current.slice(0,2).map(q=>projected.get(q.xyz)),c=projected.get(p.xyz);
+     const dx=b[0]-a[0],dy=b[1]-a[1];
+     const ratio=Math.abs(dx*(c[1]-a[1])-dy*(c[0]-a[0]))/Math.max(1e-12,dx*dx+dy*dy);
+     if(current.length===2)shape=Math.min(1,ratio*3)
+    }
+    const score=shape*(spread+.25*gap)*(1+.45*(shared-1));
     if(score>high){high=score;best=p}
    }
    if(best)chosen.push({...best,kind:'P'})
@@ -3249,7 +3263,11 @@ function openCal090(){
    const novel=proposed.filter(p=>!draft.points.some(q=>Math.hypot(...sub(p.xyz,q.xyz))<1e-5)).slice(0,128-draft.points.length);
    if(novel.length)draft.progress=[];
    for(const p of novel)draft.points.push({id:'d3pbq_'+crypto.randomUUID().replaceAll('-','').slice(0,24),xyz:p.xyz,kind:p.kind});
-   ready=null;pointId=draft.points[0]?.id;refresh();status.textContent='Добавлено '+novel.length+' точек. Проверь доступные физические метки.'
+   ready=null;pointId=draft.points[0]?.id;refresh();
+   const short=selectedProjectors().filter(pj=>draft.points.filter(p=>p.kind!=='C'&&visibility.get(p.id)?.includes(pj.id)).length<count);
+   const report='P: '+draft.points.filter(p=>p.kind!=='C').length+' · C: '+draft.points.filter(p=>p.kind==='C').length;
+   const english=document.documentElement.lang==='en';
+   status.textContent=report+(short.length?(english?' · Below target: ':' · Недостаточно опорных точек: ')+short.map(p=>p.name).join(', '):(english?' · Verify physical marks.':' · Проверь физические метки.'))
   }catch(e){status.textContent=e.message}
  };
  $('#calMeasure090').onclick=()=>{

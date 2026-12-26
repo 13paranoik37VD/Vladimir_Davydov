@@ -1864,7 +1864,15 @@ function installProjectionView0510(){
   const state={active:0,yaw:.7,pitch:.4,images:new Map(),hit:[],drag:null};
   modal('UV Mapping Studio · '+o.name,'<p class="note">'+(q?q.mode.toUpperCase()+' · 6 граней':polys.length+' UV полигонов OBJ')+' · '+W+' × '+H+' px. Одна модель / один UV atlas.</p><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><section><b>UV Layout</b><canvas id="uvCanvas0514" style="display:block;width:100%;height:auto;background:#111822;cursor:crosshair"></canvas></section><section><b>3D Preview · drag to orbit</b><canvas id="uvModel0514" width="480" height="420" style="display:block;width:100%;background:#111822;cursor:grab"></canvas></section></div><div class="row"><span id="uvFace0514"></span>'+(projectionSurface0517(o)?'<button id="uvProjector0515">Проектор на грань…</button>':'')+'<button id="uvExport0514">Export UV PNG</button><button id="uvMask0514">Generate UV Mask</button>'+'<button id="uvTest0514">Тестовая UV-карта</button>'+(q?'<button id="uvCopy0514">Copy as '+(q.mode==='cross'?'Atlas':'Cross')+'</button>':'')+'</div>'+(q?'<div class="row"><label>Face media</label><select id="uvAsset0514"><option value="">Выбери PNG…</option>'+mediaAssets().filter(a=>a.kind==='image').map(a=>'<option value="'+safe(a.id)+'">'+safe(a.name)+'</option>').join('')+'</select><button id="uvAssign0514">Assign Face</button><button id="uvCompose0514" class="primary">Apply UV Atlas</button></div><p class="note">Назначь PNG каждой грани. Apply UV Atlas собирает один PNG; существующие клипы Timeline не меняются. Видео на отдельных гранях пока не поддерживается.</p>':'<p class="note">OBJ: просмотр UV и экспорт маски/шаблона. Назначение по отдельным произвольным полигонам пока не поддерживается.</p>')+'<p id="uvStatus0514" class="note"></p>',null,'Закрыть');
   const cv=$('#uvCanvas0514'),mv=$('#uvModel0514'),st=$('#uvStatus0514'),dialog=$('#modal');
-  const ratio=Math.min(1,540/W,540/H);cv.width=Math.max(1,Math.round(W*ratio));cv.height=Math.max(1,Math.round(H*ratio));
+  const gridToggle=document.createElement('input');gridToggle.type='checkbox';gridToggle.checked=true;
+  const gridLabel=document.createElement('label');gridLabel.append(gridToggle,' Сетка');
+  const exports=document.createElement('details'),summary=document.createElement('summary');
+  summary.textContent='Экспорт и маски';exports.append(summary,$('#uvExport0514'),$('#uvMask0514'),$('#uvTest0514'));
+  $('#uvFace0514').after(gridLabel,exports);
+  gridToggle.onchange=paint;
+  const preview=cv.closest('section').parentElement;
+  preview.classList.add('alpha-uv-preview');
+  const ratio=Math.min(1,1024/W,1024/H);cv.width=Math.max(1,Math.round(W*ratio));cv.height=Math.max(1,Math.round(H*ratio));
   function valid(){return project===owner&&owner.objects.includes(o)&&dialog.open&&cv.isConnected}
   const run=fn=>async()=>{if(!valid()||state.busy)return;state.busy=true;const rev=revision;try{await fn(()=>{if(!valid()||revision!==rev)throw Error('Проект изменился')})}catch(e){if(valid())st.textContent=e.message||String(e);say(e.message||String(e),'warn')}finally{state.busy=false}};
   function faceText(){if(valid())$('#uvFace0514').textContent=q?uvNames0514[state.active]+(state.images.has(state.active)?' · PNG assigned':''):'Face '+(state.active+1)}
@@ -1874,13 +1882,13 @@ function installProjectionView0510(){
   }
   function paint(){
    if(!valid())return;const g=cv.getContext('2d'),base=objectMedia(o,true);paintAtlas(g,cv.width,cv.height,base);
-   const tex=mediaCanvas(cv.width,cv.height);tex.getContext('2d').drawImage(cv,0,0);uvOverlay0514(g,o,cv.width,cv.height,state.active);
+   const tex=mediaCanvas(cv.width,cv.height);tex.getContext('2d').drawImage(cv,0,0);if(gridToggle.checked)uvOverlay0514(g,o,cv.width,cv.height,state.active);
    const c=mv.getContext('2d');c.fillStyle='#111822';c.fillRect(0,0,mv.width,mv.height);state.hit=[];
    if(polys.length>2000){c.fillStyle='#c1cbd2';c.fillText('3D preview: use Stage for large OBJ',12,24);faceText();return}
    const bounds=[0,1,2].map(i=>{let lo=Infinity,hi=-Infinity;for(const v of o.vertices){lo=Math.min(lo,v[i]);hi=Math.max(hi,v[i])}return [lo,hi]}),center=bounds.map(v=>(v[0]+v[1])/2),extent=Math.hypot(...bounds.map(v=>v[1]-v[0]))||1,k=330/extent;
    function view(v){let [x,y,z]=v.map((a,i)=>a-center[i]),a=x*Math.cos(state.yaw)-z*Math.sin(state.yaw),b=x*Math.sin(state.yaw)+z*Math.cos(state.yaw),t=y*Math.cos(state.pitch)-b*Math.sin(state.pitch),d=y*Math.sin(state.pitch)+b*Math.cos(state.pitch);return [240+k*a,210-k*t,d]}
    const faces=o.faces.map((f,i)=>({i,f,v:f.map(p=>view(o.vertices[p[0]]))})).sort((a,b)=>a.v.reduce((s,p)=>s+p[2],0)/a.v.length-b.v.reduce((s,p)=>s+p[2],0)/b.v.length);
-   for(const f of faces){const p=f.v.map(v=>v.slice(0,2)),uv=f.f.map(v=>o.uvs[v[1]]);if(uv.some(v=>!v))continue;uvPath0514(c,p);c.fillStyle='#334352';c.fill();const src=uv.map(v=>[v[0]*tex.width,(1-v[1])*tex.height]);for(let j=1;j+1<p.length;j++)mediaTriangle(c,tex,[p[0],p[j],p[j+1]],[src[0],src[j],src[j+1]]);uvPath0514(c,p);c.lineWidth=f.i===state.active?3:1;c.strokeStyle=f.i===state.active?'#ffe08a':'#aabbcc';c.stroke();state.hit.push({i:f.i,p})}faceText()
+   for(const f of faces){const p=f.v.map(v=>v.slice(0,2)),uv=f.f.map(v=>o.uvs[v[1]]);if(uv.some(v=>!v))continue;uvPath0514(c,p);c.fillStyle='#334352';c.fill();const src=uv.map(v=>[v[0]*tex.width,(1-v[1])*tex.height]);for(let j=1;j+1<p.length;j++)mediaTriangle(c,tex,[p[0],p[j],p[j+1]],[src[0],src[j],src[j+1]]);uvPath0514(c,p);c.lineWidth=f.i===state.active?3:1;c.strokeStyle=f.i===state.active?'#ffe08a':'#aabbcc';if(gridToggle.checked)c.stroke();state.hit.push({i:f.i,p})}faceText()
   }
   function point(e,c){const b=c.getBoundingClientRect();return [(e.clientX-b.left)*c.width/b.width,(e.clientY-b.top)*c.height/b.height]}
   cv.onclick=e=>{if(state.busy)return;const [x,y]=point(e,cv);const i=polys.findIndex(p=>uvContains0514(p,x/cv.width,y/cv.height));if(i>=0){state.active=i;paint()}};

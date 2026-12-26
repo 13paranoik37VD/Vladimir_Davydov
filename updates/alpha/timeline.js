@@ -194,6 +194,7 @@
     if(rendering)return;
     const previous=tab;
     if(tab==='stage'&&collapsed){updateHeader();return;}
+    zoom.replaceChildren();
     rendering=true;
     // Existing Show Control, PNG-drop and layer reorder wrappers use the show
     // context during rendering. Restore Stage before any user command executes.

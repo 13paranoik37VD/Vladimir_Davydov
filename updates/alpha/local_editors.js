@@ -102,6 +102,10 @@
   };
   const style = document.createElement('style'); style.textContent = `
     body.hybrid .alpha-local-editor .alpha-inline-dialog[open]{display:flex!important;position:static!important;inset:auto!important;margin:0!important;width:100%!important;max-width:none!important;height:100%!important;max-height:none!important;min-height:0;min-width:0;flex:1;flex-direction:column;overflow:hidden;padding:8px;box-shadow:none;background:var(--panel);border:0;border-radius:0}
+    .alpha-local-editor:has(#uvCanvas0514) #modal > .row:last-child{display:none!important}
+    .alpha-uv-preview section{min-width:0;display:flex;flex-direction:column;align-items:center}
+    .alpha-uv-preview canvas{width:auto!important;max-width:100%;max-height:48vh;height:auto!important}
+    .alpha-uv-preview + .row summary{cursor:pointer;padding:4px}
     .alpha-local-editor .alpha-inline-dialog::backdrop{display:none}
     .alpha-local-editor .alpha-inline-dialog #modalTitle,.alpha-local-editor .alpha-inline-dialog .d3pbCloseBar050{display:none!important}
     .alpha-local-editor .alpha-inline-dialog #modalBody{flex:1;min-height:0;min-width:0;overflow:auto;max-height:none!important}

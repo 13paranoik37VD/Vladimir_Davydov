@@ -515,6 +515,44 @@
     },
     pick(object) { importEntry = current; importDraft = active(); importObject = object; picker.click(); },
   };
+  function organizeMapping(entry, bar, controls, actions) {
+    const root = entry.root, views = root.querySelector('.mapviews');
+    if (!views) return;
+    const rail = document.createElement('aside'), body = document.createElement('div');
+    body.className = 'alpha-map-body'; rail.className = 'alpha-map-rail';
+    const group = (name, nodes) => {
+      const details = document.createElement('details'), summary = document.createElement('summary');
+      summary.textContent = name; details.append(summary, ...nodes.filter(Boolean));
+      details.open = Boolean(entry.groups?.has(name));
+      details.ontoggle = () => {
+        entry.groups ??= new Set();
+        if (details.open) entry.groups.add(name); else entry.groups.delete(name);
+      };
+      return details;
+    };
+    const tools = root.querySelector('.maptools');
+    for (const [id,label] of [['mapMove','Сдвиг'],['mapDraw','Рамка'],['mapAdd','+ Регион'],['mapNative','1:1']]) {
+      const button = root.querySelector('#'+id);
+      if (button) { button.title = button.textContent; button.textContent = label; rail.append(button); }
+    }
+    const footer = root.querySelector('.mapbottom');
+    const transforms = root.querySelector('.transform023');
+    const extra = [...bar.querySelectorAll('button')].filter(b => b.id !== 'mapGoStage');
+    const options = group('Инструменты', [tools, ...extra, ...actions]);
+    const properties = group('Свойства', [transforms, footer]);
+    if (footer?.querySelector('[data-map-field]') && !entry.groups) properties.open = true;
+    const primary = root.querySelector('.mapbar');
+    if (primary) root.prepend(primary);
+    const work = document.createElement('div');
+    work.className = 'alpha-map-work';
+    work.append(rail,views);
+    bar.remove();
+    body.append(work,options,properties);
+    for (const node of [...root.children]) {
+      if (node !== primary && node !== controls) options.append(node);
+    }
+    root.append(body,controls);
+  }
   function renderContext(entry, ...args) {
     if (!isOpen(entry) || entry.rendering) return;
     withContext(entry, () => {
@@ -556,6 +594,7 @@
         const library = document.createElement('button'); library.textContent = 'Библиотека PNG'; library.onclick = () => mediaLibrary();
         const layers = document.createElement('button'); layers.textContent = 'Слои'; layers.onclick = () => switchTab('layers');
         controls.append(label, apply, cancel, another, library, layers); bar.after(controls);
+        organizeMapping(entry, bar, controls, [another, library, layers]);
       } finally { entry.rendering = false; }
     });
   }
@@ -571,6 +610,15 @@
     .alpha-mapping-root .mapbottom > :is(.maplist,.mapprops){grid-column:auto;grid-row:auto;min-width:0}
     .alpha-mapping-root .maplist,.alpha-mapping-root .mapprops,.alpha-mapping-root .transform023{background:var(--panel);border-color:var(--line)}
     .alpha-mapping-root .maptools,.alpha-mapping-root .mapbar,.alpha-mapping-draft{flex-wrap:wrap}
+    .alpha-map-body{display:flex;flex-direction:column;flex:1 0 240px;gap:4px}
+    .alpha-map-work{display:flex;flex:1;min-height:180px;gap:4px}
+    .alpha-map-rail{display:flex;flex-direction:column;width:74px;gap:3px}
+    .alpha-mapping-root .alpha-map-work .mapviews{flex:1;min-width:0;height:auto;min-height:0}
+    .alpha-map-body summary{cursor:pointer;background:var(--panel2);padding:4px}
+    .alpha-map-body details[open]{max-height:28vh;overflow:auto}
+    .alpha-mapping-root .alpha-mapping-draft{justify-content:flex-end}
+    .alpha-mapping-draft strong{margin-right:auto}
+    .alpha-mapping-root .mapbar select{max-width:28vw}
   `;
   document.head.append(style);
   if (isOpen(primary)) { active(primary); renderContext(primary); }
